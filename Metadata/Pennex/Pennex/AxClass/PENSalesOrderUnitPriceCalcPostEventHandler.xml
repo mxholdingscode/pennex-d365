@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENSalesOrderUnitPriceCalcPostEventHandler</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Post event handler to update the commodity pricing value from item and customer.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 52042: CPE SO Split Lines - Add customer toggle - "PIE at Order" and remove 4 CPE batch job toggles dated 20/11/2024
+/// </remarks>
+public final class PENSalesOrderUnitPriceCalcPostEventHandler
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>AVAUnitPriceCalcEventHandler_Post_calcSalesUnitPrice</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method updates the sales line commodity pricing value from item and customer.
+    /// </summary>
+    /// <param name="args">args</param>
+    [PostHandlerFor(classStr(AVAUnitPriceCalcEventHandler), staticMethodStr(AVAUnitPriceCalcEventHandler, calcSalesUnitPrice))]
+    public static void AVAUnitPriceCalcEventHandler_Post_calcSalesUnitPrice(XppPrePostArgs args)
+    {
+        SalesLine  salesLineLoc = args.getArgNum(0);
+
+        InventTable inventTable;
+        select firstonly AVACommodityPricing from inventTable
+            where inventTable.ItemId == salesLineLoc.ItemId;
+
+        NoYes pieAtOrder = CustTable::find(salesLineLoc.salesTable().CustAccount).PENPIEAtOrder;
+
+        if (inventTable.AVACommodityPricing)
+        {
+            salesLineLoc.AVACommodityPricing = !pieAtOrder ? NoYes::Yes : NoYes::No;
+        }
+        else if (!inventTable.AVACommodityPricing && (!pieAtOrder || pieAtOrder))
+        {
+            salesLineLoc.AVACommodityPricing = NoYes::No;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

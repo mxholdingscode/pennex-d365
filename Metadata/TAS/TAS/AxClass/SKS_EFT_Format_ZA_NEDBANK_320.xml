@@ -1,0 +1,299 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_EFT_Format_ZA_NEDBANK_320</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// SKS_EFT_Format_ZA_NEDBANK_320
+/// </summary>
+class SKS_EFT_Format_ZA_NEDBANK_320 extends SKS_EFT_Format
+{
+    #define.FormatVersion('20231121')
+    int         mTotalTransaction;
+    AmountMST   mTotalAmount, creditAmount, debitAmount;
+    str         fileType, clientProfileNumber, fileSeqNumber;
+    int         seqNum;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getFormatVersion</Name>
+				<Source><![CDATA[
+    protected str getFormatVersion()
+    {
+        return #FormatVersion;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>formatStructure</Name>
+				<Source><![CDATA[
+    protected void formatStructure()
+    {
+        //File Header
+        this.rec_FileHeader();
+
+        while(mSKS_EFT_FileDetail)
+        {
+            // Get SKS_EFT_FileFormatPaymSpec
+            this.getSKS_EFT_FileFormatPaymSpec();
+
+            // Item Layout
+            this.rec_Detail();
+
+            next mSKS_EFT_FileDetail;
+        }
+
+        // Trailer Record
+        this.rec_Trailer();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>rec_FileHeader</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// rec_FileHeader
+    /// </summary>
+    /// <returns>true</returns>
+    public boolean rec_FileHeader()
+    {
+        //------------------------------------------------------------------------------------------------------
+        //Nbr   Description                                                     Start      End Position
+        //1     Record identifier                                               0               2
+        //2     Client profile number                                           3               12
+        //3     File sequence number                                            13              36
+        //4     File type                                                       37              38
+        //5     Nominated account number                                        39              54
+        //6     Charges account number                                          55              70
+        //7     Statement narrative                                             71              100
+        //8     Filler                                                          101             320
+        //------------------------------------------------------------------------------------------------------
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+
+        clientProfileNumber = this.CharacterReplacement(SKS_EFT_Format::getCodelookupvalue('ClientProfileNumber', mSKS_EFT_FileDetail.RecId, SKS_EFT_CodeLookupType::CodeLookupBank));
+
+        //1     Record identifier                                               0               2
+        sb.Append('01');
+
+        //2     Client profile number                                           3               12
+        sb.Append(SKS_PP_StringFormats::strFill(10, clientProfileNumber, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+
+        //3     File sequence number                                            13              36
+        fileSeqNumber = SKS_PP_StringFormats::strFill(10, clientProfileNumber, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left) +
+                        SKS_PP_StringFormats::strDateYYYYMMDD(mSKS_EFT_FileDetail.EffectiveDate, DateSeparator::None)+
+            SKS_PP_StringFormats::strFill(6, this.CharacterReplacement(SKS_EFT_Format::getCodelookupvalue('NextSequenceNumber', mSKS_EFT_FileDetail.RecId)), SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left);
+
+        sb.Append(SKS_PP_StringFormats::strFill(24, fileSeqNumber, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+
+        //4     File type                                                       37              38
+        fileType = this.CharacterReplacement(SKS_EFT_Format::getCodelookupvalue('FileType', mSKS_EFT_FileDetail.RecId, SKS_EFT_CodeLookupType::CodeLookupBank));
+        sb.Append(SKS_PP_StringFormats::strFill(2, fileType, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+
+        //5     Nominated account number                                        39              54
+        sb.Append(SKS_PP_StringFormats::strFill(16, mSKS_EFT_FileDetail.BankBankAcct, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+
+        //6     Charges account number                                          55              70
+        sb.Append(SKS_PP_StringFormats::strFill(16, mSKS_EFT_FileDetail.BankBankAcct, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+
+        //7     Statement narrative                                             71              100
+        sb.Append(SKS_PP_StringFormats::strFill(30, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        //8     Filler                                                          101             320
+        sb.Append(SKS_PP_StringFormats::strFill(220, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        this.fileWrite(sb.ToString());
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>rec_Detail</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// rec_Detail
+    /// </summary>
+    /// <returns>true</returns>
+    public boolean rec_Detail()
+    {
+        //------------------------------------------------------------------------------------------------------
+        //Nbr   Description                                     Start      End Position
+        //1     Record identifier                               0           2
+        //2     Nominated account number                        3           18
+        //3     Payment reference number                        19          52
+        //4     Destination branch code                         53          58
+        //5     Destination account number                      59          74
+        //6     Amount                                          75          86
+        //7     Action date                                     89          94
+        //8     Reference                                       95          124
+        //9     Destination accountholder’s name                125         154
+        //10    Transaction Type                                155         158
+        //11    Client type                                     159         160
+        //12    Charges account number                          161         176
+        //13    Service type                                    177         178
+        //14    Original payment reference number               179         212
+        //15    Entry class                                     213         214
+        //16    Nominated account reference                     215         244
+        //17    BDF indicator                                   245         245
+        //18    Filler                                          246         320
+        //------------------------------------------------------------------------------------------------------
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        str sequenceNbr;
+        seqNum++;
+        mTotalTransaction++;
+
+        //1     Record identifier                               0           2
+        sb.Append('02');
+
+        //2     Nominated account number                        3           18
+        sb.Append(SKS_PP_StringFormats::strFill(16, mSKS_EFT_FileDetail.BankBankAcct, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+
+        //3     Payment reference number                        19          52
+        sequenceNbr = SKS_PP_StringFormats::strFill(10, num2Str(seqNum,0,0,0,0), SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left);
+        sb.Append(SKS_PP_StringFormats::strFill(34, fileSeqNumber + sequenceNbr, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+
+        this.addFieldElement(gXmlNodeDetailFieldValues, 'FileSeqNumber', SKS_PP_StringFormats::strFill(24, fileSeqNumber, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left), mSKS_EFT_File.RecId);         //SKS#DevOps:22580
+
+        //4     Destination branch code                         53          58
+        sb.Append(SKS_PP_StringFormats::strFill(6, mSKS_EFT_FileDetail_BenBank.BenBankBranch, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+
+        //5     Destination account number                      59          74
+        sb.Append(SKS_PP_StringFormats::strFill(16, mSKS_EFT_FileDetail.DepBankAcct, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+
+        //6     Amount                                          75          86
+        sb.Append(strAlpha(SKS_PP_StringFormats::strMoney(-1 * mSKS_EFT_FileDetail.InvoiceSettleAmountPmtCur, 12)));
+        mTotalAmount += mSKS_EFT_FileDetail.InvoiceSettleAmountPmtCur;
+
+        //7     Action date                                     89          94
+        sb.Append(SKS_PP_StringFormats::strDateYYYYMMDD(mSKS_EFT_FileDetail.EffectiveDate, DateSeparator::None));
+
+        //8     Reference                                       95          124
+        msks_EFT_FileDetail_PaymentLine = sks_EFT_FileDetail_PaymentLine::find(mSKS_EFT_FileDetail.RecId);
+        sb.Append(SKS_PP_StringFormats::strFill(30, this.CharacterReplacement(msks_EFT_FileDetail_PaymentLine.TransactionTxt), SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        //9     Destination accountholder’s name                125         154
+        sb.Append(SKS_PP_StringFormats::strFill(30, this.CharacterReplacement(mSKS_EFT_FileDetail_VendAddress.BeneName), SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        //10    Transaction Type                                155         158
+        if(mSKS_EFT_FileDetail.InvoiceSettleAmountPmtCur *-1 > 0)
+        {
+            sb.Append('9999');
+        }
+        else
+        {
+            sb.Append('0000');
+        }
+        //11    Client type                                     159         160
+        sb.Append(SKS_PP_StringFormats::strFill(2, this.CharacterReplacement(SKS_EFT_Format::getCodelookupvalue('ClientType', mSKS_EFT_FileDetail.RecId)), SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+        
+        //12    Charges account number                          161         176
+        sb.Append(SKS_PP_StringFormats::strFill(16, mSKS_EFT_FileDetail.BankBankAcct, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+
+        //13    Service type                                    177         178
+        sb.Append(SKS_PP_StringFormats::strFill(2, this.CharacterReplacement(SKS_EFT_Format::getCodelookupvalue('ServiceType', mSKS_EFT_FileDetail.RecId)), SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        //14    Original payment reference number               179         212
+        if(fileType == '02')
+        {
+            sb.Append(SKS_PP_StringFormats::strFill(34, mSKS_EFT_FileDetail.PaymentReference, SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+        }
+        else
+        {
+            sb.Append(SKS_PP_StringFormats::strFill(34, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+        }
+
+        //15    Entry class                                     213         214
+        sb.Append(SKS_PP_StringFormats::strFill(2, this.CharacterReplacement(SKS_EFT_Format::getCodelookupvalue('EntryClass', mSKS_EFT_FileDetail.RecId)), SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        //16    Nominated account reference                     215         244
+        sb.Append(SKS_PP_StringFormats::strFill(30, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        //17    BDF indicator                                   245         245
+        sb.Append(SKS_PP_StringFormats::strFill(1, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        //18    Filler                                          246         320
+        sb.Append(SKS_PP_StringFormats::strFill(75, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+        
+        this.fileWrite(sb.ToString());
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>rec_Trailer</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// rec_Trailer
+    /// </summary>
+    /// <returns>true</returns>
+    public boolean rec_Trailer()
+    {
+        //------------------------------------------------------------------------------------------------------
+        //Nbr   Description                                                     Start      End Position
+        //1     Record identifier                                               0           2
+        //2     Total number of transactions                                    3           10
+        //3     Total value                                                     11          28
+        //4     Filler                                                          29          320
+        //------------------------------------------------------------------------------------------------------
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+
+        //1     Record identifier                                               0           2
+        sb.Append('03');
+
+        //2     Total number of transactions                                    3           10
+        sb.Append(SKS_PP_StringFormats::strFill(8, int2str(mTotalTransaction), SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+
+        //3     Total value                                                     11          28
+        sb.Append(strAlpha(SKS_PP_StringFormats::strMoney(-1 * mTotalAmount, 18)));
+
+        //4     Filler                                                          29          320
+        sb.Append(SKS_PP_StringFormats::strFill(292, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        this.fileWrite(sb.ToString());
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>selectPaymentRecords</Name>
+				<Source><![CDATA[
+    [SuppressBPWarning('BPErrorSelectUsingFirstOnly', 'The buffer is used in next statement or in a datasource query loop.')]
+    protected void selectPaymentRecords()
+    {
+        //------------------------------------------------------------------------------------------------------
+        // Standard payment selction
+        // Override if different selection is need for a format
+        //------------------------------------------------------------------------------------------------------
+    
+        //Order by clause must match the clause in the SKS_EFT_Processing.SumByPayment
+        select * from mSKS_EFT_FileDetail
+            join mSKS_EFT_FileDetail_VendAddress
+              order by mSKS_EFT_FileDetail.PaymentCompany,
+                   mSKS_EFT_FileDetail.RecordSection,
+                   mSKS_EFT_FileDetail.PaymMode,
+                   mSKS_EFT_FileDetail.BankAccountId,
+                   mSKS_EFT_FileDetail.PaymentCurrencyCode,
+                   mSKS_EFT_FileDetail.PaymSpec,
+                   mSKS_EFT_FileDetail.EffectiveDate,
+                   mSKS_EFT_FileDetail.DepCountryRegionId,
+                   mSKS_EFT_FileDetail.RecordType,
+                   mSKS_EFT_FileDetail.AccountNum,
+                   mSKS_EFT_FileDetail.PaymentReference,
+                   mSKS_EFT_FileDetail.RecId
+          where mSKS_EFT_FileDetail.FileRecId == mSKS_EFT_File.RecId &&
+                mSKS_EFT_FileDetail.RecordSection == SKS_EFT_RecordSection::Payments &&
+                mSKS_EFT_FileDetail.RecordSummary != SKS_EFT_RecordSummary::NonSummary &&
+                mSKS_EFT_FileDetail.RecId == mSKS_EFT_FileDetail_VendAddress.RefRecId;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVASalesUpdateRemainEventHandler</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Sales update remain event handler 
+/// </summary>
+internal final class AVASalesUpdateRemainEventHandler
+{
+    public static Qty  remainSalesPhy;
+    public static Qty  remainInventPhy;
+    
+
+    
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>SalesUpdateRemain_Pre_closeOk</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///   Pre close button 
+    /// </summary>
+    /// <param name="args">args</param>
+    [PreHandlerFor(formStr(SalesUpdateRemain), formMethodStr(SalesUpdateRemain, closeOk))]
+    public static void SalesUpdateRemain_Pre_closeOk(XppPrePostArgs args)
+    {
+        UnitQty           qtyPre;
+        Percent           subOverPct;
+        Percent           subDeliveryPct;
+        Percent           ovrDeliveryPct; //Added by PwC_AP; Bug 49013
+        FormRun           element = args.getThis();
+        SalesUpdateRemain salesUpdateRemain = SalesUpdateRemain::construct();
+        SalesLine         salesLine = element.args().record();
+        FormRealControl   control;
+
+        // NS Developed by Shrunitha for Bug 52532: Underdelivery of line is miscalculating 03/12/2025.
+                           
+        qtyPre        = abs(salesLine.SalesQty - salesLine.deliveredInTotal());
+        SalesQty qty  = abs(salesLine.SalesQty);   
+       
+        subOverPct     =  (remainSalesPhy - qtyPre) / (qty ? qty : 1) * 100;   
+        
+        subDeliveryPct =  salesUpdateRemain.avaSubDeliveryPct(salesLine);
+        ovrDeliveryPct =  salesLine.overDeliveryPct();    
+                              
+        control = element.design().controlName(formControlStr(SalesUpdateRemain, remainSalesPhysical));
+        control.realValue(remainSalesPhy);
+
+        control = element.design().controlName(formControlStr(SalesUpdateRemain, remainInventPhysical));
+        control.realValue(remainInventPhy);
+        // NE Developed by Shrunitha for Bug 52532: Underdelivery of line is miscalculating dated 03/12/2025.
+
+        //added subOverPct condition to check only for under delivery by Shrunitha for bug 52532
+        if (subOverPct < 0 && !salesUpdateRemain.avaIsUnderDeliveryAllowed(abs(subOverPct), subDeliveryPct))
+        {
+            throw error(strFmt("@SYS24921", abs(subOverPct), subDeliveryPct));
+        }
+
+        ///<Added by PwC_AP; Bug 49013>
+        if (subOverPct > ovrDeliveryPct)
+        {
+            throw error(strfmt("@SYS24920",subOverPct,ovrDeliveryPct));
+        }
+        ///</Added by PwC_AP; Bug 49013>
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>ButtonCancelLine_OnClicking</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Button cancel line 
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormControlEventHandler(formControlStr(SalesUpdateRemain, ButtonCancelLine), FormControlEventType::Clicking)]
+    public static void ButtonCancelLine_OnClicking(FormControl sender, FormControlEventArgs e)
+    {
+        FormRealControl   control, control1;
+        FormRun formRun = sender.formRun();
+
+        control = formRun.design().controlName(formControlStr(SalesUpdateRemain, remainSalesPhysical));
+        remainSalesPhy = control.realValue();
+        // NS Developed by Shrunitha for Bug 52532: Underdelivery of line is miscalculating 03/12/2025.
+        control1 = formRun.design().controlName(formControlStr(SalesUpdateRemain, remainInventPhysical));
+        remainInventPhy = control1.realValue();
+        // NE Developed by Shrunitha for Bug 52532: Underdelivery of line is miscalculating 03/12/2025.
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>CommandButtonOK_OnClicked</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Command button 
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormControlEventHandler(formControlStr(SalesUpdateRemain, CommandButtonOK), FormControlEventType::Clicked)]
+    public static void CommandButtonOK_OnClicked(FormControl sender, FormControlEventArgs e)
+    {
+        FormRealControl   control, control1;
+        FormRun formRun = sender.formRun();
+
+        control = formRun.design().controlName(formControlStr(SalesUpdateRemain, remainSalesPhysical));
+        remainSalesPhy = control.realValue();
+        // NS Developed by Shrunitha for Bug 52532: Underdelivery of line is miscalculating 03/12/2025.
+        control1 = formRun.design().controlName(formControlStr(SalesUpdateRemain, remainInventPhysical));
+        remainInventPhy = control1.realValue();
+        // NE Developed by Shrunitha for Bug 52532: Underdelivery of line is miscalculating 03/12/2025.
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

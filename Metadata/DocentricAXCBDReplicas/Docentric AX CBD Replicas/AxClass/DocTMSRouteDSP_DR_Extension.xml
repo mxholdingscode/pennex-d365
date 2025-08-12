@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocTMSRouteDSP_DR_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of <c>DocTMSRouteDSP</c> class.
+/// </summary>
+[ExtensionOf(classStr(DocTMSRouteDSP))]
+final class DocTMSRouteDSP_DR_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overriding report run settings in case of running CBD replicas to fill the missing custom-placeholders
+    /// </summary>
+    /// <param name="_reportRunContext">Report run context.</param>
+    /// <param name="_replaceStandardPlaceholders">Should be standard placeholders replaced.</param>
+    /// <returns> DocPlaceholderManager instance to enable replacing of custom placeholders, if the method is overridden.</returns>
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders)
+    {
+        if (_reportRunContext.isCbdDataSourceGenMode())
+        {
+            // This is a query based report, so we need to run the query first
+            MapEnumerator enumerator = this.getSrsReportDataContract().parmQueryContracts().getEnumerator();
+            while (enumerator.moveNext())
+            {
+                Query query = enumerator.currentValue();
+
+                //-- Execute query.
+                QueryRun queryRun = new QueryRun(query);
+                while (queryRun.next())
+                {
+                    TMSRoute tmsRoute = queryRun.get(tableNum(TMSRoute));
+                    if (tmsRoute != null)
+                    {
+                        placeholderCarrierCode          = tmsRoute.routeCarrier();
+                        placeholderRouteGuide           = TMSRouteGuide::findByRecId(tmsRoute.RouteGuideRecId).RouteGuideCode;
+                        placeholderDescription          = tmsRoute.Description;
+                        placeholderAppointmentDateTime  = tmsRoute.ApptUTCDateTime;
+                        placeholderShipmentDateTime     = tmsRoute.ShipUTCDateTime;
+                        placeholderDeliveryDateTime     = tmsRoute.DeliveryUTCDateTime;
+
+                        placeholderMiles = tmsRoute.displayTotalMiles();
+
+                        if (placeholderCarrierCode)
+                        {
+                            placeholderCarrierName = TMSCarrier::find(placeholderCarrierCode).Name;
+                        }
+
+                        if (placeholderRouteCode != tmsRoute.RouteCode)
+                        {
+                            // Check if there is more than one route code.
+                            isMultipleRouteCodes    =   placeholderRouteCode == '' ? false : true;
+                            placeholderRouteCode    =   tmsRoute.RouteCode;
+                        }
+
+                        // If we have multiple of route code then there is no need to read any more records.
+                        if (isMultipleRouteCodes)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        DocPlaceholderManager placeholderManager = next overrideReportRunSettings(_reportRunContext, _replaceStandardPlaceholders);
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

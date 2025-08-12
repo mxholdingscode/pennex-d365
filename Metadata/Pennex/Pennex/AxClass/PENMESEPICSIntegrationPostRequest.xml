@@ -1,0 +1,343 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENMESEPICSIntegrationPostRequest</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using Microsoft.DynamicsOnline.Infrastructure.Components.SharedServiceUnitStorage;
+using System.IO;
+using System.Net.Http;
+using System.Web;
+/// <summary>
+/// Post request class to send POST request to logic app API when the staging inbound record is updated to failed or processed
+/// </summary>
+/// <remarks>
+/// N Developed by Developed by Deepika for Task 45711 dated 14/06/2024
+/// </remarks>
+public class PENMESEPICSIntegrationPostRequest extends SysOperationServiceBase
+{
+    #define.requestType('POST')
+    #define.contentType('application/json')
+    #define.newLine('\n')
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>sendPostRequestForEmailNotification</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Send email notification POST request for processed and failed records 
+    /// </summary>
+    public void sendPostRequestForEmailNotification()
+    {
+        this.sendPostRequestForEmailNotificationForProcessedRecords();
+
+        this.sendPostRequestForEmailNotificationForFailedRecords();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>sendPostRequestForEmailNotificationForProcessedRecords</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Send email notification POST request for processed records.
+    /// </summary>
+    private void sendPostRequestForEmailNotificationForProcessedRecords()
+    {
+        System.Exception systemException;
+        Microsoft.Dynamics.Ax.Xpp.InfoException infoEx;
+        Microsoft.Dynamics.Ax.Xpp.DuplicateKeyException duplicateEx;
+        Microsoft.Dynamics.Ax.Xpp.ErrorException errorEx;
+        Microsoft.Dynamics.Ax.Xpp.DeadlockException deadLockEx;
+        Microsoft.Dynamics.Ax.Xpp.UpdateConflictException updateConflictEx;
+        Microsoft.Dynamics.Ax.Xpp.WarningException warningEx;
+
+        PENMESEPICSIntegrationInbound integrationInboundProcessed;
+        
+        while select integrationInboundProcessed
+            where integrationInboundProcessed.SysMessageState == SysMessageState::Processed
+            && integrationInboundProcessed.EmailSent == NoYes::No
+        {
+            try
+            {
+                this.postRequest(integrationInboundProcessed);
+                this.updateSentMsg("@PEN:EmailSentSuccessfully", integrationInboundProcessed);
+            }
+            catch (warningEx)
+            {
+                str errorMsg = warningEx.Message + #newLine + this.errorMessage();
+                this.updateErrorMsg(errorMsg, integrationInboundProcessed);
+                    
+                continue;
+            }
+            catch (errorEx)
+            {
+                str errorMsg = errorEx.Message + #newLine + this.errorMessage();
+                this.updateErrorMsg(errorMsg, integrationInboundProcessed);
+                    
+                continue;
+            }
+            catch (infoEx)
+            {
+                str errorMsg = infoEx.Message + #newLine + this.errorMessage();
+                this.updateErrorMsg(errorMsg, integrationInboundProcessed);
+
+                continue;
+            }
+            catch (updateConflictEx)
+            {
+                str errorMsg = updateConflictEx.Message;
+                this.updateErrorMsg(errorMsg, integrationInboundProcessed);
+                    
+                continue;
+            }
+            catch (duplicateEx)
+            {
+                str errorMsg = duplicateEx.Message + #newLine + this.errorMessage();
+                this.updateErrorMsg(errorMsg, integrationInboundProcessed);
+                    
+                continue;
+            }
+            catch (deadLockEx)
+            {
+                str errorMsg = deadLockEx.Message + #newLine + this.errorMessage();
+                this.updateErrorMsg(errorMsg, integrationInboundProcessed);
+                    
+                continue;
+            }
+            catch (systemException)
+            {
+                str errorMsg = systemException.Message + #newLine + this.errorMessage();
+                this.updateErrorMsg(errorMsg, integrationInboundProcessed);
+
+                continue;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>sendPostRequestForEmailNotificationForFailedRecords</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Send email notification POST request for failed records.
+    /// </summary>
+    private void sendPostRequestForEmailNotificationForFailedRecords()
+    {
+        System.Exception systemException;
+        Microsoft.Dynamics.Ax.Xpp.InfoException infoEx;
+        Microsoft.Dynamics.Ax.Xpp.DuplicateKeyException duplicateEx;
+        Microsoft.Dynamics.Ax.Xpp.ErrorException errorEx;
+        Microsoft.Dynamics.Ax.Xpp.DeadlockException deadLockEx;
+        Microsoft.Dynamics.Ax.Xpp.UpdateConflictException updateConflictEx;
+        Microsoft.Dynamics.Ax.Xpp.WarningException warningEx;
+
+        PENMESEPICSIntegrationInbound integrationInboundFailed;
+
+        while select integrationInboundFailed
+            where integrationInboundFailed.SysMessageState == SysMessageState::Failed
+            && integrationInboundFailed.EmailSent == NoYes::No
+        {
+            try
+            {
+                this.postRequest(integrationInboundFailed);
+                this.updateSentMsg("@PEN:EmailSentSuccessfully", integrationInboundFailed);
+            }
+            catch (warningEx)
+            {
+                str errorMsg = warningEx.Message + #newLine + this.errorMessage();
+                this.updateErrorMsg(errorMsg, integrationInboundFailed);
+                    
+                continue;
+            }
+            catch (errorEx)
+            {
+                str errorMsg = errorEx.Message + #newLine + this.errorMessage();
+                this.updateErrorMsg(errorMsg, integrationInboundFailed);
+                    
+                continue;
+            }
+            catch (infoEx)
+            {
+                str errorMsg = infoEx.Message + #newLine + this.errorMessage();
+                this.updateErrorMsg(errorMsg, integrationInboundFailed);
+
+                continue;
+            }
+            catch (updateConflictEx)
+            {
+                str errorMsg = updateConflictEx.Message;
+                this.updateErrorMsg(errorMsg, integrationInboundFailed);
+                    
+                continue;
+            }
+            catch (duplicateEx)
+            {
+                str errorMsg = duplicateEx.Message + #newLine + this.errorMessage();
+                this.updateErrorMsg(errorMsg, integrationInboundFailed);
+                    
+                continue;
+            }
+            catch (deadLockEx)
+            {
+                str errorMsg = deadLockEx.Message + #newLine + this.errorMessage();
+                this.updateErrorMsg(errorMsg, integrationInboundFailed);
+                    
+                continue;
+            }
+            catch (systemException)
+            {
+                str errorMsg = systemException.Message + #newLine + this.errorMessage();
+                this.updateErrorMsg(errorMsg, integrationInboundFailed);
+
+                continue;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postRequest</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Sends the POST request to logic app API when the staging inbound record is updated to failed or processed
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    private void postRequest(PENMESEPICSIntegrationInbound _integrationInbound)
+    {
+        ProdParameters prodParameters = ProdParameters::find();
+
+        // Set the request URL
+        str apiUrl = prodParameters.PENMESEPICSLogicAppURL;
+        
+        if (apiUrl && prodParameters.PENMESEPICSKeyName && prodParameters.PENMESEPICSKeyValue)
+        {
+            System.Net.HttpWebRequest request = System.Net.WebRequest::Create(apiUrl) as System.Net.HttpWebRequest;
+            request.Method = #requestType;
+            request.ContentType = #contentType;
+            request.Accept = #contentType;
+
+            // Set the request headers with access key and access value
+            System.Net.WebHeaderCollection headerCollection = request.Headers;
+            headerCollection.Set(prodParameters.PENMESEPICSKeyName, prodParameters.PENMESEPICSKeyValue);
+        
+            //Construct JSON body to send for POST request
+            PENMESEPICSIntegrationPostRequestContract contract = new PENMESEPICSIntegrationPostRequestContract();
+            contract.parmepicsID(_integrationInbound.EpicsID);
+            contract.parmerrorMessage(_integrationInbound.InfologMessage);
+            contract.parmmessageState(_integrationInbound.SysMessageState);
+
+            str jsonString = FormJsonSerializer::serializeClass(contract);
+
+            using (var streamWriter = new System.IO.StreamWriter(request.GetRequestStream()))
+            {
+                streamWriter.Write(jsonString);
+                streamWriter.Flush();
+            }
+        
+            // Send the request
+            System.Net.HttpWebResponse response = request.GetResponse();
+            
+            // Read and process the response
+            response.GetResponseStream().ToString();
+        }
+        else
+        {
+            throw error("@PEN:LogicAppURLError");
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>errorMessage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Concatinating the error info log messages.
+    /// </summary>
+    /// <returns> returns the error message </returns>
+    public str errorMessage()
+    {
+        SysInfoLogEnumerator    infoLogEnum;
+        SysInfologMessageStruct infoMessageStruct;
+        str                     integrationMessage;
+
+        infoLogEnum = SysInfoLogEnumerator::newData(infolog.infologData());
+
+        while(infoLogEnum.moveNext())
+        {
+            infoMessageStruct = SysInfologMessageStruct::construct(infoLogEnum.currentMessage());
+            integrationMessage = integrationMessage + infoMessageStruct.message() + #newLine;
+        }
+
+        return integrationMessage;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateSentMsg</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the sent message notifications.
+    /// </summary>
+    /// <param name = "_message">message</param>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    public void updateSentMsg(str _message, PENMESEPICSIntegrationInbound	_integrationInbound)
+    {
+        PENMESEPICSIntegrationInbound	integrationInboundUpd, moIntegrationInbound;
+
+        integrationInboundUpd = _integrationInbound;
+        
+        ttsbegin;
+        select firstonly forupdate moIntegrationInbound
+            where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+            && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+        if (moIntegrationInbound)
+        {
+            moIntegrationInbound.EmailSent = NoYes::Yes;
+            moIntegrationInbound.EmailInfolog = _message;
+            moIntegrationInbound.update();
+        }
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateErrorMsg</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Update the error message for the failed records
+    /// </summary>
+    /// <param name = "_message"> message string </param>
+    /// <param name = "_integrationInbound"> PENMESEPICSIntegrationInbound </param>
+    public void updateErrorMsg(str _message, PENMESEPICSIntegrationInbound	_integrationInbound)
+    {
+        PENMESEPICSIntegrationInbound	integrationInboundUpd, moIntegrationInbound;
+
+        integrationInboundUpd = _integrationInbound;
+        
+        ttsbegin;
+        select firstonly forupdate moIntegrationInbound
+            where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+            && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+        if (moIntegrationInbound)
+        {
+            moIntegrationInbound.EmailSent = NoYes::No;
+            moIntegrationInbound.EmailInfolog = _message;
+            moIntegrationInbound.update();
+        }
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

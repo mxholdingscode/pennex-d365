@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENWhsWorkCreateProdPut_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for the <c>WhsWorkCreateProdPut</c> class.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Change Request 51904: PEP print license plate without work on RAF dated 11/10/2024
+/// </remarks>
+[ExtensionOf(classStr(WhsWorkCreateProdPut))]
+final class PENWhsWorkCreateProdPut_Extension
+{
+    public PENPrintLPWithoutWork printLPWithoutWork;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>mustCreateWork</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Determines if the work must be created.
+    /// </summary>
+    /// <param name = "_workBuildId">The work creation number.</param>
+    /// <returns>true if the work must be created; otherwise, false.</returns>
+    protected boolean mustCreateWork(WHSWorkBuildId _workBuildId)
+    {
+        boolean createWork = next mustCreateWork(_workBuildId);
+
+        if (this.PENParmPrintLPWithoutWork())
+        {
+            createWork = false;
+        }
+        
+        return createWork;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createReportFinished</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and posts the Report As Finished Journal and creates putaway work if the policy allows it.
+    /// </summary>
+    /// <returns>WorkBuildId of the work created</returns>
+    public WHSWorkBuildId createReportFinished()
+    {
+        WHSWorkBuildId workBuildId = next createReportFinished();
+
+        
+
+        if (this.PENParmPrintLPWithoutWork() && this.parmRAFJournalId())
+        {
+            this.PENPrintLicensePlateLabel(this.parmRAFJournalId());
+        }
+
+        return workBuildId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENPrintLicensePlateLabel</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Prints the license plate label after RAF is posted successfully
+    /// </summary>
+    /// <param name = "_journalId">Journal id for which license plate label needs to be printed</param>
+    private void PENPrintLicensePlateLabel(ProdJournalId _journalId)
+    {
+        ProdJournalProd prodJournalProd;
+
+        select firstonly prodJournalProd
+            where prodJournalProd.JournalId == _journalId;
+
+        if (prodJournalProd.RecId)
+        {
+            PENMESBuildLicensePlatePostRAF buildLicensePlate = new PENMESBuildLicensePlatePostRAF(prodJournalProd, WHSWorkTransType::ProdPut, this.parmCreatedBy());
+
+            WHSLabelId labelId = buildLicensePlate.buildLicensePlateLabel(prodJournalProd.InventDimId, prodJournalProd.QtyGood);
+
+            RefRecId routeRecId = buildLicensePlate.findRoute(WHSWorkTransType::ProdPut, WHSLicensePlateLabel::find(labelId));
+
+            if (routeRecId)
+            {
+                buildLicensePlate.printLicensePlateLabel(labelId);
+                info(strFmt("@PEN:LicensePlateLabelPrintComplete", labelId));
+            }
+            else
+            {
+                warning(strFmt("@DocentricAXLicensePlateLabels:LicensePlateLabelPrintToPrinterUsingSetupNoMatch", labelId));
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENParmPrintLPWithoutWork</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for Print LP without work
+    /// </summary>
+    /// <param name = "_printLPWithoutWork">Print LP without work</param>
+    /// <returns>printLPWithoutWork</returns>
+    public PENPrintLPWithoutWork PENParmPrintLPWithoutWork(PENPrintLPWithoutWork _printLPWithoutWork = printLPWithoutWork)
+    {
+        printLPWithoutWork = _printLPWithoutWork;
+
+        return printLPWithoutWork;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

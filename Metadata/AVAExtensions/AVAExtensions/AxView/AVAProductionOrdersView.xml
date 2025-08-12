@@ -1,0 +1,1096 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxView xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAProductionOrdersView</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+public class AVAProductionOrdersView extends common
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getProdutionCost</Name>
+				<Source><![CDATA[
+    public static str getProdutionCost()
+    {
+        str realCostAmount = strFmt(@"SELECT abs(Sum(RealCostAmount)) FROM PRODCALCTRANS
+                                    WHERE PRODCALCTRANS.CALCTYPE = 0 and PRODCALCTRANS.TRANSREFID = %1
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ProdId))
+            );
+
+        return realCostAmount;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getNegProdutionCost</Name>
+				<Source><![CDATA[
+    public static str getNegProdutionCost()
+    {
+        str realCostAmount = strFmt(@"SELECT Sum(RealCostAmount) FROM PRODCALCTRANS
+                                    WHERE PRODCALCTRANS.CALCTYPE = 0 and PRODCALCTRANS.TRANSREFID = %1
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ProdId))
+            );
+
+        return realCostAmount;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getTotalGoodQtySql</Name>
+				<Source><![CDATA[
+    public static str getTotalGoodQtySql()
+    {
+        str QtyGood = strFmt(@"SELECT Sum(t.QtyGood) FROM PRODJOURNALPROD t
+                                    JOIN PRODJOURNALTABLE on t.JOURNALID = PRODJOURNALTABLE.JOURNALID
+                                    WHERE PRODJOURNALTABLE.JOURNALTYPE = 1 and t.PRODID = %1
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ProdId))
+            );
+
+        return QtyGood;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getTotalGoodQtyByItemSql</Name>
+				<Source><![CDATA[
+    public static str getTotalGoodQtyByItemSql()
+    {
+        str QtyGood = strFmt(@"SELECT Sum(t.QtyGood) FROM PRODJOURNALPROD t
+                                    JOIN PRODJOURNALTABLE on t.JOURNALID = PRODJOURNALTABLE.JOURNALID
+                                    WHERE PRODJOURNALTABLE.JOURNALTYPE = 1 
+                                    AND t.ItemId = %1
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ItemId))
+            );
+
+        return QtyGood;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getNetCostErrorQtySql</Name>
+				<Source><![CDATA[
+    public static str getNetCostErrorQtySql()
+    {
+        str qtyError    = AVAProductionOrdersView::getNegTotalErrorQtySql();
+        str prodCost    = AVAProductionOrdersView::getNegProdutionCost();
+        str producedQty = AVAProductionOrdersView::getNegProducedQtySql();
+        str netCostGood;
+
+        if (!producedQty || !(prodCost && qtyError))
+        {
+            return  SysComputedColumn::returnLiteral(0);
+        }
+
+        if (prodCost)
+        {
+            netCostGood = SysComputedColumn::multiply(qtyError, prodCost);
+        }
+
+        return SysComputedColumn::if(
+                    SysComputedColumn::compareExpressions(
+                    producedQty,
+                    '>=',
+                    SysComputedColumn::returnLiteral(1)),
+            SysComputedColumn::abs(SysComputedColumn::divide(netCostGood, producedQty)),
+            SysComputedColumn::returnLiteral(0));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getTotalErrorQtySql</Name>
+				<Source><![CDATA[
+    public static str getTotalErrorQtySql()
+    {
+        str ErrorGood = strFmt(@"SELECT abs(Sum(t.QtyError)) FROM PRODJOURNALPROD t
+                                    JOIN PRODJOURNALTABLE on t.JOURNALID = PRODJOURNALTABLE.JOURNALID
+                                    WHERE PRODJOURNALTABLE.JOURNALTYPE = 1 and t.PRODID = %1
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ProdId))
+            );
+
+        if (!ErrorGood)
+        {
+            return SysComputedColumn::returnLiteral(0);
+        }
+
+        return ErrorGood;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getNegTotalErrorQtySql</Name>
+				<Source><![CDATA[
+    public static str getNegTotalErrorQtySql()
+    {
+        str ErrorGood = strFmt(@"SELECT Sum(t.QtyError) FROM PRODJOURNALPROD t
+                                    JOIN PRODJOURNALTABLE on t.JOURNALID = PRODJOURNALTABLE.JOURNALID
+                                    WHERE PRODJOURNALTABLE.JOURNALTYPE = 1 and t.PRODID = %1
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ProdId))
+            );
+
+        if (!ErrorGood)
+        {
+            return SysComputedColumn::returnLiteral(0);
+        }
+
+        return ErrorGood;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getTotalErrorQtyByItemSql</Name>
+				<Source><![CDATA[
+    public static str getTotalErrorQtyByItemSql()
+    {
+        str ErrorGood = strFmt(@"SELECT Sum(t.QtyError) FROM PRODJOURNALPROD t
+                                    JOIN PRODJOURNALTABLE on t.JOURNALID = PRODJOURNALTABLE.JOURNALID
+                                    WHERE PRODJOURNALTABLE.JOURNALTYPE = 1 
+                                    AND   t.ItemId = %1
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ItemId))
+            );
+
+        return ErrorGood;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getPositiveMovmentJournalLinesSql</Name>
+				<Source><![CDATA[
+    public static str getPositiveMovmentJournalLinesSql()
+    {
+        str RealCostAmount = strFmt(@"SELECT Sum(t.CostAmount) FROM INVENTJOURNALTRANS t
+                                    JOIN INVENTJOURNALTABLE on t.JOURNALID = INVENTJOURNALTABLE.JOURNALID
+                                    WHERE INVENTJOURNALTABLE.POSTED = 1 and t.COSTAMOUNT > 0 and t.AVAORDERID = %1
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ProdId))
+            );
+
+        return RealCostAmount;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getValueOfScrapByItemSql</Name>
+				<Source><![CDATA[
+    public static str getValueOfScrapByItemSql()
+    {
+        str RealCostAmount = strFmt(@"SELECT Sum(t.CostAmount) FROM INVENTJOURNALTRANS t
+                                    JOIN INVENTJOURNALTABLE on t.JOURNALID = INVENTJOURNALTABLE.JOURNALID
+                                    WHERE INVENTJOURNALTABLE.POSTED = 1 and t.COSTAMOUNT > 0 
+                                    AND t.ItemId = %1
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ItemId))
+            );
+
+        return RealCostAmount;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getNegativeMovmentJournalLinesSql</Name>
+				<Source><![CDATA[
+    public static str getNegativeMovmentJournalLinesSql()
+    {
+        str RealCostAmount = strFmt(@"SELECT abs(Sum(t.CostAmount)) FROM INVENTJOURNALTRANS t
+                                    JOIN INVENTJOURNALTABLE on t.JOURNALID = INVENTJOURNALTABLE.JOURNALID
+                                    WHERE INVENTJOURNALTABLE.POSTED = 1 and t.COSTAMOUNT < 0 and t.AVAORDERID = %1
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ProdId))
+            );
+
+        return RealCostAmount;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getActNegativeMovmentJournalLinesSql</Name>
+				<Source><![CDATA[
+    public static str getActNegativeMovmentJournalLinesSql()
+    {
+        str RealCostAmount = strFmt(@"SELECT Sum(t.CostAmount) FROM INVENTJOURNALTRANS t
+                                    JOIN INVENTJOURNALTABLE on t.JOURNALID = INVENTJOURNALTABLE.JOURNALID
+                                    WHERE INVENTJOURNALTABLE.POSTED = 1 and t.COSTAMOUNT < 0 and t.AVAORDERID = %1
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ProdId))
+            );
+
+        return RealCostAmount;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getScrapQtySql</Name>
+				<Source><![CDATA[
+    public static str getScrapQtySql()
+    {
+        str realCostAmount = strFmt(@"SELECT abs(Sum(t.Qty)) FROM INVENTJOURNALTRANS t
+                                    JOIN INVENTJOURNALTABLE on t.JOURNALID = INVENTJOURNALTABLE.JOURNALID
+                                    WHERE INVENTJOURNALTABLE.POSTED = 1 and t.ItemId = %1 and t.AVAORDERID = %2
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ItemId)), SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ProdId))
+            );
+
+        if (realCostAmount == null)
+        {
+            return SysComputedColumn::returnLiteral(0);
+        }
+        return realCostAmount;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getNegScrapQtySql</Name>
+				<Source><![CDATA[
+    public static str getNegScrapQtySql()
+    {
+        str RealCostAmount = strFmt(@"SELECT Sum(t.Qty) FROM INVENTJOURNALTRANS t
+                                    JOIN INVENTJOURNALTABLE on t.JOURNALID = INVENTJOURNALTABLE.JOURNALID
+                                    WHERE INVENTJOURNALTABLE.POSTED = 1 and t.ItemId = %1 and t.AVAORDERID = %2
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ItemId)), SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ProdId))
+            );
+
+        if (RealCostAmount == null)
+        {
+            return SysComputedColumn::returnLiteral(0);
+        }
+
+        return RealCostAmount;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getScrapQtyByItemSql</Name>
+				<Source><![CDATA[
+    public static str getScrapQtyByItemSql()
+    {
+        str RealCostAmount = strFmt(@"SELECT Sum(t.Qty) FROM INVENTJOURNALTRANS t
+                                    JOIN INVENTJOURNALTABLE on t.JOURNALID = INVENTJOURNALTABLE.JOURNALID
+                                    WHERE INVENTJOURNALTABLE.POSTED = 1 AND t.ItemId = %1
+               ",
+            SysComputedColumn::returnField(tableStr(AVAProductionOrdersView), identifierStr(ProdTable), fieldStr(ProdTable, ItemId))
+            );
+
+        if (RealCostAmount == null)
+        {
+            return SysComputedColumn::returnLiteral(0);
+        }
+
+        return RealCostAmount;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getProducedQtySql</Name>
+				<Source><![CDATA[
+    public static str getProducedQtySql()
+    {
+        str QtyGood     = AVAProductionOrdersView::getTotalGoodQtySql();
+        str QtyError     = AVAProductionOrdersView::getNegTotalErrorQtySql();
+
+        str producedGoodQty = SysComputedColumn::add(QtyGood, QtyError);
+
+        producedGoodQty = SysComputedColumn::abs(producedGoodQty);
+
+        return producedGoodQty;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getNegProducedQtySql</Name>
+				<Source><![CDATA[
+    public static str getNegProducedQtySql()
+    {
+        str QtyGood     = AVAProductionOrdersView::getTotalGoodQtySql();
+        str QtyError     = AVAProductionOrdersView::getNegTotalErrorQtySql();
+
+        str producedGoodQty = SysComputedColumn::add(QtyGood, QtyError);
+
+        return producedGoodQty;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getTotalGoodScrapQtySql</Name>
+				<Source><![CDATA[
+    public static str getTotalGoodScrapQtySql()
+    {
+        str QtyGood     = AVAProductionOrdersView::getTotalGoodQtySql();
+        str QtyScrap     = AVAProductionOrdersView::getNegScrapQtySql();
+
+        str totGoodQty = SysComputedColumn::add(QtyGood, QtyScrap);
+
+        return totGoodQty;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+	<SubscriberAccessLevel>
+		<Read>Allow</Read>
+	</SubscriberAccessLevel>
+	<FieldGroups>
+		<AxTableFieldGroup>
+			<Name>AutoReport</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoLookup</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoIdentification</Name>
+			<AutoPopulate>Yes</AutoPopulate>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoSummary</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoBrowse</Name>
+			<Fields />
+		</AxTableFieldGroup>
+	</FieldGroups>
+	<Fields>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>BackorderStatus</Name>
+			<DataField>BackorderStatus</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>BOMDate</Name>
+			<DataField>BOMDate</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>BOMId</Name>
+			<DataField>BOMId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>CalcDate</Name>
+			<DataField>CalcDate</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>CheckRoute</Name>
+			<DataField>CheckRoute</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>CollectRefLevel</Name>
+			<DataField>CollectRefLevel</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>CollectRefProdId</Name>
+			<DataField>CollectRefProdId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>CurrencyCode_RU</Name>
+			<DataField>CurrencyCode_RU</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>DefaultDimension</Name>
+			<DataField>DefaultDimension</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>Density</Name>
+			<DataField>Density</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>Depth</Name>
+			<DataField>Depth</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>DlvDate</Name>
+			<DataField>DlvDate</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>DlvTime</Name>
+			<DataField>DlvTime</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>FinishedDate</Name>
+			<DataField>FinishedDate</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>GanttColorId</Name>
+			<DataField>GanttColorId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>Height</Name>
+			<DataField>Height</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>InventDimId</Name>
+			<DataField>InventDimId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>InventRefId</Name>
+			<DataField>InventRefId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>InventRefTransId</Name>
+			<DataField>InventRefTransId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>InventRefType</Name>
+			<DataField>InventRefType</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>LatestSchedDirection</Name>
+			<DataField>LatestSchedDirection</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>LatestSchedTime</Name>
+			<DataField>LatestSchedTime</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>Name</Name>
+			<DataField>Name</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PackedExtensions</Name>
+			<DataField>PackedExtensions</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PdsCWBatchEst</Name>
+			<DataField>PdsCWBatchEst</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PdsCWBatchSched</Name>
+			<DataField>PdsCWBatchSched</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PdsCWBatchSize</Name>
+			<DataField>PdsCWBatchSize</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PdsCWBatchStup</Name>
+			<DataField>PdsCWBatchStup</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PdsCWRemainInventPhysical</Name>
+			<DataField>PdsCWRemainInventPhysical</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PmfBulkOrd</Name>
+			<DataField>PmfBulkOrd</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PmfCoByVarAllow</Name>
+			<DataField>PmfCoByVarAllow</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PmfConsOrdId</Name>
+			<DataField>PmfConsOrdId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PmfReworkBatch</Name>
+			<DataField>PmfReworkBatch</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PmfTotalCostAllocation</Name>
+			<DataField>PmfTotalCostAllocation</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PmfYieldPct</Name>
+			<DataField>PmfYieldPct</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PriceGroup_RU</Name>
+			<DataField>PriceGroup_RU</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProdGroupId</Name>
+			<DataField>ProdGroupId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProdId</Name>
+			<DataField>ProdId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProdLocked</Name>
+			<DataField>ProdLocked</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProdOrigId</Name>
+			<DataField>ProdOrigId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProdPoolId</Name>
+			<DataField>ProdPoolId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProdPostingType</Name>
+			<DataField>ProdPostingType</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProdPrio</Name>
+			<DataField>ProdPrio</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProdStatus</Name>
+			<DataField>ProdStatus</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProdType</Name>
+			<DataField>ProdType</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProdWHSReleasePolicy</Name>
+			<DataField>ProdWHSReleasePolicy</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProfitSet</Name>
+			<DataField>ProfitSet</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProjCategoryId</Name>
+			<DataField>ProjCategoryId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProjCostAmount</Name>
+			<DataField>ProjCostAmount</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProjCostPrice</Name>
+			<DataField>ProjCostPrice</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProjId</Name>
+			<DataField>ProjId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProjLinePropertyId</Name>
+			<DataField>ProjLinePropertyId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProjLinkedToOrder</Name>
+			<DataField>ProjLinkedToOrder</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProjPostingType</Name>
+			<DataField>ProjPostingType</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProjSalesCurrencyId</Name>
+			<DataField>ProjSalesCurrencyId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProjSalesPrice</Name>
+			<DataField>ProjSalesPrice</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProjSalesUnitId</Name>
+			<DataField>ProjSalesUnitId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProjTaxGroupId</Name>
+			<DataField>ProjTaxGroupId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProjTaxItemGroupId</Name>
+			<DataField>ProjTaxItemGroupId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ProjTransId</Name>
+			<DataField>ProjTransId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>PropertyId</Name>
+			<DataField>PropertyId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>QtyCalc</Name>
+			<DataField>QtyCalc</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>QtySched</Name>
+			<DataField>QtySched</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>QtyStUp</Name>
+			<DataField>QtyStUp</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>RealDate</Name>
+			<DataField>RealDate</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>RefLookUp</Name>
+			<DataField>RefLookUp</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ReleasedDate</Name>
+			<DataField>ReleasedDate</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>RemainInventPhysical</Name>
+			<DataField>RemainInventPhysical</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ReqPOId</Name>
+			<DataField>ReqPOId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>Reservation</Name>
+			<DataField>Reservation</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>RouteId</Name>
+			<DataField>RouteId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>RouteJobs</Name>
+			<DataField>RouteJobs</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>SchedDate</Name>
+			<DataField>SchedDate</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>SchedEnd</Name>
+			<DataField>SchedEnd</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>SchedFromTime</Name>
+			<DataField>SchedFromTime</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>SchedStart</Name>
+			<DataField>SchedStart</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>SchedStatus</Name>
+			<DataField>SchedStatus</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>SchedToTime</Name>
+			<DataField>SchedToTime</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>SkipCreateBOMLines</Name>
+			<DataField>SkipCreateBOMLines</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>SkipCreateRouteOperations</Name>
+			<DataField>SkipCreateRouteOperations</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>StUpDate</Name>
+			<DataField>StUpDate</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>Width</Name>
+			<DataField>Width</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldComputedReal">
+			<Name>ErrorCost</Name>
+			<ExtendedDataType>CostAmount</ExtendedDataType>
+			<ViewMethod>getNetCostErrorQtySql</ViewMethod>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldComputedReal">
+			<Name>ValueOfScrap</Name>
+			<ExtendedDataType>CostAmount</ExtendedDataType>
+			<ViewMethod>getPositiveMovmentJournalLinesSql</ViewMethod>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldComputedReal">
+			<Name>CostOfScrap</Name>
+			<ExtendedDataType>CostAmount</ExtendedDataType>
+			<ViewMethod>getNegativeMovmentJournalLinesSql</ViewMethod>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>ItemId</Name>
+			<DataField>ItemId</DataField>
+			<DataSource>ProdTable</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldComputedReal">
+			<Name>ProducedGoodQty</Name>
+			<ExtendedDataType>InventQty</ExtendedDataType>
+			<ViewMethod>getTotalGoodQtySql</ViewMethod>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldComputedReal">
+			<Name>ErrorQty</Name>
+			<ExtendedDataType>InventQty</ExtendedDataType>
+			<ViewMethod>getTotalErrorQtySql</ViewMethod>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldComputedReal">
+			<Name>ScrapQty</Name>
+			<ViewMethod>getScrapQtySql</ViewMethod>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldComputedReal">
+			<Name>ProducedQty</Name>
+			<ExtendedDataType>InventQty</ExtendedDataType>
+			<ViewMethod>getProducedQtySql</ViewMethod>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldComputedReal">
+			<Name>TotalGoodQty</Name>
+			<ExtendedDataType>InventQty</ExtendedDataType>
+			<ViewMethod>getTotalGoodScrapQtySql</ViewMethod>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>inventBatchId</Name>
+			<DataField>inventBatchId</DataField>
+			<DataSource>InventDim</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>InventColorId</Name>
+			<DataField>InventColorId</DataField>
+			<DataSource>InventDim</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>inventSerialId</Name>
+			<DataField>inventSerialId</DataField>
+			<DataSource>InventDim</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>InventSiteId</Name>
+			<DataField>InventSiteId</DataField>
+			<DataSource>InventDim</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>InventSizeId</Name>
+			<DataField>InventSizeId</DataField>
+			<DataSource>InventDim</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>InventStyleId</Name>
+			<DataField>InventStyleId</DataField>
+			<DataSource>InventDim</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>wMSLocationId</Name>
+			<DataField>wMSLocationId</DataField>
+			<DataSource>InventDim</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldBound">
+			<Name>InventLocationId</Name>
+			<DataField>InventLocationId</DataField>
+			<DataSource>InventDim</DataSource>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldComputedReal">
+			<Name>ProducedGoodQtyByItem</Name>
+			<ExtendedDataType>InventQty</ExtendedDataType>
+			<ViewMethod>getTotalGoodQtyByItemSql</ViewMethod>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldComputedReal">
+			<Name>ScrapQtyByItem</Name>
+			<ViewMethod>getScrapQtyByItemSql</ViewMethod>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldComputedReal">
+			<Name>ValueOfScrapByItem</Name>
+			<ExtendedDataType>CostAmount</ExtendedDataType>
+			<ViewMethod>getValueOfScrapByItemSql</ViewMethod>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldComputedReal">
+			<Name>ErrorQtyByItem</Name>
+			<ExtendedDataType>InventQty</ExtendedDataType>
+			<ViewMethod>getTotalErrorQtyByItemSql</ViewMethod>
+		</AxViewField>
+		<AxViewField xmlns=""
+			i:type="AxViewFieldComputedReal">
+			<Name>ProductionCost</Name>
+			<ExtendedDataType>CostAmount</ExtendedDataType>
+			<ViewMethod>getProdutionCost</ViewMethod>
+		</AxViewField>
+	</Fields>
+	<Indexes />
+	<Mappings />
+	<Relations />
+	<StateMachines />
+	<ViewMetadata>
+		<Name>Metadata</Name>
+		<SourceCode>
+			<Methods />
+		</SourceCode>
+		<DataSources>
+			<AxQuerySimpleRootDataSource>
+				<Name>ProdTable</Name>
+				<DynamicFields>Yes</DynamicFields>
+				<Table>ProdTable</Table>
+				<DataSources>
+					<AxQuerySimpleEmbeddedDataSource>
+						<Name>ProdJournalTable</Name>
+						<DynamicFields>Yes</DynamicFields>
+						<Table>ProdJournalTable</Table>
+						<DataSources>
+							<AxQuerySimpleEmbeddedDataSource>
+								<Name>ProdJournalProd</Name>
+								<DynamicFields>Yes</DynamicFields>
+								<Table>ProdJournalProd</Table>
+								<DataSources />
+								<DerivedDataSources />
+								<Fields />
+								<Ranges />
+								<JoinMode>ExistsJoin</JoinMode>
+								<Relations>
+									<AxQuerySimpleDataSourceRelation>
+										<Name>QueryDataSourceRelation1</Name>
+										<Field>JournalId</Field>
+										<JoinDataSource>ProdJournalTable</JoinDataSource>
+										<RelatedField>JournalId</RelatedField>
+									</AxQuerySimpleDataSourceRelation>
+								</Relations>
+							</AxQuerySimpleEmbeddedDataSource>
+						</DataSources>
+						<DerivedDataSources />
+						<Fields />
+						<Ranges>
+							<AxQuerySimpleDataSourceRange>
+								<Name>JournalType</Name>
+								<Field>JournalType</Field>
+								<Value>1</Value>
+							</AxQuerySimpleDataSourceRange>
+						</Ranges>
+						<JoinMode>ExistsJoin</JoinMode>
+						<Relations>
+							<AxQuerySimpleDataSourceRelation>
+								<Name>QueryDataSourceRelation1</Name>
+								<Field>ProdId</Field>
+								<JoinDataSource>ProdTable</JoinDataSource>
+								<RelatedField>ProdId</RelatedField>
+							</AxQuerySimpleDataSourceRelation>
+						</Relations>
+					</AxQuerySimpleEmbeddedDataSource>
+					<AxQuerySimpleEmbeddedDataSource>
+						<Name>InventDim</Name>
+						<DynamicFields>Yes</DynamicFields>
+						<Table>InventDim</Table>
+						<DataSources />
+						<DerivedDataSources />
+						<Fields />
+						<Ranges />
+						<Relations>
+							<AxQuerySimpleDataSourceRelation>
+								<Name>QueryDataSourceRelation1</Name>
+								<Field>InventDimId</Field>
+								<JoinDataSource>ProdTable</JoinDataSource>
+								<RelatedField>inventDimId</RelatedField>
+							</AxQuerySimpleDataSourceRelation>
+						</Relations>
+					</AxQuerySimpleEmbeddedDataSource>
+				</DataSources>
+				<DerivedDataSources />
+				<Fields />
+				<Ranges>
+					<AxQuerySimpleDataSourceRange>
+						<Name>ProdStatus</Name>
+						<Field>ProdStatus</Field>
+						<Value>7</Value>
+					</AxQuerySimpleDataSourceRange>
+				</Ranges>
+				<GroupBy />
+				<Having />
+				<OrderBy />
+			</AxQuerySimpleRootDataSource>
+		</DataSources>
+	</ViewMetadata>
+</AxView>

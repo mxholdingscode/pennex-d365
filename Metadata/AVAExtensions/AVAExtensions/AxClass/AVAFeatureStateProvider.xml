@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAFeatureStateProvider</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using KernelStateProvider = Microsoft.Dynamics.ApplicationPlatform.FeatureExposure.FeatureStateProvider;
+using IFeature = Microsoft.Dynamics.ApplicationPlatform.FeatureExposure.Implementation.IFeature;
+using IFeatureExtensions = Microsoft.Dynamics.ApplicationPlatform.FeatureExposure.Implementation.IFeatureExtensions;
+using IFeatureMetadata = Microsoft.Dynamics.ApplicationPlatform.FeatureExposure.IFeatureMetadata;
+using Microsoft.Dynamics.BusinessPlatform.SharedTypes;
+using IFeatureLifecycle = Microsoft.Dynamics.ApplicationPlatform.FeatureExposure.IFeatureLifecycle;
+
+[InternalUseOnlyAttribute]
+public static class AVAFeatureStateProvider
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>isFeatureEnabled</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks whether the feature is enabled.
+    /// </summary>
+    /// <param name = "_feature">Feature to check.</param>
+    /// <returns>true if the feature is enabled; otherwise, false.</returns>
+    [Hookable(false)]
+    public static boolean isFeatureEnabled(IFeature _feature)
+    {
+        if (_feature == null)
+        {
+            throw error(Error::wrongUseOfFunction(funcName()));
+        }
+
+        return KernelStateProvider::IsFeatureEnabled(_feature);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>featureName</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the full name of the feature.
+    /// </summary>
+    /// <param name = "_feature">The feature.</param>
+    /// <returns>The name of the feature.</returns>
+    [Hookable(false)]
+    public static str featureName(IFeature _feature)
+    {
+        if (_feature == null)
+        {
+            throw error(Error::wrongUseOfFunction(funcName()));
+        }
+
+        return IFeatureExtensions::FeatureName(_feature);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>featureNameBase</Name>
+				<Source><![CDATA[
+    internal static str featureNameBase(CLRObject _featureBase)
+    {
+        str name;
+        IFeatureMetadata feature = _featureBase as IFeatureMetadata;
+		if (feature)
+        {
+            name = IFeatureExtensions::FeatureName(feature);
+		}
+		else
+        {
+            IFeatureMetadataV0 feature_V0 = _featureBase as IFeatureMetadataV0;
+			if (feature_V0)
+            {
+                name = feature_V0.GetType().FullName;
+            }
+		}
+
+        return name;
+	}
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>featureNameLifeBase</Name>
+				<Source><![CDATA[
+    internal static str featureNameLifeBase(CLRObject _featureBase)
+    {
+        str name;
+        IFeatureLifeCycle feature = _featureBase as IFeatureLifeCycle;
+        if (feature)
+        {
+            name = IFeatureExtensions::FeatureName(feature);
+        }
+       /* else
+        {
+            IFeatureMetadataV0 feature_V0 = _featureBase as IFeatureMetadataV0;
+            if (feature_V0)
+            {
+                name = feature_V0.GetType().FullName;
+            }
+        }*/
+
+        return name;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isFeatureMandatory</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Determines whether the feature is mandatory.
+    /// </summary>
+    /// <param name = "_feature">An instance of the <c>IFeatureMetadata</c> object.</param>
+    /// <returns>True if the feature is on by default and cannot be disabled; otherwise, false.</returns>
+    [Hookable(false)]
+    internal static boolean isFeatureMandatory(IFeatureMetadata _feature)
+    {
+        return _feature.isEnabledByDefault() && !_feature.canDisable();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVASuppItemCreate_Sales_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class  SuppItemCreate_Sales
+/// </summary>
+[ExtensionOf(classStr(SuppItemCreate_Sales))]
+final class AVASuppItemCreate_Sales_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>initSalesLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the <c>SalesLine</c> record to be created.
+    /// </summary>
+    /// <param name = "_salesLine">
+    /// The <c>SalesLine</c> record to be initialized.
+    /// </param>
+    /// <param name = "_tmpSuppItem">
+    /// The <c>TmpSuppItem</c> record to initialize from.
+    /// </param>
+    /// <param name = "_baseSalesLine">
+    /// The base <c>SalesLine</c> record to initialize from.
+    /// </param>
+    protected void initSalesLine(SalesLine _salesLine, TmpSuppItem _tmpSuppItem, SalesLine _baseSalesLine)
+    {
+        CustVendExternalItem            custVendExternalItem;
+
+        next   initSalesLine(_salesLine, _tmpSuppItem, _baseSalesLine);
+
+        select custVendExternalItem
+                   where custVendExternalItem.ItemId      == _salesLine.ItemId
+                      && custVendExternalItem.ModuleType          == ModuleInventPurchSalesVendCustGroup::Cust
+                      && custVendExternalItem.CustVendRelation    == _salesLine.CustAccount;
+
+        if (custVendExternalItem)
+        {
+            _salesLine.AVADescription     = custVendExternalItem.Description;
+            _salesLine.AVAExternalItemTxt = custVendExternalItem.ExternalItemTxt;
+            _salesLine.AVAExternalItemId  = custVendExternalItem.ExternalItemId;
+        }
+
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

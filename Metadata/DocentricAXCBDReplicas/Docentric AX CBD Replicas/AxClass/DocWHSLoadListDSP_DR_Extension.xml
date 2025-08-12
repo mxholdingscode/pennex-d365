@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocWHSLoadListDSP_DR_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of <c>DocWHSLoadListDSP</c> class.
+/// </summary>
+[ExtensionOf(classStr(DocWHSLoadListDSP))]
+final class DocWHSLoadListDSP_DR_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overriding report run settings in case of running CBD replicas to fill the missing custom-placeholders
+    /// </summary>
+    /// <param name="_reportRunContext">Report run context.</param>
+    /// <param name="_replaceStandardPlaceholders">Should be standard placeholders replaced.</param>
+    /// <returns> DocPlaceholderManager instance to enable replacing of custom placeholders, if the method is overridden.</returns>
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders)
+    {
+        if (_reportRunContext.isCbdDataSourceGenMode())
+        {
+            WHSLoadListTmp whsLoadListTmp = this.getReportDataTableContext(tableStr(WHSLoadListTmp));
+
+            // only for email placeholder details generation
+            container shipmentInformation = conNull();
+
+            boolean isHeaderRecord = true;
+            WHSLoadId lastLoadId = '';
+            WHSShipmentId lastShipmentId = '';
+            
+            this.topRecord = null;
+            this.loadEmailDetails = '';
+
+            while select whsLoadListTmp order by LoadId asc, ShipmentId asc 
+            {
+                WHSLoadListTmp currentRecord = whsLoadListTmp;
+                // Setting header record
+                if (isHeaderRecord == true)
+                {
+                    this.topRecord = currentRecord.data();
+                    isHeaderRecord = false;
+                }
+
+                // check if Load has changed
+                if (currentRecord.LoadId != lastLoadId)
+                {
+                    if ((lastLoadId != '') && (multipleLoads == false))
+                    {
+                        this.multipleLoads = true;
+                    }
+
+                    lastLoadId = currentRecord.LoadId;
+
+                    // Write information for email body
+                    if (shipmentInformation)
+                    {
+                        this.loadEmailDetails = this.loadEmailDetails + '(Shipment:' + con2str(shipmentInformation, ',') + ')\r\n';
+                    }
+                    this.loadEmailDetails = this.loadEmailDetails + currentRecord.LoadId;
+                    shipmentInformation = conNull();
+                }
+
+                // check if Shipment has changed
+                if (currentRecord.ShipmentId != lastShipmentId)
+                {
+                    if ((lastShipmentId != '') && (multipleShipments == false))
+                    {
+                        this.multipleShipments = true;
+                    }
+
+                    lastShipmentId = currentRecord.ShipmentId;
+
+                    // Add shipment id to list
+                    shipmentInformation += currentRecord.ShipmentId;
+                }
+            }
+            // New to add the last shipment information
+            this.loadEmailDetails = this.loadEmailDetails + '(Shipment:' + con2str(shipmentInformation, ',') + ')';
+        }
+
+        DocPlaceholderManager placeholderManager = next overrideReportRunSettings(_reportRunContext, _replaceStandardPlaceholders);
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

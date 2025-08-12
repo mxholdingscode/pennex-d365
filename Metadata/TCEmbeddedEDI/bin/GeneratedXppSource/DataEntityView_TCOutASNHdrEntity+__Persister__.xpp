@@ -1,0 +1,1792 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.TCSHP_Shipment_ID(1)
+    #define.ShippingAddress_ID(2)
+    
+    // Data source buffers
+    TCSHP_Shipment m_TCSHP_Shipment;
+    TCSHP_Address m_ShippingAddress;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('TCSHP_Shipment'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('ShippingAddress'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private void foreignKeyPropagation_DS2(DataEntityRuntimeContext _entityCtx, TCSHP_Address _shippingAddress)
+    {
+        TCSHP_Shipment tCSHP_Shipment_ = _entityCtx.getRuntimeContextByName('TCSHP_Shipment').getBuffer();
+        // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+        if(_shippingAddress.Shipment_ID != tCSHP_Shipment_.RecId)
+        {
+            _shippingAddress.Shipment_ID = tCSHP_Shipment_.RecId;
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('ShippingAddress').getDatabaseOperation();
+        TCOutASNHdrEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(TCOutASNHdrEntity, Shipment_ID)))
+        {
+            if(!this.validateDataSourceField(dataSourceDBOperation, 'TCSHP_Address.Shipment_ID', _shippingAddress, fieldnum(TCSHP_Address, Shipment_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [TCSHP_Shipment]
+            if(!this.preSaveDataSource(_entityCtx, 'TCSHP_Shipment'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCSHP_Shipment');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // invoke conflict detection for data source that's on the 1 side of 1:N or N:1 relationship.
+            this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+            // inserts/updates data source [TCSHP_Shipment].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // insert/update data sources that reference [TCSHP_Shipment].
+            {
+                // handle datasources which are part of extensions and need to be saved before [ShippingAddress]
+                if(!this.preSaveDataSource(_entityCtx, 'ShippingAddress'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('ShippingAddress');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                // propagates foreign key values from referenced data sources.
+                this.foreignKeyPropagation_DS2(_entityCtx, _dataSourceCtx.getBuffer());
+                // inserts/updates data source [ShippingAddress].
+                if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+                {
+                    // returns from here if an inner joined data source fails to be saved.
+                    return false;
+                }
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // deletes data sources that reference [TCSHP_Shipment].
+            {
+                // handle datasources which are part of extensions and need to be saved before [ShippingAddress]
+                if(!this.preSaveDataSource(_entityCtx, 'ShippingAddress'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('ShippingAddress');
+                // deletes data source [ShippingAddress].
+                if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+                {
+                    // returns from here if an inner joined data source fails to be saved.
+                    return false;
+                }
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [TCSHP_Shipment]
+            if(!this.preSaveDataSource(_entityCtx, 'TCSHP_Shipment'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCSHP_Shipment');
+            // skips delete operation against data source that's on the 1 side of 1:N or N:1 relationship.
+            // marks the read-only data source as 'saved' and skips actual delete operation.
+            _dataSourceCtx.setDataSaved(true);
+            _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+            // deletes data source [TCSHP_Shipment].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCSHP_Shipment _tCSHP_Shipment, TCOutASNHdrEntity _tCOutASNHdrEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AddFreight), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, AddFreight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AdditionalHandlingFee), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, AdditionalHandlingFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AlternateReturnPhone), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, AlternateReturnPhone), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AlternateReturnUsed), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, AlternateReturnUsed), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ArchivedDateTime), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ArchivedDateTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ArrivalDate), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ArrivalDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, BaseFreight), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, BaseFreight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, BaseFreightUM), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, BaseFreightUM), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, BillingOptionChoiceMatrix_ID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, BillingOptionChoiceMatrix_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, BOLNumber), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, BOLNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CarrierName), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CarrierName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CarrierType), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CarrierType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CartonCount), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CartonCount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CODFee), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CODFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Company_ID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Company_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CompanyEIN), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CompanyEIN), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CompanyName), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CompanyName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CoreCustomer), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CoreCustomer), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CoreSourceDocument), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CoreSourceDocument), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CustAccount), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CustAccount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DeclaredValueFee), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DeclaredValueFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Deleted), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Deleted), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DeliveryConfirmationFee), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DeliveryConfirmationFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DisallowFreightAddInvoices), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DisallowFreightAddInvoices), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Discount), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Discount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DiscountedFreight), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DiscountedFreight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DiscountedFreightUM), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DiscountedFreightUM), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DlvTerm), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DlvTerm), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DocumentCount), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DocumentCount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DocumentNumber), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DocumentNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DocumentTypeSource), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DocumentTypeSource), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ExtendedAreaFee), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ExtendedAreaFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ForwardingAgentEIN), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ForwardingAgentEIN), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAddMethod_ID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAddMethod_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAddValue), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAddValue), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAppliedToERP), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAppliedToERP), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAppliedToERPUM), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAppliedToERPUM), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAssignedToDocumentNumber), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAssignedToDocumentNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAssignedToDocumentType), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAssignedToDocumentType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightClass_ID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightClass_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightPaymentMethod_ID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightPaymentMethod_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FuelSurcharge), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FuelSurcharge), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, HazmatFee), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, HazmatFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IntegrationError), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IntegrationError), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IsArchived), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsArchived), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IsDeleted), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsDeleted), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IsLocked), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsLocked), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IsShipOnlyCustomer), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsShipOnlyCustomer), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LockCode), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LockCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LockExpiration), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LockExpiration), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LockingUserID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LockingUserID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ModifiedBaseFreight), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ModifiedBaseFreight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ModifiedBaseFreightUM), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ModifiedBaseFreightUM), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, NonDiscountedFreight), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, NonDiscountedFreight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, NonDiscountedFreightUM), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, NonDiscountedFreightUM), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, NonERPShipment), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, NonERPShipment), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, NotificationEmailAddress), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, NotificationEmailAddress), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigAddFreight), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigAddFreight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigBillingOptionChoiceMatrix_ID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigBillingOptionChoiceMatrix_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigFreightAddMethod_ID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigFreightAddMethod_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigFreightAddValue), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigFreightAddValue), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigFreightPaymentMethod_ID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigFreightPaymentMethod_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OutboundService), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OutboundService), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OversizeFee), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OversizeFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PackingSlipID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PackingSlipID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PackQtySelection), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PackQtySelection), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PackSlipDeliveryDate), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PackSlipDeliveryDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PalletCount), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PalletCount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PaymentMethod), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PaymentMethod), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PONumber), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PONumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PRONumber), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PRONumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, RatingServerShipmentId), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, RatingServerShipmentId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ResidentialFee), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ResidentialFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SCACNumber), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SCACNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SealNumber), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SealNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipDate), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipTime), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipmentNumber), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipmentNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipmentWeight), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipmentWeight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipmentWeightUofM), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipmentWeightUofM), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipMethod), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipMethod), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipMethodDescription), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipMethodDescription), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShippableContainerCount), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShippableContainerCount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipToLoc), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipToLoc), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipToType), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipToType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SHP_MasterShipment_ID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SHP_MasterShipment_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SHP_Options_ID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SHP_Options_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Site_ID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Site_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SpecialFee), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SpecialFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Status_ID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Status_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, StoreID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, StoreID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TopLevelContainerCount), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TopLevelContainerCount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TrailerNumber), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TrailerNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, VoidID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, VoidID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Warehouse_ID), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Warehouse_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TrackingNumber), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TrackingNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CoreShipmentNumber), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CoreShipmentNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadId), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadReferenceNum), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadReferenceNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PaymTermDescription), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PaymTermDescription), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadNetWeight), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadNetWeight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TotalVolume), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TotalVolume), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TotalNumberofPackages), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TotalNumberofPackages), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipToCode), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipToCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SourceEDIAppServerRecId), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SourceEDIAppServerRecId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SourceEDIMessageId), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SourceEDIMessageId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TCASNConsolidationKey), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TCASNConsolidationKey), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ArrivalTime), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ArrivalTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadArrivalDateOnly), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadArrivalDateOnly), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadArrivalTimeOnly), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadArrivalTimeOnly), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _tCSHP_Shipment, _tCOutASNHdrEntity);
+        _tCSHP_Shipment.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCSHP_Address _shippingAddress, TCOutASNHdrEntity _tCOutASNHdrEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Address1), _shippingAddress, fieldnum(TCSHP_Address, Address1), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Address2), _shippingAddress, fieldnum(TCSHP_Address, Address2), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Address3), _shippingAddress, fieldnum(TCSHP_Address, Address3), 1);
+        if(!this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AddressQualifier), _shippingAddress, fieldnum(TCSHP_Address, AddressQualifier), 1))
+        {
+            _shippingAddress.AddressQualifier = 'SHIPTO';
+        }
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Attn), _shippingAddress, fieldnum(TCSHP_Address, Attn), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, City), _shippingAddress, fieldnum(TCSHP_Address, City), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Country), _shippingAddress, fieldnum(TCSHP_Address, Country), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Name), _shippingAddress, fieldnum(TCSHP_Address, Name), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Phone), _shippingAddress, fieldnum(TCSHP_Address, Phone), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Postal), _shippingAddress, fieldnum(TCSHP_Address, Postal), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Shipment_ID), _shippingAddress, fieldnum(TCSHP_Address, Shipment_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, State), _shippingAddress, fieldnum(TCSHP_Address, State), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _shippingAddress, _tCOutASNHdrEntity);
+        _shippingAddress.trackFieldExternallySet(false);
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCSHP_Shipment_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ShippingAddress_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCSHP_Shipment _tCSHP_Shipment, TCOutASNHdrEntity _tCOutASNHdrEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, RecId), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShpRecID), true);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, AddFreight), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AddFreight), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, AdditionalHandlingFee), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AdditionalHandlingFee), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, AlternateReturnPhone), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AlternateReturnPhone), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, AlternateReturnUsed), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AlternateReturnUsed), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ArchivedDateTime), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ArchivedDateTime), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ArrivalDate), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ArrivalDate), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, BaseFreight), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, BaseFreight), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, BaseFreightUM), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, BaseFreightUM), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, BillingOptionChoiceMatrix_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, BillingOptionChoiceMatrix_ID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, BOLNumber), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, BOLNumber), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, CarrierName), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CarrierName), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, CarrierType), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CarrierType), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, CartonCount), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CartonCount), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, CODFee), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CODFee), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, Company_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Company_ID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, CompanyEIN), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CompanyEIN), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, CompanyName), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CompanyName), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, CoreCustomer), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CoreCustomer), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, CoreSourceDocument), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CoreSourceDocument), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, CustAccount), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CustAccount), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, DeclaredValueFee), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DeclaredValueFee), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, Deleted), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Deleted), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, DeliveryConfirmationFee), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DeliveryConfirmationFee), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, DisallowFreightAddInvoices), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DisallowFreightAddInvoices), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, Discount), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Discount), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, DiscountedFreight), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DiscountedFreight), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, DiscountedFreightUM), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DiscountedFreightUM), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, DlvTerm), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DlvTerm), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, DocumentCount), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DocumentCount), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, DocumentNumber), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DocumentNumber), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, DocumentTypeSource), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DocumentTypeSource), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ExtendedAreaFee), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ExtendedAreaFee), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ForwardingAgentEIN), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ForwardingAgentEIN), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAddMethod_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAddMethod_ID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAddValue), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAddValue), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAppliedToERP), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAppliedToERP), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAppliedToERPUM), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAppliedToERPUM), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAssignedToDocumentNumber), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAssignedToDocumentNumber), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAssignedToDocumentType), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAssignedToDocumentType), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightClass_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightClass_ID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightPaymentMethod_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightPaymentMethod_ID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, FuelSurcharge), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FuelSurcharge), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, HazmatFee), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, HazmatFee), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, IntegrationError), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IntegrationError), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsArchived), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IsArchived), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsDeleted), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IsDeleted), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsLocked), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IsLocked), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsShipOnlyCustomer), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IsShipOnlyCustomer), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, LockCode), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LockCode), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, LockExpiration), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LockExpiration), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, LockingUserID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LockingUserID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ModifiedBaseFreight), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ModifiedBaseFreight), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ModifiedBaseFreightUM), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ModifiedBaseFreightUM), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, NonDiscountedFreight), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, NonDiscountedFreight), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, NonDiscountedFreightUM), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, NonDiscountedFreightUM), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, NonERPShipment), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, NonERPShipment), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, NotificationEmailAddress), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, NotificationEmailAddress), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigAddFreight), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigAddFreight), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigBillingOptionChoiceMatrix_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigBillingOptionChoiceMatrix_ID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigFreightAddMethod_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigFreightAddMethod_ID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigFreightAddValue), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigFreightAddValue), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigFreightPaymentMethod_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigFreightPaymentMethod_ID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, OutboundService), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OutboundService), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, OversizeFee), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OversizeFee), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, PackingSlipID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PackingSlipID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, PackQtySelection), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PackQtySelection), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, PackSlipDeliveryDate), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PackSlipDeliveryDate), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, PalletCount), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PalletCount), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, PaymentMethod), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PaymentMethod), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, PONumber), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PONumber), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, PRONumber), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PRONumber), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, RatingServerShipmentId), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, RatingServerShipmentId), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ResidentialFee), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ResidentialFee), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, SCACNumber), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SCACNumber), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, SealNumber), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SealNumber), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipDate), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipDate), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipTime), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipTime), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipmentNumber), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipmentNumber), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipmentWeight), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipmentWeight), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipmentWeightUofM), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipmentWeightUofM), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipMethod), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipMethod), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipMethodDescription), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipMethodDescription), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShippableContainerCount), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShippableContainerCount), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipToLoc), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipToLoc), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipToType), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipToType), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, SHP_MasterShipment_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SHP_MasterShipment_ID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, SHP_Options_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SHP_Options_ID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, Site_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Site_ID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, SpecialFee), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SpecialFee), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, Status_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Status_ID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, StoreID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, StoreID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, TopLevelContainerCount), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TopLevelContainerCount), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, TrailerNumber), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TrailerNumber), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, VoidID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, VoidID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, Warehouse_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Warehouse_ID), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, TrackingNumber), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TrackingNumber), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, CoreShipmentNumber), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CoreShipmentNumber), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadId), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadId), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadReferenceNum), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadReferenceNum), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, PaymTermDescription), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PaymTermDescription), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadNetWeight), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadNetWeight), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, TotalVolume), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TotalVolume), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, TotalNumberofPackages), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TotalNumberofPackages), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipToCode), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipToCode), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, SourceEDIAppServerRecId), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SourceEDIAppServerRecId), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, SourceEDIMessageId), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SourceEDIMessageId), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, TCASNConsolidationKey), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TCASNConsolidationKey), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, ArrivalTime), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ArrivalTime), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadArrivalDateOnly), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadArrivalDateOnly), false);
+        this.mapDataSourceFieldToEntityField(_tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadArrivalTimeOnly), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadArrivalTimeOnly), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _tCSHP_Shipment, _tCOutASNHdrEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCOutASNHdrEntity.fromViewDataSource(_dataSourceCtx.id(), _tCSHP_Shipment);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCSHP_Address _shippingAddress, TCOutASNHdrEntity _tCOutASNHdrEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_shippingAddress, fieldnum(TCSHP_Address, Address1), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Address1), false);
+        this.mapDataSourceFieldToEntityField(_shippingAddress, fieldnum(TCSHP_Address, Address2), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Address2), false);
+        this.mapDataSourceFieldToEntityField(_shippingAddress, fieldnum(TCSHP_Address, Address3), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Address3), false);
+        this.mapDataSourceFieldToEntityField(_shippingAddress, fieldnum(TCSHP_Address, AddressQualifier), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AddressQualifier), false);
+        this.mapDataSourceFieldToEntityField(_shippingAddress, fieldnum(TCSHP_Address, Attn), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Attn), false);
+        this.mapDataSourceFieldToEntityField(_shippingAddress, fieldnum(TCSHP_Address, City), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, City), false);
+        this.mapDataSourceFieldToEntityField(_shippingAddress, fieldnum(TCSHP_Address, Country), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Country), false);
+        this.mapDataSourceFieldToEntityField(_shippingAddress, fieldnum(TCSHP_Address, Name), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Name), false);
+        this.mapDataSourceFieldToEntityField(_shippingAddress, fieldnum(TCSHP_Address, Phone), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Phone), false);
+        this.mapDataSourceFieldToEntityField(_shippingAddress, fieldnum(TCSHP_Address, Postal), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Postal), false);
+        this.mapDataSourceFieldToEntityField(_shippingAddress, fieldnum(TCSHP_Address, Shipment_ID), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Shipment_ID), false);
+        this.mapDataSourceFieldToEntityField(_shippingAddress, fieldnum(TCSHP_Address, State), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, State), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _shippingAddress, _tCOutASNHdrEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCOutASNHdrEntity.fromViewDataSource(_dataSourceCtx.id(), _shippingAddress);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCSHP_Shipment_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ShippingAddress_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCSHP_Shipment_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #ShippingAddress_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(TCOutASNHdrEntity _tCOutASNHdrEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ShpRecID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, AddFreight)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, AdditionalHandlingFee)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, AlternateReturnPhone)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, AlternateReturnUsed)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ArchivedDateTime)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ArrivalDate)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, BaseFreight)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, BaseFreightUM)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, BillingOptionChoiceMatrix_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, BOLNumber)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, CarrierName)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, CarrierType)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, CartonCount)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, CODFee)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Company_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, CompanyEIN)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, CompanyName)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, CoreCustomer)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, CoreSourceDocument)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, CustAccount)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, DeclaredValueFee)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Deleted)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, DeliveryConfirmationFee)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, DisallowFreightAddInvoices)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Discount)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, DiscountedFreight)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, DiscountedFreightUM)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, DlvTerm)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, DocumentCount)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, DocumentNumber)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, DocumentTypeSource)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ExtendedAreaFee)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ForwardingAgentEIN)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, FreightAddMethod_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, FreightAddValue)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, FreightAppliedToERP)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, FreightAppliedToERPUM)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, FreightAssignedToDocumentNumber)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, FreightAssignedToDocumentType)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, FreightClass_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, FreightPaymentMethod_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, FuelSurcharge)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, HazmatFee)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, IntegrationError)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, IsArchived)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, IsDeleted)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, IsLocked)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, IsShipOnlyCustomer)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, LockCode)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, LockExpiration)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, LockingUserID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ModifiedBaseFreight)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ModifiedBaseFreightUM)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, NonDiscountedFreight)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, NonDiscountedFreightUM)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, NonERPShipment)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, NotificationEmailAddress)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, OrigAddFreight)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, OrigBillingOptionChoiceMatrix_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, OrigFreightAddMethod_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, OrigFreightAddValue)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, OrigFreightPaymentMethod_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, OutboundService)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, OversizeFee)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, PackingSlipID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, PackQtySelection)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, PackSlipDeliveryDate)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, PalletCount)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, PaymentMethod)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, PONumber)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, PRONumber)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, RatingServerShipmentId)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ResidentialFee)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, SCACNumber)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, SealNumber)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ShipDate)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ShipTime)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ShipmentNumber)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ShipmentWeight)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ShipmentWeightUofM)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ShipMethod)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ShipMethodDescription)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ShippableContainerCount)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ShipToLoc)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ShipToType)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, SHP_MasterShipment_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, SHP_Options_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Site_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, SpecialFee)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Status_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, StoreID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, TopLevelContainerCount)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, TrailerNumber)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, VoidID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Warehouse_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, TrackingNumber)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, CoreShipmentNumber)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, LoadId)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, LoadReferenceNum)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, PaymTermDescription)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, LoadNetWeight)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, TotalVolume)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, TotalNumberofPackages)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ShipToCode)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, SourceEDIAppServerRecId)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, SourceEDIMessageId)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, TCASNConsolidationKey)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, ArrivalTime)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, LoadArrivalDateOnly)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, LoadArrivalTimeOnly)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCOutASNHdrEntity, 'TCSHP_Shipment', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(TCOutASNHdrEntity _tCOutASNHdrEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Address1)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Address2)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Address3)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, AddressQualifier)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Attn)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, City)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Country)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Name)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Phone)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Postal)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, Shipment_ID)))
+        {
+            return true;
+        }
+        if(_tCOutASNHdrEntity.isFieldSet(fieldnum(TCOutASNHdrEntity, State)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCOutASNHdrEntity, 'ShippingAddress', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCSHP_Shipment_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #ShippingAddress_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, TCOutASNHdrEntity _tCOutASNHdrEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCSHP_Shipment _tCSHP_Shipment)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AddFreight), 'TCOutASNHdrEntity.AddFreight', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, AddFreight), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AdditionalHandlingFee), 'TCOutASNHdrEntity.AdditionalHandlingFee', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, AdditionalHandlingFee), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AlternateReturnPhone), 'TCOutASNHdrEntity.AlternateReturnPhone', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, AlternateReturnPhone), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AlternateReturnUsed), 'TCOutASNHdrEntity.AlternateReturnUsed', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, AlternateReturnUsed), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ArchivedDateTime), 'TCOutASNHdrEntity.ArchivedDateTime', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ArchivedDateTime), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ArrivalDate), 'TCOutASNHdrEntity.ArrivalDate', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ArrivalDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, BaseFreight), 'TCOutASNHdrEntity.BaseFreight', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, BaseFreight), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, BaseFreightUM), 'TCOutASNHdrEntity.BaseFreightUM', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, BaseFreightUM), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, BillingOptionChoiceMatrix_ID), 'TCOutASNHdrEntity.BillingOptionChoiceMatrix_ID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, BillingOptionChoiceMatrix_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, BOLNumber), 'TCOutASNHdrEntity.BOLNumber', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, BOLNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CarrierName), 'TCOutASNHdrEntity.CarrierName', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CarrierName), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CarrierType), 'TCOutASNHdrEntity.CarrierType', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CarrierType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CartonCount), 'TCOutASNHdrEntity.CartonCount', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CartonCount), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CODFee), 'TCOutASNHdrEntity.CODFee', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CODFee), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Company_ID), 'TCOutASNHdrEntity.Company_ID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Company_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CompanyEIN), 'TCOutASNHdrEntity.CompanyEIN', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CompanyEIN), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CompanyName), 'TCOutASNHdrEntity.CompanyName', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CompanyName), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CoreCustomer), 'TCOutASNHdrEntity.CoreCustomer', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CoreCustomer), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CoreSourceDocument), 'TCOutASNHdrEntity.CoreSourceDocument', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CoreSourceDocument), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CustAccount), 'TCOutASNHdrEntity.CustAccount', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CustAccount), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DeclaredValueFee), 'TCOutASNHdrEntity.DeclaredValueFee', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DeclaredValueFee), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Deleted), 'TCOutASNHdrEntity.Deleted', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Deleted), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DeliveryConfirmationFee), 'TCOutASNHdrEntity.DeliveryConfirmationFee', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DeliveryConfirmationFee), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DisallowFreightAddInvoices), 'TCOutASNHdrEntity.DisallowFreightAddInvoices', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DisallowFreightAddInvoices), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Discount), 'TCOutASNHdrEntity.Discount', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Discount), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DiscountedFreight), 'TCOutASNHdrEntity.DiscountedFreight', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DiscountedFreight), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DiscountedFreightUM), 'TCOutASNHdrEntity.DiscountedFreightUM', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DiscountedFreightUM), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DlvTerm), 'TCOutASNHdrEntity.DlvTerm', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DlvTerm), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DocumentCount), 'TCOutASNHdrEntity.DocumentCount', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DocumentCount), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DocumentNumber), 'TCOutASNHdrEntity.DocumentNumber', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DocumentNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, DocumentTypeSource), 'TCOutASNHdrEntity.DocumentTypeSource', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DocumentTypeSource), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ExtendedAreaFee), 'TCOutASNHdrEntity.ExtendedAreaFee', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ExtendedAreaFee), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ForwardingAgentEIN), 'TCOutASNHdrEntity.ForwardingAgentEIN', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ForwardingAgentEIN), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAddMethod_ID), 'TCOutASNHdrEntity.FreightAddMethod_ID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAddMethod_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAddValue), 'TCOutASNHdrEntity.FreightAddValue', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAddValue), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAppliedToERP), 'TCOutASNHdrEntity.FreightAppliedToERP', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAppliedToERP), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAppliedToERPUM), 'TCOutASNHdrEntity.FreightAppliedToERPUM', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAppliedToERPUM), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAssignedToDocumentNumber), 'TCOutASNHdrEntity.FreightAssignedToDocumentNumber', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAssignedToDocumentNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightAssignedToDocumentType), 'TCOutASNHdrEntity.FreightAssignedToDocumentType', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAssignedToDocumentType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightClass_ID), 'TCOutASNHdrEntity.FreightClass_ID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightClass_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FreightPaymentMethod_ID), 'TCOutASNHdrEntity.FreightPaymentMethod_ID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightPaymentMethod_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, FuelSurcharge), 'TCOutASNHdrEntity.FuelSurcharge', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FuelSurcharge), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, HazmatFee), 'TCOutASNHdrEntity.HazmatFee', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, HazmatFee), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IntegrationError), 'TCOutASNHdrEntity.IntegrationError', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IntegrationError), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IsArchived), 'TCOutASNHdrEntity.IsArchived', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsArchived), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IsDeleted), 'TCOutASNHdrEntity.IsDeleted', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsDeleted), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IsLocked), 'TCOutASNHdrEntity.IsLocked', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsLocked), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, IsShipOnlyCustomer), 'TCOutASNHdrEntity.IsShipOnlyCustomer', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsShipOnlyCustomer), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LockCode), 'TCOutASNHdrEntity.LockCode', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LockCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LockExpiration), 'TCOutASNHdrEntity.LockExpiration', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LockExpiration), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LockingUserID), 'TCOutASNHdrEntity.LockingUserID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LockingUserID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ModifiedBaseFreight), 'TCOutASNHdrEntity.ModifiedBaseFreight', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ModifiedBaseFreight), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ModifiedBaseFreightUM), 'TCOutASNHdrEntity.ModifiedBaseFreightUM', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ModifiedBaseFreightUM), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, NonDiscountedFreight), 'TCOutASNHdrEntity.NonDiscountedFreight', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, NonDiscountedFreight), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, NonDiscountedFreightUM), 'TCOutASNHdrEntity.NonDiscountedFreightUM', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, NonDiscountedFreightUM), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, NonERPShipment), 'TCOutASNHdrEntity.NonERPShipment', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, NonERPShipment), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, NotificationEmailAddress), 'TCOutASNHdrEntity.NotificationEmailAddress', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, NotificationEmailAddress), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigAddFreight), 'TCOutASNHdrEntity.OrigAddFreight', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigAddFreight), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigBillingOptionChoiceMatrix_ID), 'TCOutASNHdrEntity.OrigBillingOptionChoiceMatrix_ID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigBillingOptionChoiceMatrix_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigFreightAddMethod_ID), 'TCOutASNHdrEntity.OrigFreightAddMethod_ID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigFreightAddMethod_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigFreightAddValue), 'TCOutASNHdrEntity.OrigFreightAddValue', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigFreightAddValue), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OrigFreightPaymentMethod_ID), 'TCOutASNHdrEntity.OrigFreightPaymentMethod_ID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigFreightPaymentMethod_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OutboundService), 'TCOutASNHdrEntity.OutboundService', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OutboundService), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, OversizeFee), 'TCOutASNHdrEntity.OversizeFee', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OversizeFee), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PackingSlipID), 'TCOutASNHdrEntity.PackingSlipID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PackingSlipID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PackQtySelection), 'TCOutASNHdrEntity.PackQtySelection', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PackQtySelection), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PackSlipDeliveryDate), 'TCOutASNHdrEntity.PackSlipDeliveryDate', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PackSlipDeliveryDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PalletCount), 'TCOutASNHdrEntity.PalletCount', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PalletCount), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PaymentMethod), 'TCOutASNHdrEntity.PaymentMethod', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PaymentMethod), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PONumber), 'TCOutASNHdrEntity.PONumber', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PONumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PRONumber), 'TCOutASNHdrEntity.PRONumber', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PRONumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, RatingServerShipmentId), 'TCOutASNHdrEntity.RatingServerShipmentId', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, RatingServerShipmentId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ResidentialFee), 'TCOutASNHdrEntity.ResidentialFee', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ResidentialFee), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SCACNumber), 'TCOutASNHdrEntity.SCACNumber', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SCACNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SealNumber), 'TCOutASNHdrEntity.SealNumber', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SealNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipDate), 'TCOutASNHdrEntity.ShipDate', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipTime), 'TCOutASNHdrEntity.ShipTime', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipTime), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipmentNumber), 'TCOutASNHdrEntity.ShipmentNumber', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipmentNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipmentWeight), 'TCOutASNHdrEntity.ShipmentWeight', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipmentWeight), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipmentWeightUofM), 'TCOutASNHdrEntity.ShipmentWeightUofM', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipmentWeightUofM), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipMethod), 'TCOutASNHdrEntity.ShipMethod', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipMethod), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipMethodDescription), 'TCOutASNHdrEntity.ShipMethodDescription', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipMethodDescription), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShippableContainerCount), 'TCOutASNHdrEntity.ShippableContainerCount', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShippableContainerCount), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipToLoc), 'TCOutASNHdrEntity.ShipToLoc', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipToLoc), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipToType), 'TCOutASNHdrEntity.ShipToType', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipToType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SHP_MasterShipment_ID), 'TCOutASNHdrEntity.SHP_MasterShipment_ID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SHP_MasterShipment_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SHP_Options_ID), 'TCOutASNHdrEntity.SHP_Options_ID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SHP_Options_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Site_ID), 'TCOutASNHdrEntity.Site_ID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Site_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SpecialFee), 'TCOutASNHdrEntity.SpecialFee', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SpecialFee), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Status_ID), 'TCOutASNHdrEntity.Status_ID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Status_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, StoreID), 'TCOutASNHdrEntity.StoreID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, StoreID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TopLevelContainerCount), 'TCOutASNHdrEntity.TopLevelContainerCount', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TopLevelContainerCount), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TrailerNumber), 'TCOutASNHdrEntity.TrailerNumber', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TrailerNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, VoidID), 'TCOutASNHdrEntity.VoidID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, VoidID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Warehouse_ID), 'TCOutASNHdrEntity.Warehouse_ID', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Warehouse_ID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TrackingNumber), 'TCOutASNHdrEntity.TrackingNumber', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TrackingNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, CoreShipmentNumber), 'TCOutASNHdrEntity.CoreShipmentNumber', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CoreShipmentNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadId), 'TCOutASNHdrEntity.LoadId', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadReferenceNum), 'TCOutASNHdrEntity.LoadReferenceNum', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadReferenceNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, PaymTermDescription), 'TCOutASNHdrEntity.PaymTermDescription', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PaymTermDescription), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadNetWeight), 'TCOutASNHdrEntity.LoadNetWeight', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadNetWeight), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TotalVolume), 'TCOutASNHdrEntity.TotalVolume', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TotalVolume), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TotalNumberofPackages), 'TCOutASNHdrEntity.TotalNumberofPackages', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TotalNumberofPackages), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ShipToCode), 'TCOutASNHdrEntity.ShipToCode', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipToCode), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SourceEDIAppServerRecId), 'TCOutASNHdrEntity.SourceEDIAppServerRecId', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SourceEDIAppServerRecId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, SourceEDIMessageId), 'TCOutASNHdrEntity.SourceEDIMessageId', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SourceEDIMessageId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, TCASNConsolidationKey), 'TCOutASNHdrEntity.TCASNConsolidationKey', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TCASNConsolidationKey), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, ArrivalTime), 'TCOutASNHdrEntity.ArrivalTime', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ArrivalTime), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadArrivalDateOnly), 'TCOutASNHdrEntity.LoadArrivalDateOnly', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadArrivalDateOnly), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, LoadArrivalTimeOnly), 'TCOutASNHdrEntity.LoadArrivalTimeOnly', _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadArrivalTimeOnly), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _tCOutASNHdrEntity, _dataSourceCtx, _tCSHP_Shipment) ? rtrn : false;
+        return rtrn;
+    }
+    private boolean validateDataSource_DS2(DataEntityRuntimeContext _entityCtx, TCOutASNHdrEntity _tCOutASNHdrEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCSHP_Address _shippingAddress)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Address1), 'TCOutASNHdrEntity.Address1', _shippingAddress, fieldnum(TCSHP_Address, Address1), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Address2), 'TCOutASNHdrEntity.Address2', _shippingAddress, fieldnum(TCSHP_Address, Address2), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Address3), 'TCOutASNHdrEntity.Address3', _shippingAddress, fieldnum(TCSHP_Address, Address3), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, AddressQualifier), 'TCOutASNHdrEntity.AddressQualifier', _shippingAddress, fieldnum(TCSHP_Address, AddressQualifier), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Attn), 'TCOutASNHdrEntity.Attn', _shippingAddress, fieldnum(TCSHP_Address, Attn), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, City), 'TCOutASNHdrEntity.City', _shippingAddress, fieldnum(TCSHP_Address, City), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Country), 'TCOutASNHdrEntity.Country', _shippingAddress, fieldnum(TCSHP_Address, Country), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Name), 'TCOutASNHdrEntity.Name', _shippingAddress, fieldnum(TCSHP_Address, Name), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Phone), 'TCOutASNHdrEntity.Phone', _shippingAddress, fieldnum(TCSHP_Address, Phone), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, Postal), 'TCOutASNHdrEntity.Postal', _shippingAddress, fieldnum(TCSHP_Address, Postal), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCOutASNHdrEntity, fieldnum(TCOutASNHdrEntity, State), 'TCOutASNHdrEntity.State', _shippingAddress, fieldnum(TCSHP_Address, State), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _tCOutASNHdrEntity, _dataSourceCtx, _shippingAddress) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCSHP_Shipment_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            case #ShippingAddress_ID:
+                rtrn = this.validateDataSource_DS2(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCSHP_Shipment _tCSHP_Shipment, TCSHP_Shipment _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, AddFreight), _matchingRecord, fieldnum(TCSHP_Shipment, AddFreight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, AdditionalHandlingFee), _matchingRecord, fieldnum(TCSHP_Shipment, AdditionalHandlingFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, AlternateReturnPhone), _matchingRecord, fieldnum(TCSHP_Shipment, AlternateReturnPhone), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, AlternateReturnUsed), _matchingRecord, fieldnum(TCSHP_Shipment, AlternateReturnUsed), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ArchivedDateTime), _matchingRecord, fieldnum(TCSHP_Shipment, ArchivedDateTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ArrivalDate), _matchingRecord, fieldnum(TCSHP_Shipment, ArrivalDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, BaseFreight), _matchingRecord, fieldnum(TCSHP_Shipment, BaseFreight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, BaseFreightUM), _matchingRecord, fieldnum(TCSHP_Shipment, BaseFreightUM), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, BillingOptionChoiceMatrix_ID), _matchingRecord, fieldnum(TCSHP_Shipment, BillingOptionChoiceMatrix_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, BOLNumber), _matchingRecord, fieldnum(TCSHP_Shipment, BOLNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CarrierName), _matchingRecord, fieldnum(TCSHP_Shipment, CarrierName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CarrierType), _matchingRecord, fieldnum(TCSHP_Shipment, CarrierType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CartonCount), _matchingRecord, fieldnum(TCSHP_Shipment, CartonCount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CODFee), _matchingRecord, fieldnum(TCSHP_Shipment, CODFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Company_ID), _matchingRecord, fieldnum(TCSHP_Shipment, Company_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CompanyEIN), _matchingRecord, fieldnum(TCSHP_Shipment, CompanyEIN), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CompanyName), _matchingRecord, fieldnum(TCSHP_Shipment, CompanyName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CoreCustomer), _matchingRecord, fieldnum(TCSHP_Shipment, CoreCustomer), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CoreSourceDocument), _matchingRecord, fieldnum(TCSHP_Shipment, CoreSourceDocument), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CustAccount), _matchingRecord, fieldnum(TCSHP_Shipment, CustAccount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DeclaredValueFee), _matchingRecord, fieldnum(TCSHP_Shipment, DeclaredValueFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Deleted), _matchingRecord, fieldnum(TCSHP_Shipment, Deleted), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DeliveryConfirmationFee), _matchingRecord, fieldnum(TCSHP_Shipment, DeliveryConfirmationFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DisallowFreightAddInvoices), _matchingRecord, fieldnum(TCSHP_Shipment, DisallowFreightAddInvoices), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Discount), _matchingRecord, fieldnum(TCSHP_Shipment, Discount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DiscountedFreight), _matchingRecord, fieldnum(TCSHP_Shipment, DiscountedFreight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DiscountedFreightUM), _matchingRecord, fieldnum(TCSHP_Shipment, DiscountedFreightUM), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DlvTerm), _matchingRecord, fieldnum(TCSHP_Shipment, DlvTerm), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DocumentCount), _matchingRecord, fieldnum(TCSHP_Shipment, DocumentCount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DocumentNumber), _matchingRecord, fieldnum(TCSHP_Shipment, DocumentNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, DocumentTypeSource), _matchingRecord, fieldnum(TCSHP_Shipment, DocumentTypeSource), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ExtendedAreaFee), _matchingRecord, fieldnum(TCSHP_Shipment, ExtendedAreaFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ForwardingAgentEIN), _matchingRecord, fieldnum(TCSHP_Shipment, ForwardingAgentEIN), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAddMethod_ID), _matchingRecord, fieldnum(TCSHP_Shipment, FreightAddMethod_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAddValue), _matchingRecord, fieldnum(TCSHP_Shipment, FreightAddValue), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAppliedToERP), _matchingRecord, fieldnum(TCSHP_Shipment, FreightAppliedToERP), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAppliedToERPUM), _matchingRecord, fieldnum(TCSHP_Shipment, FreightAppliedToERPUM), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAssignedToDocumentNumber), _matchingRecord, fieldnum(TCSHP_Shipment, FreightAssignedToDocumentNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightAssignedToDocumentType), _matchingRecord, fieldnum(TCSHP_Shipment, FreightAssignedToDocumentType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightClass_ID), _matchingRecord, fieldnum(TCSHP_Shipment, FreightClass_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FreightPaymentMethod_ID), _matchingRecord, fieldnum(TCSHP_Shipment, FreightPaymentMethod_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, FuelSurcharge), _matchingRecord, fieldnum(TCSHP_Shipment, FuelSurcharge), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, HazmatFee), _matchingRecord, fieldnum(TCSHP_Shipment, HazmatFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IntegrationError), _matchingRecord, fieldnum(TCSHP_Shipment, IntegrationError), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsArchived), _matchingRecord, fieldnum(TCSHP_Shipment, IsArchived), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsDeleted), _matchingRecord, fieldnum(TCSHP_Shipment, IsDeleted), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsLocked), _matchingRecord, fieldnum(TCSHP_Shipment, IsLocked), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, IsShipOnlyCustomer), _matchingRecord, fieldnum(TCSHP_Shipment, IsShipOnlyCustomer), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LockCode), _matchingRecord, fieldnum(TCSHP_Shipment, LockCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LockExpiration), _matchingRecord, fieldnum(TCSHP_Shipment, LockExpiration), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LockingUserID), _matchingRecord, fieldnum(TCSHP_Shipment, LockingUserID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ModifiedBaseFreight), _matchingRecord, fieldnum(TCSHP_Shipment, ModifiedBaseFreight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ModifiedBaseFreightUM), _matchingRecord, fieldnum(TCSHP_Shipment, ModifiedBaseFreightUM), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, NonDiscountedFreight), _matchingRecord, fieldnum(TCSHP_Shipment, NonDiscountedFreight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, NonDiscountedFreightUM), _matchingRecord, fieldnum(TCSHP_Shipment, NonDiscountedFreightUM), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, NonERPShipment), _matchingRecord, fieldnum(TCSHP_Shipment, NonERPShipment), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, NotificationEmailAddress), _matchingRecord, fieldnum(TCSHP_Shipment, NotificationEmailAddress), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigAddFreight), _matchingRecord, fieldnum(TCSHP_Shipment, OrigAddFreight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigBillingOptionChoiceMatrix_ID), _matchingRecord, fieldnum(TCSHP_Shipment, OrigBillingOptionChoiceMatrix_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigFreightAddMethod_ID), _matchingRecord, fieldnum(TCSHP_Shipment, OrigFreightAddMethod_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigFreightAddValue), _matchingRecord, fieldnum(TCSHP_Shipment, OrigFreightAddValue), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OrigFreightPaymentMethod_ID), _matchingRecord, fieldnum(TCSHP_Shipment, OrigFreightPaymentMethod_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OutboundService), _matchingRecord, fieldnum(TCSHP_Shipment, OutboundService), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, OversizeFee), _matchingRecord, fieldnum(TCSHP_Shipment, OversizeFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PackingSlipID), _matchingRecord, fieldnum(TCSHP_Shipment, PackingSlipID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PackQtySelection), _matchingRecord, fieldnum(TCSHP_Shipment, PackQtySelection), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PackSlipDeliveryDate), _matchingRecord, fieldnum(TCSHP_Shipment, PackSlipDeliveryDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PalletCount), _matchingRecord, fieldnum(TCSHP_Shipment, PalletCount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PaymentMethod), _matchingRecord, fieldnum(TCSHP_Shipment, PaymentMethod), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PONumber), _matchingRecord, fieldnum(TCSHP_Shipment, PONumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PRONumber), _matchingRecord, fieldnum(TCSHP_Shipment, PRONumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, RatingServerShipmentId), _matchingRecord, fieldnum(TCSHP_Shipment, RatingServerShipmentId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ResidentialFee), _matchingRecord, fieldnum(TCSHP_Shipment, ResidentialFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SCACNumber), _matchingRecord, fieldnum(TCSHP_Shipment, SCACNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SealNumber), _matchingRecord, fieldnum(TCSHP_Shipment, SealNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipDate), _matchingRecord, fieldnum(TCSHP_Shipment, ShipDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipTime), _matchingRecord, fieldnum(TCSHP_Shipment, ShipTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipmentNumber), _matchingRecord, fieldnum(TCSHP_Shipment, ShipmentNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipmentWeight), _matchingRecord, fieldnum(TCSHP_Shipment, ShipmentWeight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipmentWeightUofM), _matchingRecord, fieldnum(TCSHP_Shipment, ShipmentWeightUofM), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipMethod), _matchingRecord, fieldnum(TCSHP_Shipment, ShipMethod), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipMethodDescription), _matchingRecord, fieldnum(TCSHP_Shipment, ShipMethodDescription), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShippableContainerCount), _matchingRecord, fieldnum(TCSHP_Shipment, ShippableContainerCount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipToLoc), _matchingRecord, fieldnum(TCSHP_Shipment, ShipToLoc), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipToType), _matchingRecord, fieldnum(TCSHP_Shipment, ShipToType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SHP_MasterShipment_ID), _matchingRecord, fieldnum(TCSHP_Shipment, SHP_MasterShipment_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SHP_Options_ID), _matchingRecord, fieldnum(TCSHP_Shipment, SHP_Options_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Site_ID), _matchingRecord, fieldnum(TCSHP_Shipment, Site_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SpecialFee), _matchingRecord, fieldnum(TCSHP_Shipment, SpecialFee), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Status_ID), _matchingRecord, fieldnum(TCSHP_Shipment, Status_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, StoreID), _matchingRecord, fieldnum(TCSHP_Shipment, StoreID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TopLevelContainerCount), _matchingRecord, fieldnum(TCSHP_Shipment, TopLevelContainerCount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TrailerNumber), _matchingRecord, fieldnum(TCSHP_Shipment, TrailerNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, VoidID), _matchingRecord, fieldnum(TCSHP_Shipment, VoidID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, Warehouse_ID), _matchingRecord, fieldnum(TCSHP_Shipment, Warehouse_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TrackingNumber), _matchingRecord, fieldnum(TCSHP_Shipment, TrackingNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, CoreShipmentNumber), _matchingRecord, fieldnum(TCSHP_Shipment, CoreShipmentNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadId), _matchingRecord, fieldnum(TCSHP_Shipment, LoadId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadReferenceNum), _matchingRecord, fieldnum(TCSHP_Shipment, LoadReferenceNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, PaymTermDescription), _matchingRecord, fieldnum(TCSHP_Shipment, PaymTermDescription), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadNetWeight), _matchingRecord, fieldnum(TCSHP_Shipment, LoadNetWeight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TotalVolume), _matchingRecord, fieldnum(TCSHP_Shipment, TotalVolume), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TotalNumberofPackages), _matchingRecord, fieldnum(TCSHP_Shipment, TotalNumberofPackages), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ShipToCode), _matchingRecord, fieldnum(TCSHP_Shipment, ShipToCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SourceEDIAppServerRecId), _matchingRecord, fieldnum(TCSHP_Shipment, SourceEDIAppServerRecId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, SourceEDIMessageId), _matchingRecord, fieldnum(TCSHP_Shipment, SourceEDIMessageId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, TCASNConsolidationKey), _matchingRecord, fieldnum(TCSHP_Shipment, TCASNConsolidationKey), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, ArrivalTime), _matchingRecord, fieldnum(TCSHP_Shipment, ArrivalTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadArrivalDateOnly), _matchingRecord, fieldnum(TCSHP_Shipment, LoadArrivalDateOnly), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCSHP_Shipment, fieldnum(TCSHP_Shipment, LoadArrivalTimeOnly), _matchingRecord, fieldnum(TCSHP_Shipment, LoadArrivalTimeOnly), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCOutASNHdrEntity), _tCSHP_Shipment, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCSHP_Address _shippingAddress, TCSHP_Address _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _shippingAddress, fieldnum(TCSHP_Address, Address1), _matchingRecord, fieldnum(TCSHP_Address, Address1), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _shippingAddress, fieldnum(TCSHP_Address, Address2), _matchingRecord, fieldnum(TCSHP_Address, Address2), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _shippingAddress, fieldnum(TCSHP_Address, Address3), _matchingRecord, fieldnum(TCSHP_Address, Address3), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _shippingAddress, fieldnum(TCSHP_Address, AddressQualifier), _matchingRecord, fieldnum(TCSHP_Address, AddressQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _shippingAddress, fieldnum(TCSHP_Address, Attn), _matchingRecord, fieldnum(TCSHP_Address, Attn), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _shippingAddress, fieldnum(TCSHP_Address, City), _matchingRecord, fieldnum(TCSHP_Address, City), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _shippingAddress, fieldnum(TCSHP_Address, Country), _matchingRecord, fieldnum(TCSHP_Address, Country), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _shippingAddress, fieldnum(TCSHP_Address, Name), _matchingRecord, fieldnum(TCSHP_Address, Name), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _shippingAddress, fieldnum(TCSHP_Address, Phone), _matchingRecord, fieldnum(TCSHP_Address, Phone), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _shippingAddress, fieldnum(TCSHP_Address, Postal), _matchingRecord, fieldnum(TCSHP_Address, Postal), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _shippingAddress, fieldnum(TCSHP_Address, Shipment_ID), _matchingRecord, fieldnum(TCSHP_Address, Shipment_ID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _shippingAddress, fieldnum(TCSHP_Address, State), _matchingRecord, fieldnum(TCSHP_Address, State), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCOutASNHdrEntity), _shippingAddress, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCSHP_Shipment_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #ShippingAddress_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+        // Ensure that the entity configuration key is enabled
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('LedgerBasic')))
+        {
+            // Entity configuration key is disabled
+            throw error(strfmt("@ApplicationPlatform:DataEntityConfigKeyDisabled",'LedgerBasic'));
+        }
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #TCSHP_Shipment_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS1(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'TCSHP_Shipment', m_TCSHP_Shipment, this.getDataSourceId('TCSHP_Shipment'), this.getDataSourceRuntimeId('TCSHP_Shipment'), false/* optional */, false/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'ShippingAddress', m_ShippingAddress, this.getDataSourceId('ShippingAddress'), this.getDataSourceRuntimeId('ShippingAddress'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS1(TCSHP_Shipment _originalRecord, TCSHP_Shipment _updatedRecord)
+    {
+        if (_originalRecord.AddFreight != _updatedRecord.AddFreight)
+        {
+            return true;
+        }
+        if (_originalRecord.AdditionalHandlingFee != _updatedRecord.AdditionalHandlingFee)
+        {
+            return true;
+        }
+        if (_originalRecord.AlternateReturnPhone != _updatedRecord.AlternateReturnPhone)
+        {
+            return true;
+        }
+        if (_originalRecord.AlternateReturnUsed != _updatedRecord.AlternateReturnUsed)
+        {
+            return true;
+        }
+        if (_originalRecord.ArchivedDateTime != _updatedRecord.ArchivedDateTime)
+        {
+            return true;
+        }
+        if (_originalRecord.ArrivalDate != _updatedRecord.ArrivalDate)
+        {
+            return true;
+        }
+        if (_originalRecord.BaseFreight != _updatedRecord.BaseFreight)
+        {
+            return true;
+        }
+        if (_originalRecord.BaseFreightUM != _updatedRecord.BaseFreightUM)
+        {
+            return true;
+        }
+        if (_originalRecord.BillingOptionChoiceMatrix_ID != _updatedRecord.BillingOptionChoiceMatrix_ID)
+        {
+            return true;
+        }
+        if (_originalRecord.BOLNumber != _updatedRecord.BOLNumber)
+        {
+            return true;
+        }
+        if (_originalRecord.CarrierName != _updatedRecord.CarrierName)
+        {
+            return true;
+        }
+        if (_originalRecord.CarrierType != _updatedRecord.CarrierType)
+        {
+            return true;
+        }
+        if (_originalRecord.CartonCount != _updatedRecord.CartonCount)
+        {
+            return true;
+        }
+        if (_originalRecord.CODFee != _updatedRecord.CODFee)
+        {
+            return true;
+        }
+        if (_originalRecord.Company_ID != _updatedRecord.Company_ID)
+        {
+            return true;
+        }
+        if (_originalRecord.CompanyEIN != _updatedRecord.CompanyEIN)
+        {
+            return true;
+        }
+        if (_originalRecord.CompanyName != _updatedRecord.CompanyName)
+        {
+            return true;
+        }
+        if (_originalRecord.CoreCustomer != _updatedRecord.CoreCustomer)
+        {
+            return true;
+        }
+        if (_originalRecord.CoreSourceDocument != _updatedRecord.CoreSourceDocument)
+        {
+            return true;
+        }
+        if (_originalRecord.CustAccount != _updatedRecord.CustAccount)
+        {
+            return true;
+        }
+        if (_originalRecord.DeclaredValueFee != _updatedRecord.DeclaredValueFee)
+        {
+            return true;
+        }
+        if (_originalRecord.Deleted != _updatedRecord.Deleted)
+        {
+            return true;
+        }
+        if (_originalRecord.DeliveryConfirmationFee != _updatedRecord.DeliveryConfirmationFee)
+        {
+            return true;
+        }
+        if (_originalRecord.DisallowFreightAddInvoices != _updatedRecord.DisallowFreightAddInvoices)
+        {
+            return true;
+        }
+        if (_originalRecord.Discount != _updatedRecord.Discount)
+        {
+            return true;
+        }
+        if (_originalRecord.DiscountedFreight != _updatedRecord.DiscountedFreight)
+        {
+            return true;
+        }
+        if (_originalRecord.DiscountedFreightUM != _updatedRecord.DiscountedFreightUM)
+        {
+            return true;
+        }
+        if (_originalRecord.DlvTerm != _updatedRecord.DlvTerm)
+        {
+            return true;
+        }
+        if (_originalRecord.DocumentCount != _updatedRecord.DocumentCount)
+        {
+            return true;
+        }
+        if (_originalRecord.DocumentNumber != _updatedRecord.DocumentNumber)
+        {
+            return true;
+        }
+        if (_originalRecord.DocumentTypeSource != _updatedRecord.DocumentTypeSource)
+        {
+            return true;
+        }
+        if (_originalRecord.ExtendedAreaFee != _updatedRecord.ExtendedAreaFee)
+        {
+            return true;
+        }
+        if (_originalRecord.ForwardingAgentEIN != _updatedRecord.ForwardingAgentEIN)
+        {
+            return true;
+        }
+        if (_originalRecord.FreightAddMethod_ID != _updatedRecord.FreightAddMethod_ID)
+        {
+            return true;
+        }
+        if (_originalRecord.FreightAddValue != _updatedRecord.FreightAddValue)
+        {
+            return true;
+        }
+        if (_originalRecord.FreightAppliedToERP != _updatedRecord.FreightAppliedToERP)
+        {
+            return true;
+        }
+        if (_originalRecord.FreightAppliedToERPUM != _updatedRecord.FreightAppliedToERPUM)
+        {
+            return true;
+        }
+        if (_originalRecord.FreightAssignedToDocumentNumber != _updatedRecord.FreightAssignedToDocumentNumber)
+        {
+            return true;
+        }
+        if (_originalRecord.FreightAssignedToDocumentType != _updatedRecord.FreightAssignedToDocumentType)
+        {
+            return true;
+        }
+        if (_originalRecord.FreightClass_ID != _updatedRecord.FreightClass_ID)
+        {
+            return true;
+        }
+        if (_originalRecord.FreightPaymentMethod_ID != _updatedRecord.FreightPaymentMethod_ID)
+        {
+            return true;
+        }
+        if (_originalRecord.FuelSurcharge != _updatedRecord.FuelSurcharge)
+        {
+            return true;
+        }
+        if (_originalRecord.HazmatFee != _updatedRecord.HazmatFee)
+        {
+            return true;
+        }
+        if (_originalRecord.IntegrationError != _updatedRecord.IntegrationError)
+        {
+            return true;
+        }
+        if (_originalRecord.IsArchived != _updatedRecord.IsArchived)
+        {
+            return true;
+        }
+        if (_originalRecord.IsDeleted != _updatedRecord.IsDeleted)
+        {
+            return true;
+        }
+        if (_originalRecord.IsLocked != _updatedRecord.IsLocked)
+        {
+            return true;
+        }
+        if (_originalRecord.IsShipOnlyCustomer != _updatedRecord.IsShipOnlyCustomer)
+        {
+            return true;
+        }
+        if (_originalRecord.LockCode != _updatedRecord.LockCode)
+        {
+            return true;
+        }
+        if (_originalRecord.LockExpiration != _updatedRecord.LockExpiration)
+        {
+            return true;
+        }
+        if (_originalRecord.LockingUserID != _updatedRecord.LockingUserID)
+        {
+            return true;
+        }
+        if (_originalRecord.ModifiedBaseFreight != _updatedRecord.ModifiedBaseFreight)
+        {
+            return true;
+        }
+        if (_originalRecord.ModifiedBaseFreightUM != _updatedRecord.ModifiedBaseFreightUM)
+        {
+            return true;
+        }
+        if (_originalRecord.NonDiscountedFreight != _updatedRecord.NonDiscountedFreight)
+        {
+            return true;
+        }
+        if (_originalRecord.NonDiscountedFreightUM != _updatedRecord.NonDiscountedFreightUM)
+        {
+            return true;
+        }
+        if (_originalRecord.NonERPShipment != _updatedRecord.NonERPShipment)
+        {
+            return true;
+        }
+        if (_originalRecord.NotificationEmailAddress != _updatedRecord.NotificationEmailAddress)
+        {
+            return true;
+        }
+        if (_originalRecord.OrigAddFreight != _updatedRecord.OrigAddFreight)
+        {
+            return true;
+        }
+        if (_originalRecord.OrigBillingOptionChoiceMatrix_ID != _updatedRecord.OrigBillingOptionChoiceMatrix_ID)
+        {
+            return true;
+        }
+        if (_originalRecord.OrigFreightAddMethod_ID != _updatedRecord.OrigFreightAddMethod_ID)
+        {
+            return true;
+        }
+        if (_originalRecord.OrigFreightAddValue != _updatedRecord.OrigFreightAddValue)
+        {
+            return true;
+        }
+        if (_originalRecord.OrigFreightPaymentMethod_ID != _updatedRecord.OrigFreightPaymentMethod_ID)
+        {
+            return true;
+        }
+        if (_originalRecord.OutboundService != _updatedRecord.OutboundService)
+        {
+            return true;
+        }
+        if (_originalRecord.OversizeFee != _updatedRecord.OversizeFee)
+        {
+            return true;
+        }
+        if (_originalRecord.PackingSlipID != _updatedRecord.PackingSlipID)
+        {
+            return true;
+        }
+        if (_originalRecord.PackQtySelection != _updatedRecord.PackQtySelection)
+        {
+            return true;
+        }
+        if (_originalRecord.PackSlipDeliveryDate != _updatedRecord.PackSlipDeliveryDate)
+        {
+            return true;
+        }
+        if (_originalRecord.PalletCount != _updatedRecord.PalletCount)
+        {
+            return true;
+        }
+        if (_originalRecord.PaymentMethod != _updatedRecord.PaymentMethod)
+        {
+            return true;
+        }
+        if (_originalRecord.PONumber != _updatedRecord.PONumber)
+        {
+            return true;
+        }
+        if (_originalRecord.PRONumber != _updatedRecord.PRONumber)
+        {
+            return true;
+        }
+        if (_originalRecord.RatingServerShipmentId != _updatedRecord.RatingServerShipmentId)
+        {
+            return true;
+        }
+        if (_originalRecord.ResidentialFee != _updatedRecord.ResidentialFee)
+        {
+            return true;
+        }
+        if (_originalRecord.SCACNumber != _updatedRecord.SCACNumber)
+        {
+            return true;
+        }
+        if (_originalRecord.SealNumber != _updatedRecord.SealNumber)
+        {
+            return true;
+        }
+        if (_originalRecord.ShipDate != _updatedRecord.ShipDate)
+        {
+            return true;
+        }
+        if (_originalRecord.ShipTime != _updatedRecord.ShipTime)
+        {
+            return true;
+        }
+        if (_originalRecord.ShipmentNumber != _updatedRecord.ShipmentNumber)
+        {
+            return true;
+        }
+        if (_originalRecord.ShipmentWeight != _updatedRecord.ShipmentWeight)
+        {
+            return true;
+        }
+        if (_originalRecord.ShipmentWeightUofM != _updatedRecord.ShipmentWeightUofM)
+        {
+            return true;
+        }
+        if (_originalRecord.ShipMethod != _updatedRecord.ShipMethod)
+        {
+            return true;
+        }
+        if (_originalRecord.ShipMethodDescription != _updatedRecord.ShipMethodDescription)
+        {
+            return true;
+        }
+        if (_originalRecord.ShippableContainerCount != _updatedRecord.ShippableContainerCount)
+        {
+            return true;
+        }
+        if (_originalRecord.ShipToLoc != _updatedRecord.ShipToLoc)
+        {
+            return true;
+        }
+        if (_originalRecord.ShipToType != _updatedRecord.ShipToType)
+        {
+            return true;
+        }
+        if (_originalRecord.SHP_MasterShipment_ID != _updatedRecord.SHP_MasterShipment_ID)
+        {
+            return true;
+        }
+        if (_originalRecord.SHP_Options_ID != _updatedRecord.SHP_Options_ID)
+        {
+            return true;
+        }
+        if (_originalRecord.Site_ID != _updatedRecord.Site_ID)
+        {
+            return true;
+        }
+        if (_originalRecord.SpecialFee != _updatedRecord.SpecialFee)
+        {
+            return true;
+        }
+        if (_originalRecord.Status_ID != _updatedRecord.Status_ID)
+        {
+            return true;
+        }
+        if (_originalRecord.StoreID != _updatedRecord.StoreID)
+        {
+            return true;
+        }
+        if (_originalRecord.TopLevelContainerCount != _updatedRecord.TopLevelContainerCount)
+        {
+            return true;
+        }
+        if (_originalRecord.TrailerNumber != _updatedRecord.TrailerNumber)
+        {
+            return true;
+        }
+        if (_originalRecord.VoidID != _updatedRecord.VoidID)
+        {
+            return true;
+        }
+        if (_originalRecord.Warehouse_ID != _updatedRecord.Warehouse_ID)
+        {
+            return true;
+        }
+        if (_originalRecord.TrackingNumber != _updatedRecord.TrackingNumber)
+        {
+            return true;
+        }
+        if (_originalRecord.CoreShipmentNumber != _updatedRecord.CoreShipmentNumber)
+        {
+            return true;
+        }
+        if (_originalRecord.LoadId != _updatedRecord.LoadId)
+        {
+            return true;
+        }
+        if (_originalRecord.LoadReferenceNum != _updatedRecord.LoadReferenceNum)
+        {
+            return true;
+        }
+        if (_originalRecord.PaymTermDescription != _updatedRecord.PaymTermDescription)
+        {
+            return true;
+        }
+        if (_originalRecord.LoadNetWeight != _updatedRecord.LoadNetWeight)
+        {
+            return true;
+        }
+        if (_originalRecord.TotalVolume != _updatedRecord.TotalVolume)
+        {
+            return true;
+        }
+        if (_originalRecord.TotalNumberofPackages != _updatedRecord.TotalNumberofPackages)
+        {
+            return true;
+        }
+        if (_originalRecord.ShipToCode != _updatedRecord.ShipToCode)
+        {
+            return true;
+        }
+        if (_originalRecord.SourceEDIAppServerRecId != _updatedRecord.SourceEDIAppServerRecId)
+        {
+            return true;
+        }
+        if (_originalRecord.SourceEDIMessageId != _updatedRecord.SourceEDIMessageId)
+        {
+            return true;
+        }
+        if (_originalRecord.TCASNConsolidationKey != _updatedRecord.TCASNConsolidationKey)
+        {
+            return true;
+        }
+        if (_originalRecord.ArrivalTime != _updatedRecord.ArrivalTime)
+        {
+            return true;
+        }
+        if (_originalRecord.LoadArrivalDateOnly != _updatedRecord.LoadArrivalDateOnly)
+        {
+            return true;
+        }
+        if (_originalRecord.LoadArrivalTimeOnly != _updatedRecord.LoadArrivalTimeOnly)
+        {
+            return true;
+        }
+        return false;
+    }
+    private TCSHP_Shipment LookForUniqueKeyMatch_DS1(TCOutASNHdrEntity _tCOutASNHdrEntity, TCSHP_Shipment _tCSHP_Shipment)
+    {
+        TCSHP_Shipment tCSHP_Shipment_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                tCSHP_Shipment_
+        where
+            tCSHP_Shipment_.RecId == _tCSHP_Shipment.RecId
+        ;
+        
+        if (tCSHP_Shipment_)
+        {
+            return tCSHP_Shipment_;
+        }
+        
+        return tCSHP_Shipment_;
+    }
+    private TCSHP_Address LookForUniqueKeyMatch_DS2(TCOutASNHdrEntity _tCOutASNHdrEntity, TCSHP_Address _shippingAddress)
+    {
+        TCSHP_Address tCSHP_Address_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                tCSHP_Address_
+        where
+            tCSHP_Address_.RecId == _shippingAddress.RecId
+        ;
+        
+        if (tCSHP_Address_)
+        {
+            return tCSHP_Address_;
+        }
+        
+        return tCSHP_Address_;
+    }
+
+}
+

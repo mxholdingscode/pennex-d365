@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAPostTradeAgreementJournalService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>AVAPostTradeAgreementJournalService</c> is for posting trade agreement
+/// </summary>
+class AVAPostTradeAgreementJournalService extends SysOperationServiceBase
+{
+    public AVAFileReaderExcel               fileReader;
+    public AVACommodityServiceErrorHandler  errorHandler;
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    public void processOperation()
+    {
+        #OCCRetryCount
+        try
+        {
+            ttsbegin;
+            errorHandler  = new AVACommodityServiceErrorHandler(AVAProcessType::PostTradeAgreement);
+            this.processFile();
+            ttscommit;
+        }
+        catch (Exception::CLRError)
+        {
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:PostTradeAgreement");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch
+        {
+            ttsabort;
+            Error("@AVAExtensions:ExceptionCaught");
+        }
+
+        if (errorHandler.isError())
+        {
+            errorHandler.write();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVAPostTradeAgreementJournalService construct()
+    {
+        return new AVAPostTradeAgreementJournalService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postTradeAgreementJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Post trade agreement journal
+    /// </summary>
+    public void postTradeAgreementJournal(PriceDiscAdmTable _priceDiscAdmTable)
+    {
+        PriceDiscAdmCheckPost   priceDiscAdmCheckPost = new PriceDiscAdmCheckPost(false);//To make sure posting is happen
+
+        priceDiscAdmCheckPost.initJournalNum(_priceDiscAdmTable.JournalNum);
+
+        priceDiscAdmCheckPost.run();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process file 
+    /// </summary>
+    public void processFile()
+    {
+        PriceDiscAdmTable priceDiscAdmTable;
+        PriceDiscAdmTrans priceDiscAdmTrans;
+
+        while select priceDiscAdmTable
+            where priceDiscAdmTable.Posted == NoYes::No
+            && priceDiscAdmTable.AVAIsProcessed == NoYes::Yes
+            && priceDiscAdmTable.ExportCurrentPrice == NoYes::Yes
+            exists join priceDiscAdmTrans
+                where priceDiscAdmTrans.JournalNum == priceDiscAdmTable.JournalNum
+        {
+            this.postTradeAgreementJournal(priceDiscAdmTable);
+        }
+        
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

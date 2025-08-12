@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENSalesInvoiceNotes</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Helper class to retrieve the sales packing slip notes.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 49163: Add customer address notes as a field to use on the docentric packing slip report dated 31/07/2024
+/// </remarks>
+public final class PENSalesInvoiceNotes
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>salesPackingSlipNotes</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Retrieves the sales packing slip notes.
+    /// </summary>
+    /// <param name = "_salesTable">salesTable</param>
+    /// <returns>packing slip notes</returns>
+    public static Notes salesPackingSlipNotes(SalesTable _salesTable)
+    {
+        DocuRef                     docuRef;
+        LogisticsPostalAddress      logisticsPostalAddress;
+        LogisticsLocation           logisticsLocation;
+        CustFormletterParameters    custFormletterParameters = CustFormletterParameters::find();
+
+        logisticsPostalAddress = LogisticsPostalAddress::findRecId(_salesTable.DeliveryPostalAddress);
+
+        logisticsLocation = LogisticsLocation::find(logisticsPostalAddress.Location);
+
+        TableId refTableId = DocuRef::GetRootTableID(logisticsLocation.TableId);
+
+        select firstonly Notes from docuRef
+            where docuRef.RefTableId == refTableId
+            && docuRef.RefRecId == logisticsLocation.RecId
+            && docuRef.TypeId   == custFormletterParameters.PENTypeId;
+
+        return docuRef.Notes;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAUpdatePendingItemPriceService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The release product service <c>AVAReleaseProductService</c>
+/// </summary>
+class AVAUpdatePendingItemPriceService extends SysOperationServiceBase
+{
+    public AVAFileReaderExcel   fileReader;
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getFileStorage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get file storage
+    /// </summary>
+    /// <returns>AVAAzureSMBFileStorageHandler</returns>
+    public AVAAzureSMBFileStorageHandler getFileStorage()
+    {
+        AVAAzureSMBFileStorageHandler      azureFileStorageProcessor;
+        AVACommodityServiceErrorHandler    errorHandler  = new AVACommodityServiceErrorHandler(AVAProcessType::PendingPrices);
+        AVACommodityPricingSetup	        systemParameters = AVACommodityPricingSetup::find();
+
+
+        #OCCRetryCount
+
+        try
+        {
+            azureFileStorageProcessor   = new AVAAzureSMBFileStorageHandler();
+            azureFileStorageProcessor.parmAccountName(systemParameters.AzureStorageAccount);
+            azureFileStorageProcessor.parmAccountKey(systemParameters.AzureAccessKey);
+            azureFileStorageProcessor.parmFileShareName(systemParameters.PendingFileShareName);
+            azureFileStorageProcessor.parmDestinationFileShareName(systemParameters.PendingMoveFileShareName);
+            azureFileStorageProcessor.parmErrorFileShareName(systemParameters.PendingErrorFileShareName);
+            azureFileStorageProcessor.openConnection();
+            azureFileStorageProcessor.resetToRootDirectory();
+            azureFileStorageProcessor.resetToRootDirectoryDest();
+            azureFileStorageProcessor.resetToRootErrorDirectoryDest();
+        }
+        catch (Exception::CLRError)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:PendingItemPricesDataProcessIsCancelled");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+        }
+
+        if (errorHandler.isError())
+        {
+            errorHandler.write();
+        }
+
+        return azureFileStorageProcessor;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    public void processOperation()
+    {
+        this.processFile();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVAUpdatePendingItemPriceService construct()
+    {
+        return new AVAUpdatePendingItemPriceService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createPendingPrices</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Create pending prices  
+    /// </summary>
+    /// <param name = "_inventItemPendingPriceV2Entity">_inventItemPendingPriceV2Entity</param>
+    public void createPendingPrices()
+    {
+        #AVAPendingPrices
+        InventItemPendingPriceV2Entity   inventItemPendingPriceV2Entity;// = _inventItemPendingPriceV2Entity;
+
+        inventItemPendingPriceV2Entity.getDefaultingDependencies();
+        
+        inventItemPendingPriceV2Entity.defaultField(fieldnum(InventItemPendingPriceV2Entity, PriceSiteId));
+
+        inventItemPendingPriceV2Entity.ITEMNUMBER       = (fileReader.getColumnIdByName(#ITEMNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ITEMNUMBER)) : inventItemPendingPriceV2Entity.ITEMNUMBER;
+        inventItemPendingPriceV2Entity.COSTINGVERSIONID = (fileReader.getColumnIdByName(#COSTINGVERSIONID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#COSTINGVERSIONID)) : inventItemPendingPriceV2Entity.COSTINGVERSIONID;
+        inventItemPendingPriceV2Entity.FROMDATE         = (fileReader.getColumnIdByName(#FROMDATE) != 0) ? fileReader.getDateByIndex(fileReader.getColumnIdByName(#FROMDATE)) : inventItemPendingPriceV2Entity.FROMDATE;
+        inventItemPendingPriceV2Entity.PRICETYPE        = (fileReader.getColumnIdByName(#PRICETYPE) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#PRICETYPE), enumNum(CostingVersionPriceType)) : inventItemPendingPriceV2Entity.PRICETYPE;
+        inventItemPendingPriceV2Entity.PRICESITEID      = (fileReader.getColumnIdByName(#PRICESITEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRICESITEID)) : inventItemPendingPriceV2Entity.PRICESITEID;
+        inventItemPendingPriceV2Entity.PRODUCTCONFIGURATIONID = (fileReader.getColumnIdByName(#PRODUCTCONFIGURATIONID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTCONFIGURATIONID)) : inventItemPendingPriceV2Entity.PRODUCTCONFIGURATIONID;
+        inventItemPendingPriceV2Entity.PRODUCTCOLORID         = (fileReader.getColumnIdByName(#PRODUCTCOLORID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTCOLORID)) : inventItemPendingPriceV2Entity.PRODUCTCOLORID;
+        inventItemPendingPriceV2Entity.PRODUCTSIZEID          = (fileReader.getColumnIdByName(#PRODUCTSIZEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTSIZEID)) : inventItemPendingPriceV2Entity.PRODUCTSIZEID;
+        inventItemPendingPriceV2Entity.PRODUCTSTYLEID         = (fileReader.getColumnIdByName(#PRODUCTSTYLEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTSTYLEID)) : inventItemPendingPriceV2Entity.PRODUCTSTYLEID;
+        inventItemPendingPriceV2Entity.PRODUCTVERSIONID       = (fileReader.getColumnIdByName(#PRODUCTVERSIONID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTVERSIONID)) : inventItemPendingPriceV2Entity.PRODUCTVERSIONID;
+        inventItemPendingPriceV2Entity.FIXEDPRICECHARGES      = (fileReader.getColumnIdByName(#FIXEDPRICECHARGES) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#FIXEDPRICECHARGES)) : inventItemPendingPriceV2Entity.FIXEDPRICECHARGES;
+        inventItemPendingPriceV2Entity.ISPRICEINCLUDINGCHARGES = (fileReader.getColumnIdByName(#ISPRICEINCLUDINGCHARGES) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISPRICEINCLUDINGCHARGES), enumNum(NoYes)) : inventItemPendingPriceV2Entity.ISPRICEINCLUDINGCHARGES;
+        inventItemPendingPriceV2Entity.PRICE = (fileReader.getColumnIdByName(#PRICE) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#PRICE)) : inventItemPendingPriceV2Entity.PRICE;
+        inventItemPendingPriceV2Entity.PRICECHARGESQUANTITY = (fileReader.getColumnIdByName(#PRICECHARGESQUANTITY) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#PRICECHARGESQUANTITY)) : inventItemPendingPriceV2Entity.PRICECHARGESQUANTITY;
+        inventItemPendingPriceV2Entity.PRICEQUANTITY = (fileReader.getColumnIdByName(#PRICEQUANTITY) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#PRICEQUANTITY)) : inventItemPendingPriceV2Entity.PRICEQUANTITY;
+        inventItemPendingPriceV2Entity.PRODUCTUNITSYMBOL = (fileReader.getColumnIdByName(#PRODUCTUNITSYMBOL) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTUNITSYMBOL)) : inventItemPendingPriceV2Entity.PRODUCTUNITSYMBOL;
+        
+        if (!inventItemPendingPriceV2Entity.PRODUCTUNITSYMBOL)
+        {
+            inventItemPendingPriceV2Entity.defaultField(fieldNum(InventItemPriceSim, UnitId));
+        }
+
+        if (inventItemPendingPriceV2Entity.validateWrite())
+        {
+            inventItemPendingPriceV2Entity.insert();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process file 
+    /// </summary>
+    public void processFile()
+    {
+        AVAAzureSMBFileStorageHandler       azureFileStorageProcessor;
+        Filename                            fileName;
+        System.IO.MemoryStream              fileStream;
+        ItemId                              itemId;
+        str                                 costingVersionId;
+        str                                 priceSiteId, ProductConfigId, productColorId, productSizeId, ProductStyleId, productVersionId;
+        CostingVersionPriceType             priceType;
+        TransDate                           fromDate;
+        InventTable                         inventTable;
+        System.Uri                          uri;
+        AVACommodityServiceErrorHandler     errorHandler; 
+        InventItemPendingPriceV2Entity      inventItemPendingPriceV2Entity;
+       
+        #OCCRetryCount
+        #AVAPendingPrices
+
+        azureFileStorageProcessor = this.getFileStorage();
+
+        if (azureFileStorageProcessor)
+        {
+            List list = azureFileStorageProcessor.getFileList();
+            ListEnumerator listEnumerator;
+
+            listEnumerator = list.getEnumerator();
+
+            while (listEnumerator.moveNext())
+            {
+                try
+                {
+                    ttsbegin;
+                    fileName = listEnumerator.current();
+
+                    fileStream = azureFileStorageProcessor.downloadStream(fileName);
+
+                    fileReader = new AVAFileReaderExcel();
+                    errorHandler  = new AVACommodityServiceErrorHandler(AVAProcessType::PendingPrices);
+
+                    uri = azureFileStorageProcessor.parmFilePath();
+
+                    errorHandler.parmFilePath(uri.OriginalString);
+                    errorHandler.parmFileName(fileName);
+
+                    fileReader.openFile(fileStream);
+                    fileReader.readHeaderRow();
+            
+                    while (fileReader.readNextRow())
+                    {
+                        itemId = fileReader.getStringByName(#ITEMNUMBER);
+
+                       /* costingVersionId        = fileReader.getStringByIndex(fileReader.getColumnIdByName(#COSTINGVERSIONID));
+                        fromDate                = fileReader.getDateByIndex(fileReader.getColumnIdByName(#FROMDATE));
+                        priceType               = fileReader.getEnumByPos(fileReader.getColumnIdByName(#PRICETYPE), enumNum(CostingVersionPriceType));
+                        priceSiteId             = fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRICESITEID));
+                        ProductConfigId         = fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTCONFIGURATIONID));
+                        productColorId          = fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTCOLORID));
+                        productSizeId           = fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTSIZEID));
+                        ProductStyleId          = fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTSTYLEID));
+                        productVersionId        = fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTVERSIONID));*/
+
+                        inventTable = InventTable::find(itemId);
+
+                        if (!inventTable)
+                        {
+                            throw error(strFmt("@AVAExtensions:ItemNumberExists", itemId));
+                        }
+
+                        this.createPendingPrices();
+
+                        /*select firstonly forupdate inventItemPendingPriceV2Entity
+                            where inventItemPendingPriceV2Entity.ItemNumber              == itemId
+                                && inventItemPendingPriceV2Entity.CostingVersionId       == costingVersionId
+                                && inventItemPendingPriceV2Entity.FromDate               == fromDate
+                                && inventItemPendingPriceV2Entity.PriceType              == priceType
+                                && inventItemPendingPriceV2Entity.PriceSiteId            == priceSiteId
+                                && inventItemPendingPriceV2Entity.ProductConfigurationId == ProductConfigId
+                                && inventItemPendingPriceV2Entity.ProductColorId         == productColorId
+                                && inventItemPendingPriceV2Entity.ProductSizeId          == productSizeId
+                                && inventItemPendingPriceV2Entity.ProductStyleId         == ProductStyleId
+                                && inventItemPendingPriceV2Entity.ProductVersionId       == productVersionId;
+
+                        if (inventItemPendingPriceV2Entity)
+                        {
+                            this.updatePendingPrices(inventItemPendingPriceV2Entity);
+                        }*/
+                    }
+
+                    azureFileStorageProcessor.moveFile(fileName);
+                    ttscommit;
+                }
+                catch (Exception::CLRError)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    Error("Pending item prices data process is cancelled.");
+                }
+                catch (Exception::PassClrObjectAcrossTiers)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    Error("@AVAExtensions:CLRError");
+                }
+                catch (Exception::UpdateConflict)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    // try to resolve update conflict
+                    if (appl.ttsLevel() == 0)
+                    {
+                        if (xSession::currentRetryCount() >= #RetryNum)
+                        {
+                            throw Exception::UpdateConflictNotRecovered;
+                        }
+                        else
+                        {
+                            retry;
+                        }
+                    }
+                    else
+                    {
+                        throw Exception::UpdateConflict;
+                    }
+                }
+                catch
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                }
+
+                if (errorHandler.isError())
+                {
+                    azureFileStorageProcessor.moveErrorFile(fileName);
+                    errorHandler.write();
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

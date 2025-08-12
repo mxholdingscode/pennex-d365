@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAReserveAvailablePhysical</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Creates the reserve physical
+/// </summary>
+class AVAReserveAvailablePhysical extends RunBaseBatch
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>canGoBatchJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Indicates whether the class is shown in the list of <c>Journal</c> types.
+    /// </summary>
+    /// <returns>
+    ///    true if the class is shown in the list of <c>Journal</c> types; otherwise, false.
+    /// </returns>
+    /// <remarks>
+    ///    A class that can be used in a batch journal is a class where the same parameters can be used
+    ///    repeatedly. The dialog box can be shown and the parameters can be changed, but parameters of some
+    ///    classes might build on data that is only valid for a short time. Running a class two times with the
+    ///    same parameters is not always possible. If the <c>RunBaseBatch.canGoBatch</c> method is false, this
+    ///    method will not have any effect.
+    /// </remarks>
+    public boolean canGoBatchJournal()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Contains the code that does the actual job of the class.
+    /// </summary>
+    public void run()
+    {
+        InventTrans             inventTrans;
+        InventTransOrigin       inventTransOrigin;
+        SalesLine               salesLine;
+        SalesDeliverySchedule   salesDeliverySchedule;
+        WHSInventReserve        whsInventReserve;
+
+        #OCCRetryCount
+
+        try
+        {
+            ttsbegin;
+
+            while select forupdate salesLine
+                where (salesLine.SalesType   == SalesType::ReturnItem   ||
+                      salesLine.SalesType    == SalesType::Sales        ||
+                      salesLine.SalesType    == SalesType::Subscription ||
+                      salesLine.SalesStatus  == SalesStatus::Backorder)
+                notexists join salesDeliverySchedule
+                    where salesDeliverySchedule.OrderLine == salesLine.InventTransId
+            {
+                select sum(Qty) from inventTrans
+                    where  (inventTrans.StatusIssue    == StatusIssue::ReservPhysical)
+                        join RecId from inventTransOrigin
+                         where inventTransOrigin.RecId          == inventTrans.InventTransOrigin
+                            && inventTransOrigin.InventTransId  == salesLine.InventTransId;
+
+                select firstonly WHSInventReserve
+                    where WHSInventReserve.InventDimId == salesLine.InventDimId
+                     &&  WHSInventReserve.ItemId == salesLine.ItemId;
+
+                if (inventTrans)
+                {
+                    salesLine.AVAReservPhysical = abs(inventTrans.Qty);
+                }
+                else
+                {
+                    salesLine.AVAReservPhysical = 0;
+                }
+
+                if (whsInventReserve)
+                {
+                    salesLine.AVAAvailPhysical = whsInventReserve.displayPhysAvailUpHierarchy();
+                }
+
+                salesLine.doUpdate();
+
+            }
+                
+            ttscommit;
+        }
+        catch (Exception::Deadlock)
+        {
+            retry;
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runsImpersonated</Name>
+				<Source><![CDATA[
+    public boolean runsImpersonated()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVAReserveAvailablePhysical construct()
+    {
+        return new AVAReserveAvailablePhysical();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>description</Name>
+				<Source><![CDATA[
+    // Here goes a description of the class
+    static ClassDescription description()
+    {
+        return "@AVAExtensions:UpdateReservePhysicalAvailable";
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    static void main(Args args)
+    {
+        AVAReserveAvailablePhysical    avaReserveAvailablePhysical;
+        SalesLine                      salesLine;
+        
+        avaReserveAvailablePhysical = AVAReserveAvailablePhysical::construct();
+
+        if (args && args.dataset() == tableNum(SalesLine))
+        {
+            salesLine = args.record();
+            
+            avaReserveAvailablePhysical.runOperation();
+            
+            FormDataUtil::getFormDataSource(salesLine).research(true);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canRunInNewSession</Name>
+				<Source><![CDATA[
+    protected boolean canRunInNewSession()
+    {
+        return false;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

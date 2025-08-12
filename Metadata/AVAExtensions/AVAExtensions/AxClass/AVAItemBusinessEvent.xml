@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAItemBusinessEvent</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+///    The <c>AVAItemBusinessEvent</c> class extends <c>BusinessEventsBase</c> to provide item create,update and delete business event.
+/// </summary>
+[BusinessEvents(classStr(AVAItemBusinessEventContract),
+    'Release product create/update/delete',
+    'Release product create/update/delete.',
+    ModuleAxapta::ProductInformationManagement)]
+
+public final class AVAItemBusinessEvent extends BusinessEventsBase
+{
+    private InventTable                           inventTable;
+    private EngChgProductVersion                  engChgProductVersion;
+    private WHSInventTable                        whsInventTable;
+    private InventTableModule                     inventTableModule;
+    private EcoResTrackingDimensionGroup          ecoResTrackingDimensionGroup;
+    private EcoResTrackingDimensionGroupFldSetup  ecoResTrackingDimensionGroupFldSetup;
+    private EngChgReleasedProductVersion          engChgReleasedProductVersion;
+    private str                                   operation;
+    
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    public static AVAItemBusinessEvent construct(InventTable _inventTable, EngChgProductVersion _engChgProductVersion,
+       WHSInventTable  _whsInventTable,InventTableModule _inventTableModule,EcoResTrackingDimensionGroup _ecoResTrackingDimensionGroup, EcoResTrackingDimensionGroupFldSetup _ecoResTrackingDimensionGroupFldSetup,
+        EngChgReleasedProductVersion _engChgReleasedProductVersion, str _operation)
+    {
+        var event = new AVAItemBusinessEvent();
+        event.parmInventTable(_inventTable);
+        event.parmEngChgProductVersion(_engChgProductVersion);
+        event.parmWHSInventTable(_whsInventTable);
+        event.parmInventTableModule(_inventTableModule);
+        event.parmEcoResTrackingDimensionGroup(_ecoResTrackingDimensionGroup);
+        event.parmEcoResTrackingDimensionGroupFldSetup(_ecoResTrackingDimensionGroupFldSetup);
+        event.parmEngChgReleasedProductVersion(_engChgReleasedProductVersion);
+        event.parmOperation(_operation);
+
+        return event;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildContract</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overrides to provide item data.
+    /// </summary>
+    /// <returns>The <c>AVAItemBusinessEventContract</c> of the event.</returns>
+     [Wrappable(true), Replaceable(true)]
+    public BusinessEventsContract buildContract()
+    {
+        str effectiveFromDate = date2Str(engChgReleasedProductVersion.EffectiveFromDate, -1, -1, -1, -1, -1, -1);
+        str effectiveToDate   = date2Str(engChgReleasedProductVersion.EffectiveToDate, -1, -1, -1, -1, -1, -1);
+        str serialActive      = (enum2Symbol(enumNum(NoYesId), ecoResTrackingDimensionGroup.AVAExternalSerial) == "Yes") ? "1" : ""; 
+        str batchActive      = (enum2Symbol(enumNum(NoYesId), ecoResTrackingDimensionGroupFldSetup.IsActive) == "Yes") ? "1" : "";
+        str engActive      = (enum2Symbol(enumNum(NoYesId), engChgReleasedProductVersion.Active) == "Yes") ? "1" : "";
+
+        var contract = AVAItemBusinessEventContract::construct();
+        contract.parmLegalEntity(inventTable.DataAreaId);
+        contract.parmItemId(inventTable.ItemId);
+        contract.parmEngChgVersionName(engChgProductVersion.EngineeringVersionId);
+        contract.parmDefaultProductionOrReceivingQty(whsInventTable.ProdQty);
+        contract.parmUnitOfMeasureSymbol(inventTableModule.UnitId);
+        contract.parmEcoResDescription(inventTable.productDescription(CompanyInfo::languageId()));
+        contract.parmTrackingDimensionSerialActive(serialActive);
+        contract.parmTrackingDimensionBatchActive(batchActive);
+        contract.parmEngineeringVersionActive(engActive);
+        contract.parmVersionStartDate(effectiveFromDate);
+        contract.parmVersionEndDate(effectiveToDate);
+        contract.parmOperation(operation);
+        contract.parmProductType(enum2Symbol(enumNum(PmfProductType), inventTable.PmfProductType));
+        
+        return contract;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmInventTable</Name>
+				<Source><![CDATA[
+    private InventTable parmInventTable(InventTable _inventTable = inventTable)
+    {
+        inventTable = _inventTable;
+
+        return inventTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmEngChgProductVersion</Name>
+				<Source><![CDATA[
+    private EngChgProductVersion parmEngChgProductVersion(EngChgProductVersion _engChgProductVersion = engChgProductVersion)
+    {
+        engChgProductVersion = _engChgProductVersion;
+
+        return engChgProductVersion;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmWHSInventTable</Name>
+				<Source><![CDATA[
+    private WHSInventTable parmWHSInventTable(WHSInventTable _whsInventTable = whsInventTable)
+    {
+        whsInventTable = _whsInventTable;
+
+        return whsInventTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmInventTableModule</Name>
+				<Source><![CDATA[
+    private InventTableModule parmInventTableModule(InventTableModule _inventTableModule = inventTableModule)
+    {
+        inventTableModule = _inventTableModule;
+
+        return inventTableModule;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmEcoResTrackingDimensionGroup</Name>
+				<Source><![CDATA[
+    private EcoResTrackingDimensionGroup parmEcoResTrackingDimensionGroup(EcoResTrackingDimensionGroup _ecoResTrackingDimensionGroup = ecoResTrackingDimensionGroup)
+    {
+        ecoResTrackingDimensionGroup = _ecoResTrackingDimensionGroup;
+
+        return ecoResTrackingDimensionGroup;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmEcoResTrackingDimensionGroupFldSetup</Name>
+				<Source><![CDATA[
+    private EcoResTrackingDimensionGroupFldSetup parmEcoResTrackingDimensionGroupFldSetup(EcoResTrackingDimensionGroupFldSetup _ecoResTrackingDimensionGroupFldSetup = ecoResTrackingDimensionGroupFldSetup)
+    {
+        ecoResTrackingDimensionGroupFldSetup = _ecoResTrackingDimensionGroupFldSetup;
+
+        return ecoResTrackingDimensionGroupFldSetup;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmEngChgReleasedProductVersion</Name>
+				<Source><![CDATA[
+    private EngChgReleasedProductVersion parmEngChgReleasedProductVersion(EngChgReleasedProductVersion _engChgReleasedProductVersion = engChgReleasedProductVersion)
+    {
+        engChgReleasedProductVersion = _engChgReleasedProductVersion;
+
+        return engChgReleasedProductVersion;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmOperation</Name>
+				<Source><![CDATA[
+    private str parmOperation(str _Operation = Operation)
+    {
+        Operation = _Operation;
+
+        return Operation;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>new</Name>
+				<Source><![CDATA[
+    private void new()
+    {
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

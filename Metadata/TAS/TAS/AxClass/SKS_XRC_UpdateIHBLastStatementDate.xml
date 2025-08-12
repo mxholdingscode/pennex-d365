@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_XRC_UpdateIHBLastStatementDate</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+internal final class SKS_XRC_UpdateIHBLastStatementDate
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Class entry point. The system will call this method when a designated menu 
+    /// is selected or when execution starts and this class is set as the startup class.
+    /// </summary>
+    /// <param name = "_args">The specified arguments.</param>
+    public static void main(Args _args)
+    {
+        SKS_PP_Bank IHBBank, updateIHBBank;
+
+        while select crosscompany IHBBank where IHBBank.SKS_IHBInhouseBank == NoYes::Yes &&
+            IHBBank.SKS_IHBLinkedinhousebankaccount != '' &&
+            IHBBank.SKS_IHBLinkedinhousebankcompany != '' &&
+            IHBBank.IHB_LastStatementDate != dateNull()
+        {
+            updateIHBBank = null;
+            changecompany(IHBBank.SKS_IHBLinkedinhousebankcompany)
+            {
+                select forupdate updateIHBBank where updateIHBBank.SKS_IHBLinkedinhousebankaccount == IHBBank.BankAccountId;
+
+                ttsbegin;
+                updateIHBBank.IHB_LastStatementDate = IHBBank.IHB_LastStatementDate;
+                updateIHBBank.update();
+                ttscommit;
+            }
+
+        }
+
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

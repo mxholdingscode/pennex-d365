@@ -1,0 +1,410 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVASalesTableForm_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of form salesTable
+/// </summary>
+[ExtensionOf(formDataSourceStr(SalesTable, SalesLine))]
+internal final class AVASalesTableForm_Extension
+{
+    public static AVASysTableLookup tableLookup;
+    public static AVASysTableLookup extTableLookup;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>active</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the active method 
+    /// </summary>
+    /// <returns>int</returns>
+    int active()
+    {
+        int                             ret;
+        FormDataSource                  fds;
+        FormRun                         formRun;
+        SalesLine                       salesLine;
+
+        ret = next active();
+
+        fds        = this;
+        formRun    = fds.formRun();
+        salesLine  = fds.cursor();
+
+        if (salesLine.AVAOverrrideCommodityPricing == NoYes::No)
+        {
+            formRun.design().controlName(FormControlstr(SalesTable, AVACommodityPricing_AVACommodityPricing)).allowEdit(true);
+        }
+        else
+        {
+            formRun.design().controlName(FormControlstr(SalesTable, AVACommodityPricing_AVACommodityPricing)).allowEdit(false);
+        }
+
+        return ret;
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>write</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///     Writes the SalesLine record.
+    /// </summary>
+    void  write()
+    {
+        FormDataSource                  fds;
+        SalesLine                       salesLine;
+        SalesTable                      salesTable;
+        // CS Developed by Shruntha for Bug 52645 dated 25/02/2025
+        //PriceDiscTable                  priceDiscTable;
+        //InventDim                       inventDim, inventDimLoc;
+        //boolean                         isUpdate;
+        //InventTableModule               inventTableModule;
+        //AgreementLineQuantityCommitment agreementLineQuantityCommitment;
+        //PriceDiscAdmTrans               priceDiscAdmTrans;
+        //PriceDiscAdmTable               priceDiscAdmTable;
+        //InventTable                     inventTable;
+        // CE Developed by Shruntha for Bug 52645 dated 25/02/2025
+
+        fds = this;
+
+        salesLine  = fds.cursor();
+        salesTable = salesLine.salesTable();
+
+        if (salesLine.ItemId && salesLine.AVAOverrrideCommodityPricing == NoYes::No)
+        {
+            //AVAUnitPriceCalcEventHandler::calcSalesUnitPrice(salesLine,false,true); //Blocked by PwC_AP 21 June 2024; Bug 46147
+            AVAUnitPriceCalcEventHandler::calcSalesUnitPrice(salesLine,false,false); //Added by PwC_AP 21 June 2024; Bug 46147
+        }
+        else if(salesLine.ItemId && salesLine.AVAOverrrideCommodityPricing == NoYes::Yes)
+        {
+            //AVAUnitPriceCalcEventHandler::calcSalesUnitPrice(salesLine,true,true); //Blocked by PwC_AP 21 June 2024; Bug 46147
+            AVAUnitPriceCalcEventHandler::calcSalesUnitPrice(salesLine,true,false); //Added by PwC_AP 21 June 2024; Bug 46147
+        }
+
+        //SB AVA_33643_shippingtolerances
+        if(!salesLine.AVAOverrideShipTolerance)
+        {
+            if(salesLine.LineDeliveryType == LineDeliveryType::DeliveryLine)
+            {
+                //copy over and under tolerances from parent
+                SalesLine parentLine = SalesDeliverySchedule::findOrderLineForDeliveryLine(salesLine.InventTransId);
+                salesLine.UnderDeliveryPct = parentLine.UnderDeliveryPct;
+                salesLine.OverDeliveryPct = ParentLine.OverDeliveryPct;
+            }
+            else
+            {
+                AVAShippingToleranceTable newShippingTolerance = salesLine.avafindShippingTolerance();
+                salesLine.UnderDeliveryPct = newShippingTolerance.UnderTolerance;
+                salesLine.OverDeliveryPct = newShippingTolerance.OverTolerance;
+            }
+            
+        }
+        next write();
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>SalesLine_ItemId_OnLookup</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Item id lookup 
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormControlEventHandler(formControlStr(SalesTable, SalesLine_ItemId), FormControlEventType::Lookup)]
+    public static void SalesLine_ItemId_OnLookup(FormControl sender, FormControlEventArgs e)
+    {
+        FormControlCancelableSuperEventArgs   cs = e;
+        
+        cs.CancelSuperCall();
+
+        Query                   query                   = new Query();
+        QueryBuildDataSource    queryBuildDataSource    = query.addDataSource(tableNum(AVAtemLookupCustView));
+      
+
+        tableLookup = AVASysTableLookup::newParameters(tableNum(AVAtemLookupCustView), sender);
+        tableLookup.parmQuery(query);
+
+        tableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, ItemId));
+        tableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, NameAlias));
+        tableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, ProductName));
+        tableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, ItemGroupId));
+        tableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, DefaultOrderType));
+        tableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, ExternalItemId));
+        tableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, Description));
+        tableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, ExternalItemTxt));
+        tableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, CustVendRelation));
+
+        tableLookup.performFormLookup();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>SalesLine_AVAExternalItemId_OnLookup</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// External item id lookup
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormControlEventHandler(formControlStr(SalesTable, SalesLine_AVAExternalItemId), FormControlEventType::Lookup)]
+    public static void SalesLine_AVAExternalItemId_OnLookup(FormControl sender, FormControlEventArgs e)
+    {
+        FormControlCancelableSuperEventArgs   cs = e;
+        
+        cs.CancelSuperCall();
+
+        Query                   query                   = new Query();
+        QueryBuildDataSource    queryBuildDataSource    = query.addDataSource(tableNum(AVAtemLookupCustView));
+      
+
+        extTableLookup = AVASysTableLookup::newParameters(tableNum(AVAtemLookupCustView), sender);
+        extTableLookup.parmQuery(query);
+
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, ExternalItemId), true);
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, ItemId));
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, NameAlias));
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, ProductName));
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, ItemGroupId));
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, DefaultOrderType));
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, Description));
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, ExternalItemTxt));
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupCustView, CustVendRelation));
+
+        extTableLookup.performFormLookup();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>AVAExternalItemId_OnModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// On modification of filed update AVA external item id related fields
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    /// Developed by Shruntha for Bug 52645 dated 25/02/2025
+    [FormDataFieldEventHandler(formDataFieldStr(SalesTable, SalesLine, AVAExternalItemId), FormDataFieldEventType::Modified)]
+    public static void AVAExternalItemId_OnModified(FormDataObject sender, FormDataFieldEventArgs e)
+    {
+        CustVendExternalItem            custVendExternalItem;
+        FormDataSource                  fds;
+        SalesLine                       salesLine;
+        Object                          obj;
+
+        fds        = sender.dataSource();
+        salesLine  = fds.cursor();
+        obj        = fds as Object;
+
+        
+        InventDim inventDimSales;
+        InventDim inventDim;
+        if (salesLine.ItemId)
+        {
+            select firstonly inventDimId, configId, InventVersionId from inventDimSales
+                where inventDimSales.inventDimId == salesLine.InventDimId;
+        }
+       
+        select firstonly ExternalItemId, CustVendRelation, InventDimId, Description, ExternalItemTxt, ItemId from custVendExternalItem
+            where custVendExternalItem.ExternalItemId == salesline.AVAExternalItemId
+                && custVendExternalItem.CustVendRelation == salesline.CustAccount
+            exists join inventDim
+                where inventDim.InventVersionId == inventDimSales.InventVersionId
+                    && inventDim.configId == inventDimSales.configId
+                    && custVendExternalItem.InventDimId == inventDim.InventDimId;
+
+        if (!custVendExternalItem.RecId)
+        {
+            select firstonly ExternalItemId, CustVendRelation, InventDimId, Description, ExternalItemTxt, ItemId from custVendExternalItem
+                where CustVendExternalItem.ExternalItemId == salesLine.AVAExternalItemId
+                && custVendExternalItem.CustVendRelation == salesLine.CustAccount;
+        }
+
+        if (custVendExternalItem)
+        {
+            salesLine.AVADescription     = custVendExternalItem.Description;
+            salesLine.AVAExternalItemTxt = custVendExternalItem.ExternalItemTxt;
+            salesLine.ItemId             = custVendExternalItem.ItemId;
+            salesLine.InventDimId        = custVendExternalItem.inventDimId;
+           
+            obj.itemIdModified();
+            salesLine.modifiedField(fieldNum(SalesLine, ItemId));
+
+            fds.reread();
+            fds.refresh();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>itemIdModified</Name>
+				<Source><![CDATA[
+    /*/// <summary>
+    /// External item id  modified 
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormControlEventHandler(formControlStr(SalesTable, SalesLine_AVAExternalItemId), FormControlEventType::Modified)]
+    public static void SalesLine_AVAExternalItemId_OnModified(FormControl sender, FormControlEventArgs e)
+    {
+        AVAtemLookupCustView            avatemLookupCustView;
+        CustVendExternalItem            custVendExternalItem;
+        FormRun                         formRun;
+        FormDataSource                  fds;
+        SalesLine                       salesLine;
+        Object                          obj;
+
+        formRun    = extTableLookup.parmFormRun();
+        fds        = sender.formRun().dataSource(formDataSourceStr(SalesTable, SalesLine));
+        salesLine  = fds.cursor();
+        obj        = fds as Object;
+
+        // CS Developed by Shruntha for Bug 52572 dated 11/02/2025
+
+        //avatemLookupCustView = formRun.dataSource().cursor();
+
+        //if (avatemLookupCustView)
+        //{
+        //    select firstonly custVendExternalItem
+        //        where CustVendExternalItem.RecId == avatemLookupCustView.CustVendExtRecId;
+        // CE Developed by Shruntha for Bug 52572 dated 11/02/2025
+
+        // NS Developed by Shruntha for Bug 52645 dated 25/02/2025
+        InventDim inventDimSales;
+        InventDim inventDim;
+        if (salesLine.ItemId)
+        {
+            inventDimSales = salesLine.inventDim();
+        }
+       
+        select firstonly custVendExternalItem
+            where custVendExternalItem.ExternalItemId == sender.valueStr()
+                && custVendExternalItem.CustVendRelation == salesline.CustAccount
+            join inventDim
+                where inventDim.InventVersionId == inventDimSales.InventVersionId
+                    && inventDim.configId == inventDimSales.configId
+                    && custVendExternalItem.InventDimId == inventDim.InventDimId;
+
+        if (!custVendExternalItem.RecId)
+        {
+            select firstonly custVendExternalItem
+                where CustVendExternalItem.ExternalItemId == sender.valueStr();
+        }
+        // NE Developed by Shruntha for Bug 52645 dated 25/02/2025
+
+        if (custVendExternalItem)
+        {
+            salesLine.AVADescription     = custVendExternalItem.Description;
+            salesLine.AVAExternalItemTxt = custVendExternalItem.ExternalItemTxt;
+            salesLine.ItemId             = custVendExternalItem.ItemId;
+            // NS Developed by Shruntha for Bug 52645 dated 25/02/2025
+            salesLine.InventDimId        = custVendExternalItem.inventDimId;
+            // NE Developed by Shruntha for Bug 52645 dated 25/02/2025
+           
+            obj.itemIdModified();
+            salesLine.modifiedField(fieldNum(SalesLine, ItemId));
+
+            fds.reread();
+            fds.refresh();
+        }
+    }
+*/
+    /// <summary>
+    /// Updates the <c>SalesLine</c> and form based on the item when changed.
+    /// </summary>
+    void itemIdModified()
+    {
+        next itemIdModified();
+
+        FormDataSource                  fds;
+        SalesLine                       salesLine;
+        SalesTable                      salesTable;
+        // CS Developed by Shruntha for Bug 52645 dated 25/02/2025
+        //PriceDiscTable                  priceDiscTable;
+        //InventDim                       inventDim, inventDimLoc;
+        //boolean                         isUpdate;
+        //InventTableModule               inventTableModule;
+        //AgreementLineQuantityCommitment agreementLineQuantityCommitment;
+        //PriceDiscAdmTrans               priceDiscAdmTrans;
+        //PriceDiscAdmTable               priceDiscAdmTable;
+        //InventTable                     inventTable;
+        // CE Developed by Shruntha for Bug 52645 dated 25/02/2025
+
+
+        fds = this;
+
+        salesLine  = fds.cursor();
+        salesTable = salesLine.salesTable();
+
+        AVAtemLookupCustView            avatemLookupCustView;
+        FormRun                         formRun;
+        // CS Developed by Shruntha for Bug 52645 dated 25/02/2025
+
+        /*if (tableLookup)
+        {
+            formRun = tableLookup.parmFormRun();
+
+            if (salesLine.ItemId)
+            {
+                avatemLookupCustView = formRun.dataSource().cursor();
+
+                if (avatemLookupCustView)
+                {
+                    select firstonly custVendExternalItem
+                        where CustVendExternalItem.RecId == avatemLookupCustView.CustVendExtRecId;
+
+                    if (custVendExternalItem)
+                    {
+                        salesLine.AVADescription     = custVendExternalItem.Description;
+                        salesLine.AVAExternalItemTxt = custVendExternalItem.ExternalItemTxt;
+                        salesLine.AVAExternalItemId  = custVendExternalItem.ExternalItemId;
+                    }
+                    
+                }
+
+                AVAUnitPriceCalcEventHandler::calcSalesUnitPrice(salesLine, false, false);
+            }
+        }
+        */
+        // CE Developed by Shruntha for Bug 52645 dated 25/02/2025
+
+        // NS Developed by Shruntha for Bug 52645 dated 25/02/2025
+    
+        CustVendExternalItem  searchParameters;
+        boolean found;
+        str externalItemId, externalItemFreeTxt;
+
+        [found, externalItemId, externalItemFreeTxt, searchParameters] =
+        CustVendExternalItemDescription::findExternalItemDescription(ModuleCustVend::Cust, salesLine.ItemId, 
+            InventDim::find(salesLine.InventDimId), salesLine.CustAccount, CustTable::find(salesLine.CustAccount).CustGroup);
+           
+        if (searchParameters.RecId)
+        {
+            salesLine.AVADescription     = searchParameters.Description;
+            salesLine.AVAExternalItemTxt = searchParameters.ExternalItemTxt;
+            salesLine.AVAExternalItemId  = searchParameters.ExternalItemId;
+
+        }
+        // NE Developed by Shruntha for Bug 52645 dated 25/02/2025
+
+        AVAUnitPriceCalcEventHandler::calcSalesUnitPrice(salesLine, false, false);
+          
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocCustTransOpenPerDateDSP</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The DocCustTransOpenPerDateDSP class is a DSP class for the CustTransOpenPerDate report.
+/// </summary>
+public class DocCustTransOpenPerDateDSP extends DocDataSourceProviderSrsReporting
+{
+    // Used for placeholders
+    str firstCustAccountNum;
+    str firstCustName;
+
+    boolean isMultiCustomer;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>description</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the class description.
+    /// </summary>
+    /// <returns>The class description</returns>
+    public ClassDescription description()
+    {
+        return 'Customer open transactions DSP';
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addCustomLabels</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This overridden method adds additional custom labels to the DDSP to use them in template designer.
+    /// Learn more: https://ax.docentric.com/d365-how-to-manuals/d365-miscellaneous/d365-how-to-add-missing-labels-to-multilingual-reports/
+    /// </summary>
+    /// <param name = "_labelMap">Label map</param>
+    protected void addCustomLabels(Map _labelMap)
+    {
+        super(_labelMap);
+
+        _labelMap.insert(literalStr("@SYS91963"), 'Amount in transaction currency');
+        _labelMap.insert(literalStr("@SYS53076"), 'Balance');
+        _labelMap.insert(literalStr("@SYS94871"), 'Accounting currency balance');
+        _labelMap.insert(literalStr("@AccountsPayable:ReportingCurrencyBalance"), 'Reporting currency balance');
+        _labelMap.insert(literalStr("@SYS50753"), 'Grand total');
+        _labelMap.insert(literalStr("@GLS223107"), 'No value selected');
+        _labelMap.insert(literalStr("@GCN205"), 'Printed by');
+        _labelMap.insert(literalStr("@SYS5250"), 'Page');
+        _labelMap.insert(literalStr("@SYS26401"), 'of');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>onSelectedRdpTableRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This is an overriden method that enables you to store particular data fields
+    /// from the currently adding record of the RDP (report data provider) table to the class
+    /// global variables. This way you can use them in the this.overrideReportRunSettings() method to
+    /// replace custom placeholders or change the selected print destination settings.
+    /// </summary>
+    /// <param name = "_rdpTableRecord">RDP (report data provider) table record.</param>
+    /// <param name = "_rdpTableName">RDP (report data provider) table name.</param>
+    protected void onSelectedRdpTableRecord(Common _rdpTableRecord, TableName _rdpTableName)
+    {
+        super(_rdpTableRecord, _rdpTableName);
+
+        if (tableStr(CustTransOpenPerDateTmp) == _rdpTableName)
+        {
+            CustTransOpenPerDateTmp custTransOpenPerDateTmp = _rdpTableRecord;
+            if (firstCustAccountNum == '')
+            {
+                firstCustAccountNum = custTransOpenPerDateTmp.AccountNum;
+                firstCustName = custTransOpenPerDateTmp.Name;
+            }
+            isMultiCustomer = (firstCustAccountNum != custTransOpenPerDateTmp.AccountNum);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addDataFieldsForRdpTableRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This is an overriden method that enables you to exclude particular fields from the currently
+    /// adding record of the RDP (report data provider) table to the report data source,
+    /// by using the _addingRecord.addAllFieldsExcept() method. You can also add additional data to 
+    /// the currently adding record.
+    /// Use the methods: _addingRecord.addField(), _addingRecord.addCalculatedFieldXXX(),
+    /// _addingRecord.addDisplayMethod(), etc.
+    /// </summary>
+    /// <param name = "_addingRecord">Data record in the record tree based on the currently adding RDP record table buffer.</param>
+    /// <param name = "_rdpTableRecord">RDP (report data provider) table record.</param>
+    /// <param name = "_rdpTableName">RDP (report data provider) table name.</param>
+    protected void addDataFieldsForRdpTableRecord(DocXmlRecord _addingRecord, Common _rdpTableRecord, TableName _rdpTableName)
+    {
+        super(_addingRecord, _rdpTableRecord, _rdpTableName);
+
+        // Add deep links for specified fields
+        this.addDeepLinks(_addingRecord, _rdpTableRecord, _rdpTableName);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addDeepLinks</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds deep links for the specified fields.
+    /// </summary>
+    /// <param name = "_addingRecord">Data record in the record tree based on the currently adding RDP record table buffer</param>
+    /// <param name = "_rdpTableRecord">RDP (report data provider) table record.</param>
+    /// <param name = "_rdpTableName">RDP (report data provider) table name.</param>
+    protected void addDeepLinks(DocXmlRecord _addingRecord, Common _rdpTableRecord, TableName _rdpTableName)
+    {
+        if (tableStr(CustTransOpenPerDateTmp) == _rdpTableName)
+        {
+            CustTransOpenPerDateTmp custTransOpenPerDateTmp = _rdpTableRecord;
+            
+            // No deep links need to be created for the original SSRS design template unless
+            // the Generate DS print destination is selected or the DDSP file is created along with the report
+            if (this.parmParamsReporting().parmReportRunContext().isPrintingSrsOriginalDesign()
+                    && !this.parmParamsReporting().parmReportRunContext().generateDSPrintDestSettings().parmIsGeneratedAlongsideReport()
+                    && this.parmParamsReporting().parmTargetPrintDestination() != DocPrintDestination::GenerateDataSource)
+            {
+                return;
+            }
+
+            // Add the deep link for Voucher field.
+            Map voucherFormFields = new Map(Types::String, Types::String);
+            voucherFormFields.insert(fieldStr(GeneralJournalEntry, SubledgerVoucher), custTransOpenPerDateTmp.Voucher);
+            voucherFormFields.insert(fieldStr(GeneralJournalEntry, AccountingDate), date2StrXpp(custTransOpenPerDateTmp.TransDate));
+            voucherFormFields.insert(fieldStr(GeneralJournalEntry, SubledgerVoucherDataAreaId), curExt());
+            str voucherUrl = DocGlobalHelper::generateRecordUrl(menuItemDisplayStr(LedgerTransVoucher), 
+                                MenuItemType::Display,
+                                formDataSourceStr(LedgerTransVoucher, GeneralJournalEntry),
+                                voucherFormFields,
+                                curExt());
+            _addingRecord.addCalculatedField('VoucherUrl', voucherUrl);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    // List of defined custom placeholders for the report:
+    #define.CustAccount('CustAccount')
+    #define.CustName('CustName')
+    #define.CustContactName('CustContactName')
+    #define.PerDate('PerDate')
+
+    [DocPlaceholderAttribute(#CustAccount, 'COT - Customer Account ID'),
+     DocPlaceholderAttribute(#CustName, 'COT - Customer Name'),
+     DocPlaceholderAttribute(#CustContactName, 'COT - Customer Contact Name'),
+     DocPlaceholderAttribute(#PerDate, 'COT - Per Date')]
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders = true)
+    {
+        // Replace standard placeholders.
+        DocPlaceholderManager placeholderMng = super(_reportRunContext, _replaceStandardPlaceholders);
+
+        // Replace custom placeholders:
+        // -- Placeholder @CustAccount@
+        placeholderMng.replacePlaceholderInCurrentPrintDest(#CustAccount, isMultiCustomer? DocConstantDSP::MULTIPLE : firstCustAccountNum);
+
+        // -- Placeholder @PerDate@
+        placeholderMng.replacePlaceholderInCurrentPrintDest(#PerDate, this.getSrsRdpContract().parmPerDate());
+        
+        // -- Placeholder @CustName@
+        placeholderMng.replacePlaceholderInCurrentPrintDest(#CustName, isMultiCustomer? 'Multiple customers' : firstCustName);
+
+        // -- Placeholder @CustContactName@
+        CustTable custTable;
+        if (!isMultiCustomer)
+        {
+            custTable = CustTable::find(firstCustAccountNum);
+        }
+        placeholderMng.replacePlaceholderInCurrentPrintDest(#CustContactName, DocDspHelper::contactPersonName(custTable.ContactPersonId));
+
+
+        // Fill the Print archive contract.
+        if (!isMultiCustomer)
+        {
+            _reportRunContext.archiveContract().setCustAccount(firstCustAccountNum);
+            _reportRunContext.archiveContract().setDocument(firstCustAccountNum, this.getSrsRdpContract().parmPerDate());
+        }
+        else
+        {
+            _reportRunContext.archiveContract().setCustAccount('');
+            _reportRunContext.archiveContract().setDocument('', this.getSrsRdpContract().parmPerDate());
+        }
+
+        return placeholderMng;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addParameters</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This is an overriden method that enables you to add additional parameters to the report data source.
+    /// </summary>
+    /// <param name = "_recordBuilderParameters">Record builder for the Parameters data section.</param>
+    protected void addParameters(DocXmlRecordBuilder _recordBuilderParameters)
+    {
+        List            billingClassificationList;
+        ListEnumerator  billingClassificationEnum;
+        DocXmlRecord    billingClassificationDataRecord;
+        str             billingClassificationFieldValue;
+
+        // Add all parameters except the BillingClassification parameter.
+        // This parameter is of the List data type, and serialization the List data type
+        // to XML List is not supported out-of-the-box by Docentric AX Framework.
+        // That's why we will serialize it manually.
+        super(_recordBuilderParameters);
+
+        billingClassificationList = this.getSrsRdpContract().parmBillingClassification();
+        if (billingClassificationList == null || billingClassificationList.empty())
+        {
+            billingClassificationDataRecord = _recordBuilderParameters.addCalculatedRecord('BillingClassification');
+            billingClassificationDataRecord.addCalculatedField('Value', 'No value selected');
+            return;
+        }
+
+        // Add each element of the list that represents the BillingClassification
+        // parameter as a separate data field.
+        billingClassificationEnum = billingClassificationList.getEnumerator();
+        while (billingClassificationEnum.moveNext())
+        {
+            // For the BillingClassification parameter add a new data record.
+            billingClassificationDataRecord = _recordBuilderParameters.addCalculatedRecord('BillingClassification');
+            billingClassificationFieldValue = billingClassificationEnum.current();
+            if (billingClassificationFieldValue == "@GLS223107" || billingClassificationFieldValue == '')
+            {
+                billingClassificationDataRecord.addCalculatedField('Value', 'No value selected');
+            }
+            else
+            {
+                billingClassificationDataRecord.addCalculatedField('Value', billingClassificationFieldValue);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,377 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocCustAutomationActionEmail</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using System.ComponentModel.Composition;
+using System.Reflection;
+using UL = Docentric.AX.Framework.Utilities;
+
+/// <summary>
+/// This class implements Docentric email templates for use with Collections process automation.
+/// </summary>
+[ExportMetadataAttribute(enumstr(CustAutomationActionType), CustAutomationActionType::DocentricEmail)]
+[ExportAttribute(identifierstr(Dynamics.AX.Application.CustAutomationIAction))]
+public class DocCustAutomationActionEmail implements CustAutomationIAction
+{
+    private CustTable custTable;
+    private CustTrans custTrans;
+    private DirPartyTable dirPartyTable;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>executeAction</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Contains the main logic for preparing the email to be sent via Docentric.
+    /// </summary>
+    /// <param name = "_contract">An instance of the CustAutomationContract object</param>
+    public void executeAction(CustAutomationContract _contract)
+    {
+        // Create an instance of SysDictClass for the CustAutomationContract class
+        SysDictClass custAutomationContractDictClass = new SysDictClass(className2Id(identifierStr(CustAutomationContract)));
+        if (!custAutomationContractDictClass 
+                || !custAutomationContractDictClass.hasStaticMethod(identifierStr(parmCustAutomationInvoice))
+                || !custAutomationContractDictClass.hasStaticMethod(identifierStr(parmCreateActivitiesForAutomations)))
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX5:SysDictClassNotCreated", identifierStr(CustAutomationContract)));
+        }
+
+        // Get the collection automation process table buffer
+        CustAutomationInvoice invoice = custAutomationContractDictClass.callObject(identifierStr(parmCustAutomationInvoice), _contract);
+
+        // Validate the settings
+        this.validateSettings(invoice);
+
+        // Set the table buffers
+        this.setLookupTableBuffersForMapping(invoice);
+
+        // Set the email template ID
+        SysEmailId emailId = invoice.BusinessDocument;
+
+        // Set the recipients
+        str emailToAddr = this.getRecipients(invoice);
+
+        // Set the email language
+        str languageId = custTable.languageId();
+
+        // Set the context info container
+        container collectionAutomationContextInfoContainer = [invoice];
+
+        // Set email processing 
+        boolean useEmailProcessing = DocCustAutomationSysEmailSystemTable::find(invoice.BusinessDocument).EmailSendingMode == DocEmailSendingMode::EmailProcessing;
+        DocEmailProcessingParams emailProcessingParams = null;
+        if (useEmailProcessing)
+        {
+            emailProcessingParams = this.createEmailProcessingParams(invoice);
+        }
+
+        // Check whether the method is executed within the transaction. If this is 
+        // the case, we need to commit the transaction to properly handle possible 
+        // errors when preparing and sending the email. This is done when only one 
+        // transaction is active.
+        int ttsLevelOld = appl.ttsLevel();
+        if (appl.ttsLevel() == 1)
+        {
+            ttscommit;
+        }
+
+        // Send email based on System email template
+        DocEmailTemplateManager::sendSysMail(
+            emailId,
+            languageId,
+            emailToAddr,
+            null,
+            null,
+            collectionAutomationContextInfoContainer,
+            '',
+            '',
+            '',
+            conNull(),
+            conNull(),
+            null,
+            useEmailProcessing,
+            emailProcessingParams
+        );
+
+        // Start the new transaction if we committed the transaction before sending the
+        // email. Due to the pessimistic lock, we need to re-read the table buffer to 
+        // avoid the error that the data was selected in a different transaction scope. 
+        if (ttsLevelOld == 1)
+        {
+            ttsbegin;
+            invoice.selectForUpdate(true);
+            invoice.reread();
+        }
+
+        // Create an activity for the collection automation if it set this way
+        if (custAutomationContractDictClass.callObject(identifierStr(parmCreateActivitiesForAutomations), _contract))
+        {
+            this.createActivity(invoice);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createEmailProcessingParams</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates the email processing parameters object.
+    /// </summary>
+    /// <param name = "_invoice">Collections automation process table buffer</param>
+    /// <returns>An instance of the DocEmailProcessingParams object</returns>
+    private DocEmailProcessingParams createEmailProcessingParams(CustAutomationInvoice _invoice)
+    {
+        // Create and set email processing parameters. By setting up the properties of this class
+        // we will ensure that the fields added to SysOutgoingEmailTable by Docentric get populated.
+        DocEmailProcessingParams emailPP = new DocEmailProcessingParams();
+
+        // Set origin (if empty, the value of the Description field (Email description) from the SysEmailSystemTable table is set as the origin)
+        emailPP.origin('');
+        // Set context information
+        emailPP.contextInformation(_invoice.StrategyName);
+        // Set document ID
+        emailPP.documentId(_invoice.Invoice);
+        // Set account type
+        emailPP.accountType(DocAccountRole::Customer);
+        // Set account number
+        emailPP.accountNum(_invoice.AccountNum);
+        // Set user ID
+        emailPP.userId(curUserId());
+
+        return emailPP;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validateSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validates the settings.
+    /// </summary>
+    /// <param name = "_invoice">Collections automation process table buffer</param>
+    private void validateSettings(CustAutomationInvoice _invoice)
+    {        
+        SysEmailId emailId = _invoice.BusinessDocument;
+        boolean isSystemEmailTemplate = true;
+
+        if (!DocEmailTemplateHelper::isDocentricImprovedEmailTemplatesTurnedOn(emailId, isSystemEmailTemplate))
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX5:CustAutomationNotUsedEmailTemplateWithDocentricError", isSystemEmailTemplate ? "@DocentricAX4:System" : "@DocentricAX4:Organization", emailId));
+        }
+
+        DocEmailTemplateHandlerClass ethClassName = SysEmailSystemTable::find(emailId).EmailTemplateHandlerClass_DC;
+        SysDictClass ethDictClass = new SysDictClass(className2Id(ethClassName));
+        if (!ethDictClass)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX5:EthClassForEmailIdNotExists", emailId));
+        }
+
+        if (!DocEmailTemplateHelper::isEthClassEqualToOrExtendBaseClass(className2Id(ethClassName), classNum(DocCustAutomationETH)))
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX5:CustAutomationEthClassNotEqualToOrNotExtendClass", ethClassName, emailId, classId2Name(classNum(DocCustAutomationETH))));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getRecipients</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the email recipients.
+    /// </summary>
+    /// <param name = "_invoice">Collections automation process table buffer</param>
+    /// <returns>List of email recipients</returns>
+    protected DocEmailTo getRecipients(CustAutomationInvoice _invoice)
+    {
+        DocEmailTo recipients;
+        List recipientsList = new List(Types::String);
+        
+        SysDictClass custAutomationEmailFinderDictClass = new SysDictClass(className2Id(identifierStr(CustAutomationEmailFinder)));
+        if (!custAutomationEmailFinderDictClass)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX5:SysDictClassNotCreated", identifierStr(CustAutomationEmailFinder)));
+        }
+
+        switch (_invoice.Recipient)
+        {
+            case CustAutomationRecipient::CollectionsAgent :
+                recipientsList.addStart(custAutomationEmailFinderDictClass.callStatic(identifierStr(findCollectionsAgentEmail), _invoice.BusinessPurposeContact));
+                break;
+            case CustAutomationRecipient::Customer :
+                recipientsList = custAutomationEmailFinderDictClass.callStatic(identifierStr(findEmailAddressesForRoles), _invoice.BusinessPurposeContact, custTable.Party);
+                break;
+            case CustAutomationRecipient::SalesGroup :
+                recipientsList = custAutomationEmailFinderDictClass.callStatic(identifierStr(findSalesGroupContactEmail), _invoice.BusinessPurposeContact);
+                break;
+            case CustAutomationRecipient::None :
+                break;
+        }
+
+        if (recipientsList.elements())
+        {
+            ListEnumerator recipientsListEnumerator = recipientsList.getEnumerator();
+            
+            while (recipientsListEnumerator.moveNext())
+            {
+                recipients += (recipients ? ';' : '') + recipientsListEnumerator.current();
+            }
+        }
+
+        return recipients;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setLookupTableBuffersForMapping</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Sets the buffer tables, primarily for use with the email template map of (non-Docentric) placeholders.
+    /// </summary>
+    /// <param name = "_invoice">Collections automation process table buffer</param>
+    protected void setLookupTableBuffersForMapping(CustAutomationInvoice _invoice)
+    {
+        // Ordering matters for CustTable and DirPartyTable
+        this.parmCustTable(CustTable::find(_invoice.AccountNum));
+        this.parmCustTrans(CustTrans::findFromInvoice(_invoice.Invoice, _invoice.AccountNum));
+        this.parmDirPartyTable(DirPartyTable::findRec(custTable.Party));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmCustTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets/sets the CustTable record.
+    /// </summary>
+    /// <param name = "_custTable">CustTable record</param>
+    /// <returns>CustTable record</returns>
+    public CustTable parmCustTable(CustTable _custTable = custTable)
+    {
+        custTable = _custTable;
+        return custTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmCustTrans</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets/sets the CustTrans record.
+    /// </summary>
+    /// <param name = "_custTrans">CustTrans record</param>
+    /// <returns>CustTrans record</returns>
+    public CustTrans parmCustTrans(CustTrans _custTrans = custTrans)
+    {
+        custTrans = _custTrans;
+        return custTrans;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmDirPartyTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets/sets the DirPartyTable record.
+    /// </summary>
+    /// <param name = "_dirPartyTable">DirPartyTable record</param>
+    /// <returns>DirPartyTable record</returns>
+    public DirPartyTable parmDirPartyTable(DirPartyTable _dirPartyTable = dirPartyTable)
+    {
+        dirPartyTable = _dirPartyTable;
+        return dirPartyTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createActivity</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates an activity for the collection automation.
+    /// </summary>
+    /// <param name = "_invoice">Collections automation process table buffer</param>
+    protected void createActivity(CustAutomationInvoice _invoice)
+    {
+        // Create an instance of SysDictClass for the CustAutomationActivityCreation class
+        SysDictClass custAutomationActivityCreationDictClass = new SysDictClass(className2Id(identifierStr(CustAutomationActivityCreation)));
+        if (!custAutomationActivityCreationDictClass || !custAutomationActivityCreationDictClass.hasStaticMethod(identifierStr(newForActivity)))
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX5:SysDictClassNotCreated", identifierStr(CustAutomationActivityCreation)));
+        }
+
+        CustAutomationActivityCreation activityCreation = custAutomationActivityCreationDictClass.callStatic(identifierStr(newForActivity), this.getPurpose(), this.GetTypeId(), this.getUserMemo());
+        activityCreation.createActivity(_invoice.AccountNum);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getTypeId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the activity type.
+    /// </summary>
+    /// <returns>Activity type ID</returns>
+    protected smmActivityTypeId getTypeId()
+    {
+        return "@DocentricAX5:CustAutomationActionDocentricEmail";
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getPurpose</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the activity purpose.
+    /// </summary>
+    /// <returns>Activity purpose</returns>
+    protected smmActivityPurpose getPurpose()
+    {
+        return "@DocentricAX5:CustAutomationActionDocentricEmailActivityPurpose";
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getUserMemo</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the activity user notes.
+    /// </summary>
+    /// <returns>Activity user notes</returns>
+    protected smmActivityUserMemo getUserMemo()
+    {
+        return "@DocentricAX5:CustAutomationActionDocentricEmailUserMemo";
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>errorMessage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the process execution source link message.
+    /// </summary>
+    /// <param name = "_accountNum">Account number</param>
+    /// <returns>Process execution source link message</returns>
+    public ProcessExecutionSourceLinkMessage errorMessage(AccountNum _accountNum)
+    {
+        return strFmt("@DocentricAX5:CustAutomationActionDocentricEmailErrorMessage", _accountNum);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

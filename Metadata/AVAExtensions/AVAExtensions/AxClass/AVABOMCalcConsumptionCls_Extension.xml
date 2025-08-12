@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVABOMCalcConsumptionCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// BOM calculation consumption
+/// </summary>
+[ExtensionOf(classStr(BOMCalcConsumption))]
+final class AVABOMCalcConsumptionCls_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>avaGetOverProductionLimit</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get production limit
+    /// </summary>
+    /// <param name = "_prodTable">_prodTable</param>
+    /// <returns>Qty</returns>
+    public Qty avaGetOverProductionLimit(ProdTable _prodTable)
+    {
+        Qty orderQty;
+        Qty isGreaterOf;
+        UnitOfMeasure unitOfMeasure;
+        Qty           calcQty;
+        
+        if (_prodTable.AVAOverProductionCalcMethod == AVAOverproductionLimitType::Quantity)
+        {
+            calcQty = _prodTable.QtySched + _prodTable.AVAQty;
+        }
+        else if(_prodTable.AVAOverProductionCalcMethod == AVAOverproductionLimitType::Percentage)
+        {
+            orderQty =   _prodTable.QtySched * (_prodTable.AVAPercent/100);
+
+            calcQty =  _prodTable.QtySched +  orderQty;
+        }
+        else if(_prodTable.AVAOverProductionCalcMethod == AVAOverproductionLimitType::MaxOfQtyOrPct)
+        {
+            orderQty    =  _prodTable.QtySched + _prodTable.AVAQty;
+            isGreaterOf =   _prodTable.QtySched * (_prodTable.AVAPercent/100);
+            isGreaterOf =    isGreaterOf + _prodTable.QtySched;
+
+            calcQty = (isGreaterOf >=   orderQty ? isGreaterOf :  orderQty);
+        }
+
+        unitOfMeasure = UnitOfMeasure::find(_prodTable.inventTable().inventTableModuleInvent().RecId);
+
+        return decround(calcQty, unitOfMeasure.DecimalPrecision);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaAdjustMeasureConfig</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adjust measure config
+    /// </summary>
+    /// <param name = "_bom">_bom</param>
+    /// <returns>BOMQty</returns>
+    protected BOMQty avaAdjustMeasureConfig(BOMMap _bom)
+    {
+        ProdBOM         prodBOM;
+        ProdTable       prodTable;
+        Qty             calculatedQty;
+        BOMQty          avaOverproductionEstimatedQty;
+        BOMQty          percentQty, estimateQty;
+
+        if (_bom.TableId == tableNum(ProdBOM))
+        {
+            prodBOM = _bom;
+            prodTable =  prodBOM.prodTable();
+            prodTable.AVAOverproductionLimit = this.avaGetOverProductionLimit(prodTable);
+        }
+
+        if (prodBOM.AVAUsePickTolerance == NoYes::Yes)
+        {
+            calculatedQty = (prodTable.QtySched != 0) ? ((prodTable.AVAOverproductionLimit *  prodBOM.QtyBOMCalc)/prodTable.QtySched) : 0;
+
+            if (calculatedQty)
+            {
+                if (prodBOM.AVAPickToleranceCalcMethod ==  AVAOverproductionLimitType::Percentage)
+                {
+                    avaOverproductionEstimatedQty = calculatedQty + (calculatedQty * (prodBOM.AVAPercent/100));
+                }
+                else if(prodBOM.AVAPickToleranceCalcMethod ==  AVAOverproductionLimitType::Quantity)
+                {
+                    avaOverproductionEstimatedQty = calculatedQty + prodBOM.AVAQty;
+                }
+                else if(prodBOM.AVAPickToleranceCalcMethod ==  AVAOverproductionLimitType::MaxOfQtyOrPct)
+                {
+                    percentQty  =   (prodBOM.AVAPercent != 0) ?   (calculatedQty + (calculatedQty * (prodBOM.AVAPercent/100))) : 0;
+                    estimateQty = (prodBOM.AVAQty != 0) ?   (calculatedQty + prodBOM.AVAQty) : 0;
+
+                    avaOverproductionEstimatedQty = (percentQty > estimateQty) ?   percentQty :  estimateQty;
+                }
+            }
+        }
+        else
+        {
+           avaOverproductionEstimatedQty = (prodTable.QtySched != 0) ? ((prodTable.AVAOverproductionLimit *  prodBOM.QtyBOMCalc)/prodTable.QtySched) : 0;
+        }
+
+        return  avaOverproductionEstimatedQty;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaOverproductionEstimatedQty</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calculate overproduction estimated qty
+    /// </summary>
+    /// <param name = "bom">bom</param>
+    /// <param name = "calcAccError">calcAccError</param>
+    /// <param name = "includeConstantConsump">includeConstantConsump</param>
+    /// <param name = "includeVariableScrap">includeVariableScrap</param>
+    /// <param name = "includeConstantScrap">includeConstantScrap</param>
+    /// <returns>Qty</returns>
+    public Qty avaOverproductionEstimatedQty(
+        BOMMap              bom,
+        Percent             calcAccError            = 1,
+        NoYes               includeConstantConsump  = NoYes::Yes,
+        NoYes               includeVariableScrap    = NoYes::Yes,
+        NoYes               includeConstantScrap    = NoYes::Yes
+        )
+    {
+        Qty             calculatedQty;
+
+        calculatedQty = this.avaAdjustMeasureConfig(bom);
+        calculatedQty = decround(calculatedQty,
+            UnitOfMeasure::find(UnitOfMeasure::unitOfMeasureIdBySymbol(bom.UnitId)).DecimalPrecision);
+
+        return calculatedQty;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

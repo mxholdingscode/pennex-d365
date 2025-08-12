@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_PP_Format_ALLIANCEBNK_CSV</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// SKS_PP_Format_ALLIANCEBNK_CSV Class
+/// </summary>
+class SKS_PP_Format_ALLIANCEBNK_CSV Extends SKS_PP_Format_BankGroup
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>txtDetail</Name>
+				<Source><![CDATA[
+        //  Field number             Field Desc
+        //      1                   Account Number
+        //      2                   Check Serial Number
+        //      3                   Check Issue Date
+        //      4                   Check Amount
+        //      5                   Issue/Void (I/C)
+        //      6                   Payee
+    protected str txtDetail()
+    {
+        #define.Comma(',')
+        //BP Deviation Documented
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        str ItemType;
+        int Mult;
+        Mult = 1;
+
+        if(mSKS_PP_FileDetail.ChkType != SKS_PP_ChequeType::Cheque)
+        {
+            ItemType = 'V';
+            If (mSKS_PP_FileDetail.chkcuryamt < 0)
+            {
+                Mult = -1;
+            }
+        }
+        else
+        {
+            ItemType = 'I';
+        }
+
+        sb.Append(mSKS_PP_FileDetail.ChkRefNbr);
+        sb.Append(#Comma);
+        sb.Append(mSKS_PP_FileDetail.BnkBankAcct);
+        sb.Append(#Comma);
+        sb.Append(SKS_PP_StringFormats::strDateMMDDYYYY(mSKS_PP_FileDetail.ChkDocDate, DateSeparator::Slash));
+        sb.Append(#Comma);
+        sb.Append(num2Str((Mult * mSKS_PP_FileDetail.ChkCuryAmt), 1, 2, 1, 0));
+        sb.Append(#Comma);
+        sb.Append(ItemType);
+        sb.Append(#Comma);
+        sb.Append('"');
+        sb.Append(subStr(strUpr(mSKS_PP_FileDetail.VendName),1,50));
+        sb.Append('"');
+
+        return sb.ToString();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

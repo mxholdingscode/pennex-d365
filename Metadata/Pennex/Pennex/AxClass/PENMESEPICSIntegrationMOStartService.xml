@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENMESEPICSIntegrationMOStartService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using Microsoft.DynamicsOnline.Infrastructure.Components.SharedServiceUnitStorage;
+using System.IO;
+using System.Net.Http;
+using System.Web;
+/// <summary>
+/// Service class for MES EPICS MO Start inbound json
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 44627: EPICS Integration dated 09/05/2024
+/// </remarks>
+public class PENMESEPICSIntegrationMOStartService
+{
+    #define.newLine('\n')
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>startMO</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Insert records to inbound table from custom serive call.
+    /// </summary>
+    /// <param name = "productionOrder">productionOrder</param>
+    [AifCollectionType('productionOrder', Types::Class, classStr(PENMESEPICSIntegrationHeaderContract))]
+    public void startMO(List productionOrder)
+    {
+        System.Exception systemException;
+        Microsoft.Dynamics.Ax.Xpp.InfoException infoEx;
+        Microsoft.Dynamics.Ax.Xpp.DuplicateKeyException duplicateEx; 
+        Microsoft.Dynamics.Ax.Xpp.ErrorException errorEx;
+        Microsoft.Dynamics.Ax.Xpp.DeadlockException deadLockEx;
+        Microsoft.Dynamics.Ax.Xpp.UpdateConflictException updateConflictEx;
+        Microsoft.Dynamics.Ax.Xpp.WarningException warningEx;
+
+        PENMESEPICSIntegrationInbound           mesIntegrationInbound;
+        ListEnumerator						    enumerator = productionOrder.getEnumerator();
+        PENMESEPICSIntegrationHeaderContract    mesIntegrationRequest;
+        ProdTable								prodTable;
+
+        while (enumerator.moveNext())
+        {
+            mesIntegrationRequest                = enumerator.current();
+            changecompany (mesIntegrationRequest.parmdataAreaID())
+            {
+                prodTable = prodTable::find(mesIntegrationRequest.parmProdOrderNumber());
+
+                if (prodTable && mesIntegrationRequest.parmStartedDate())
+                {
+                    try
+                    {
+                        mesIntegrationInbound.ProdId             = mesIntegrationRequest.parmProdOrderNumber();
+                        mesIntegrationInbound.ItemId             = prodTable.ItemId;
+                        mesIntegrationInbound.ProdOrderOperation = PENProdOrderOperation::StartPO;
+                        mesIntegrationInbound.SysMessageState    = SysMessageState::Queued;
+                        mesIntegrationInbound.StartedDate        = mesIntegrationRequest.parmStartedDate();
+                        mesIntegrationInbound.EpicsID            = mesIntegrationRequest.parmepicsID();
+
+                        if (mesIntegrationInbound.validateWrite())
+                        {
+                            ttsbegin;
+                            mesIntegrationInbound.insert();
+                            ttscommit;
+                        }
+
+                        // Execute the code to start the production order
+                        this.startProductionOrder(mesIntegrationInbound);
+                        
+                    }
+                    catch (warningEx)
+                    {
+                        str errorMsg = warningEx.Message + #newLine + this.errorMessage();
+                        this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+                    
+                        continue;
+                    }
+                    catch (errorEx)
+                    {
+                        str errorMsg = errorEx.Message + #newLine + this.errorMessage();
+                        this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+                    
+                        continue;
+                    }
+                    catch (infoEx)
+                    {
+                        str errorMsg = infoEx.Message + #newLine + this.errorMessage();
+                        this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+
+                        continue;
+                    }
+                    catch (updateConflictEx)
+                    {
+                        str errorMsg = updateConflictEx.Message;
+                        this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+                    
+                        continue;
+                    }
+                    catch (duplicateEx)
+                    {
+                        throw error(duplicateEx.Message);
+                        //str errorMsg = duplicateEx.Message + #newLine + this.errorMessage();
+                        //this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+                        
+                        //continue;
+                    }
+                    catch (deadLockEx)
+                    {
+                        str errorMsg = deadLockEx.Message + #newLine + this.errorMessage();
+                        this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+                    
+                        continue;
+                    }
+                    catch (systemException)
+                    {
+                        str errorMsg = systemException.Message + #newLine + this.errorMessage();
+                        this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+
+                        continue;
+                    }
+                }
+                else if (!prodTable)
+                {
+                    throw error("@PEN:ProdOrdError");
+                }
+                else if(mesIntegrationRequest.parmStartedDate() == dateNull())
+                {
+                    throw error("@PEN:StartDateError");
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>startProductionOrder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the production order which is in released status.
+    /// </summary>
+    /// <param name = "_integrationInbound">PENMESEPICSIntegrationInbound</param>
+    private void startProductionOrder(PENMESEPICSIntegrationInbound   _integrationInbound)
+    {
+        ProdTable                       prodTable;
+        ProdParmStartUp                 prodParmStartUp;
+        ProdMultiStartUp                prodMultiStartUp;
+
+        prodTable = ProdTable::find(_integrationInbound.ProdId);
+
+        if (prodTable.ProdStatus == ProdStatus::Released)
+        {
+            ttsbegin;
+            prodMultiStartUp = ProdMultiStartUp::construct(null);
+            RunBaseMultiParm::initParm(prodMultiStartUp);
+            prodMultiStartUp.insert(prodTable, prodParmStartUp);
+
+            prodParmStartUp.StartUpProduction   = NoYes::Yes;
+            prodParmStartUp.StartUpQty          = prodTable.QtySched;
+            prodParmStartUp.PostDate            = _integrationInbound.StartedDate;
+            prodParmStartUp.BOMAutoConsump      = BOMAutoConsump::Never;
+            prodParmStartUp.RouteAutoConsump    = RouteAutoConsump::Never;
+            prodParmStartUp.FromOprNum          = ProdRoute::findFirst(prodTable.ProdId).OprNum;
+            prodParmStartUp.ToOprNum            = prodParmStartUp.FromOprNum;
+            prodParmStartUp.update();
+
+            prodMultiStartUp.runOnServer();
+
+            this.updateProcessedMsg(strFmt("@PEN:ProdOrdSuccess", _integrationInbound.ProdId), _integrationInbound);
+            ttscommit;
+        }
+        else if (prodTable.ProdStatus == ProdStatus::StartedUp)
+        {
+            this.updateProcessedMsg(strFmt("@PEN:ProdOrdStarted", _integrationInbound.ProdId), _integrationInbound);
+        }
+        else if (prodTable.ProdStatus != ProdStatus::StartedUp)
+        {
+            throw Error(strfmt("@PEN:ProdStatusError", prodTable.ProdStatus));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>errorMessage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Concatinating the error info log messages.
+    /// </summary>
+    /// <returns> returns the error message </returns>
+    public str errorMessage()
+    {
+        SysInfoLogEnumerator    infoLogEnum;
+        SysInfologMessageStruct infoMessageStruct;
+        str                     integrationMessage;
+
+        infoLogEnum = SysInfoLogEnumerator::newData(infolog.infologData());
+
+        while(infoLogEnum.moveNext())
+        {
+            infoMessageStruct = SysInfologMessageStruct::construct(infoLogEnum.currentMessage());
+            integrationMessage = integrationMessage + infoMessageStruct.message() + #newLine;
+        }
+
+        return integrationMessage;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateProcessedMsg</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Update the proceesed message on record once it processed
+    /// </summary>
+    /// <param name = "_message"> _message </param>
+    /// <param name = "_integrationInbound"> PENMESEPICSIntegrationInbound </param>
+    public void updateProcessedMsg(str _message, PENMESEPICSIntegrationInbound _integrationInbound)
+    {
+        PENMESEPICSIntegrationInbound	integrationInboundUpd, moIntegrationInbound;
+
+        integrationInboundUpd = _integrationInbound;
+
+        ttsbegin;
+        select firstonly forupdate moIntegrationInbound
+            where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+            && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::StartPO
+            && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+        if (moIntegrationInbound)
+        {
+            moIntegrationInbound.InfologMessage  = _message;
+            moIntegrationInbound.SysMessageState = SysMessageState::Processed;
+            moIntegrationInbound.update();
+        }
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateErrorMsg</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Update the error message for the failed records
+    /// </summary>
+    /// <param name = "_message"> message string </param>
+    /// <param name = "_integrationInbound"> PENMESEPICSIntegrationInbound </param>
+    public void updateErrorMsg(str _message, PENMESEPICSIntegrationInbound	_integrationInbound)
+    {
+        PENMESEPICSIntegrationInbound	integrationInboundUpd, moIntegrationInbound;
+
+        integrationInboundUpd = _integrationInbound;
+
+        ttsbegin;
+        select firstonly forupdate moIntegrationInbound
+            where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+            && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::StartPO
+            && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+        if (moIntegrationInbound)
+        {
+            moIntegrationInbound.InfologMessage  = _message;
+            moIntegrationInbound.SysMessageState = SysMessageState::Failed;
+            moIntegrationInbound.update();
+        }
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

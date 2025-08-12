@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocWHSPickListShippingDSP_DR_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of <c>DocWHSPickListShippingDSP</c> class.
+/// </summary>
+[ExtensionOf(classStr(DocWHSPickListShippingDSP))]
+final class DocWHSPickListShippingDSP_DR_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overriding report run settings in case of running CBD replicas to fill the missing custom-placeholders
+    /// </summary>
+    /// <param name="_reportRunContext">Report run context.</param>
+    /// <param name="_replaceStandardPlaceholders">Should be standard placeholders replaced.</param>
+    /// <returns> DocPlaceholderManager instance to enable replacing of custom placeholders, if the method is overridden.</returns>
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders)
+    {
+        if (_reportRunContext.isCbdDataSourceGenMode())
+        {
+            // This is a query based report, so we need to run the query first
+            MapEnumerator enumerator = this.getSrsReportDataContract().parmQueryContracts().getEnumerator();
+            while (enumerator.moveNext())
+            {
+                Query query = enumerator.currentValue();
+
+                //-- Execute query.
+                QueryRun queryRun = new QueryRun(query);
+                while (queryRun.next())
+                {
+                    WHSWorkLine whsWorkLineRecord = queryRun.get(tableNum(WHSWorkLine));
+                    if (whsWorkLineRecord != null)
+                    {
+                        // Check if there are more than one Shipment IDs.
+                        if (this.placeholderShipmentId != whsWorkLineRecord.ShipmentId)
+                        {
+                            this.isMultipleShipmentIds = this.placeholderShipmentId == '' ? false : true;
+                            this.placeholderShipmentId = whsWorkLineRecord.ShipmentId;
+                        }
+           
+                        // Check if there are more than one Load IDs.
+                        if (placeholderLoadId != whsWorkLineRecord.LoadId)
+                        {
+                            this.isMultipleLoadIds = this.placeholderLoadId == '' ? false : true;
+                            this.placeholderLoadId = whsWorkLineRecord.LoadId;
+                        }
+
+                        this.placeholderOrderNumber = whsWorkLineRecord.OrderNum;
+                    }
+
+                    // If we have multiple of everything then there is no need to read any more records.
+                    if (this.isMultipleShipmentIds && this.isMultipleLoadIds)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+        DocPlaceholderManager placeholderManager = next overrideReportRunSettings(_reportRunContext, _replaceStandardPlaceholders);
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

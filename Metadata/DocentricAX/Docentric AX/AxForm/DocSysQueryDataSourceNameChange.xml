@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxForm xmlns:i="http://www.w3.org/2001/XMLSchema-instance" xmlns="Microsoft.Dynamics.AX.Metadata.V6">
+	<Name>DocSysQueryDataSourceNameChange</Name>
+	<SourceCode>
+		<Methods xmlns="">
+			<Method>
+				<Name>classDeclaration</Name>
+				<Source><![CDATA[
+[Form]
+public class DocSysQueryDataSourceNameChange extends FormRun
+{
+    private QueryBuildDataSource qbDataSource;
+
+}
+]]></Source>
+			</Method>
+			<Method>
+				<Name>init</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the form.
+    /// </summary>
+    public void init()
+    {
+        super();
+
+        // Check the passed args
+        if (!element.args())
+        {
+            DocGlobalHelper::handleException(funcName(), "@DocentricAX2:FormCalledWithoutArguments");
+        }
+        if (!(element.args().parmObject() is QueryBuildDataSource))
+        {
+            DocGlobalHelper::handleException(funcName(), "@SYS132237");
+        }
+
+        qbDataSource = element.args().parmObject();
+
+        // Set the form controls
+        DataSourceTableName.text(tableId2Name(qbDataSource.table()));
+        DataSourceName.text(qbDataSource.name());
+
+        DataSourceNameChangeContentHeader.arrangeMethod(FormArrangeMethod::HorizontalFlushLeft);
+        DataSourceNameChangeContent.arrangeMethod(FormArrangeMethod::HorizontalFlushLeft);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>closeOk</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the OK button is clicked.
+    /// </summary>
+    public void closeOk()
+    {
+        // Validates the controls
+        if (!element.validate())
+        {
+            return;
+        }
+
+        // Set a new name for the specified data source 
+        qbDataSource.name(DataSourceNameNew.valueStr());
+
+        super();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validates the controls.
+    /// </summary>
+    /// <returns>True/False</returns>
+    private boolean validate()
+    {
+        if (!DataSourceNameNew.validate())
+        {
+            return false;
+        }
+        return true;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+		<DataSources xmlns="" />
+		<DataControls xmlns="">
+			<Control>
+				<Name>DataSourceNameNew</Name>
+				<Type>String</Type>
+				<Methods>
+					<Method>
+						<Name>modified</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// Called when the value of control is changed.
+        /// </summary>
+        /// <returns>True/False</returns>
+        public boolean modified()
+        {
+            boolean ret = super();
+
+            OKButton.enabled(this.valueStr() && qbDataSource.name() != this.valueStr());
+    
+            return ret;
+        }
+
+]]></Source>
+					</Method>
+					<Method>
+						<Name>validate</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// Validates the control value.
+        /// </summary>
+        /// <returns>True/False</returns>
+        public boolean validate()
+        {
+            boolean ret = super();
+
+            if (this.valueStr())        
+            {
+                // Check if the data source name is valid
+                if (!qbDataSource.validateNameCharacters(DataSourceNameNew.valueStr()))
+                {
+                    ret = ret && checkFailed("@DocentricAX5:SysQueryDataSourceNameNewNameValueError");
+                }
+
+                // Check if the data source with the same name already exists
+                Object qbDataSourceObject = qbDataSource;
+                Query query = qbDataSourceObject.query();
+                if (query && query.dataSourceName(DataSourceNameNew.valueStr()) != null)
+                {
+                    ret = ret && checkFailed("@DocentricAX5:SysQueryDataSourceNameNewNameExistsError");
+                }
+            }
+            return ret;
+        }
+
+]]></Source>
+					</Method>
+				</Methods>
+			</Control>
+		</DataControls>
+		<Members xmlns="" />
+	</SourceCode>
+	<DataSources />
+	<Design>
+		<Caption xmlns="">@DocentricAX5:SysQueryDataSourceNameChange</Caption>
+		<DialogSize xmlns="">Medium</DialogSize>
+		<Pattern xmlns="">Dialog</Pattern>
+		<PatternVersion xmlns="">1.2</PatternVersion>
+		<Style xmlns="">Dialog</Style>
+		<Controls xmlns="">
+			<AxFormControl xmlns=""
+				i:type="AxFormGroupControl">
+				<Name>DataSourceNameChangeContentHeader</Name>
+				<AutoDeclaration>Yes</AutoDeclaration>
+				<Pattern>FieldsFieldGroups</Pattern>
+				<PatternVersion>1.1</PatternVersion>
+				<Type>Group</Type>
+				<WidthMode>SizeToAvailable</WidthMode>
+				<FormControlExtension
+					i:nil="true" />
+				<Controls>
+					<AxFormControl xmlns=""
+						i:type="AxFormStringControl">
+						<Name>DataSourceLabel</Name>
+						<AllowEdit>No</AllowEdit>
+						<AutoDeclaration>Yes</AutoDeclaration>
+						<HelpText>@DocentricAX5:SysQueryDataSourceLabelHelp</HelpText>
+						<Type>String</Type>
+						<FormControlExtension
+							i:nil="true" />
+						<ExtendedDataType>DataSourceName</ExtendedDataType>
+						<Label>@DocentricAX5:SysQueryDataSourceLabel</Label>
+					</AxFormControl>
+					<AxFormControl xmlns=""
+						i:type="AxFormStringControl">
+						<Name>DataSourceTableName</Name>
+						<AllowEdit>No</AllowEdit>
+						<AutoDeclaration>Yes</AutoDeclaration>
+						<HelpText>@DocentricAX5:SysQueryDataSourceTableNameHelp</HelpText>
+						<Type>String</Type>
+						<FormControlExtension
+							i:nil="true" />
+						<ExtendedDataType>TableName</ExtendedDataType>
+						<Label>@DocentricAX5:SysQueryDataSourceTableName</Label>
+					</AxFormControl>
+				</Controls>
+				<ColumnsMode>Fill</ColumnsMode>
+				<Style>DialogContent</Style>
+			</AxFormControl>
+			<AxFormControl xmlns=""
+				i:type="AxFormGroupControl">
+				<Name>DataSourceNameChangeContent</Name>
+				<AutoDeclaration>Yes</AutoDeclaration>
+				<HeightMode>SizeToAvailable</HeightMode>
+				<Pattern>FieldsFieldGroups</Pattern>
+				<PatternVersion>1.1</PatternVersion>
+				<Type>Group</Type>
+				<WidthMode>SizeToAvailable</WidthMode>
+				<FormControlExtension
+					i:nil="true" />
+				<Controls>
+					<AxFormControl xmlns=""
+						i:type="AxFormStringControl">
+						<Name>DataSourceName</Name>
+						<AllowEdit>No</AllowEdit>
+						<AutoDeclaration>Yes</AutoDeclaration>
+						<HelpText>@DocentricAX5:SysQueryDataSourceNameCurrentHelp</HelpText>
+						<Type>String</Type>
+						<FormControlExtension
+							i:nil="true" />
+						<ExtendedDataType>DataSourceName</ExtendedDataType>
+						<Label>@DocentricAX5:SysQueryDataSourceNameCurrent</Label>
+					</AxFormControl>
+					<AxFormControl xmlns=""
+						i:type="AxFormStringControl">
+						<Name>DataSourceNameNew</Name>
+						<AutoDeclaration>Yes</AutoDeclaration>
+						<HelpText>@DocentricAX5:SysQueryDataSourceNameNewHelp</HelpText>
+						<Type>String</Type>
+						<FormControlExtension
+							i:nil="true" />
+						<ExtendedDataType>DataSourceName</ExtendedDataType>
+						<Label>@DocentricAX5:SysQueryDataSourceNameNew</Label>
+						<Mandatory>Yes</Mandatory>
+					</AxFormControl>
+				</Controls>
+				<ColumnsMode>Fill</ColumnsMode>
+				<Style>DialogContent</Style>
+			</AxFormControl>
+			<AxFormControl xmlns=""
+				i:type="AxFormButtonGroupControl">
+				<Name>NameChangeButtonGroup</Name>
+				<Type>ButtonGroup</Type>
+				<WidthMode>SizeToAvailable</WidthMode>
+				<FormControlExtension
+					i:nil="true" />
+				<Controls>
+					<AxFormControl xmlns=""
+						i:type="AxFormCommandButtonControl">
+						<Name>OKButton</Name>
+						<AutoDeclaration>Yes</AutoDeclaration>
+						<ElementPosition>1431655764</ElementPosition>
+						<Enabled>No</Enabled>
+						<FilterExpression>%1</FilterExpression>
+						<Skip>Yes</Skip>
+						<Type>CommandButton</Type>
+						<VerticalSpacing>-1</VerticalSpacing>
+						<FormControlExtension
+							i:nil="true" />
+						<Command>OK</Command>
+						<DefaultButton>Yes</DefaultButton>
+						<Text>@SYS4784</Text>
+					</AxFormControl>
+					<AxFormControl xmlns=""
+						i:type="AxFormCommandButtonControl">
+						<Name>CancelButton</Name>
+						<ElementPosition>1431655764</ElementPosition>
+						<FilterExpression>%1</FilterExpression>
+						<Type>CommandButton</Type>
+						<VerticalSpacing>-1</VerticalSpacing>
+						<FormControlExtension
+							i:nil="true" />
+						<Command>Cancel</Command>
+						<SaveRecord>No</SaveRecord>
+					</AxFormControl>
+				</Controls>
+				<ArrangeMethod>HorizontalRight</ArrangeMethod>
+				<Style>DialogCommitContainer</Style>
+			</AxFormControl>
+		</Controls>
+	</Design>
+	<Parts />
+</AxForm>

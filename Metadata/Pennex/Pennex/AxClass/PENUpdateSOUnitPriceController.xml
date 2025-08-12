@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENUpdateSOUnitPriceController</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Controller class for update sales price for sales line batch
+/// </summary>
+/// <remarks>
+/// N Developed by PwC_AP for Enhancement 44987: Commodity Pricing Downstream Extension dated 27/05/2024
+/// </remarks>
+[SysOperationJournaledParametersAttribute(true)] // added by Shrunitha for bug 52712 dated 03/05/2025
+class PENUpdateSOUnitPriceController extends SysOperationServiceController implements BatchRetryable
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>new</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Override for new method
+    /// </summary>
+    protected void new()
+    {
+        super();
+    
+        this.parmClassName(classStr(PENUpdateSOUnitPriceService));
+        this.parmMethodName(methodStr(PENUpdateSOUnitPriceService, processOperation));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>defaultCaption</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Method for class caption
+    /// </summary>
+    /// <returns>Split SO lines for CPE items</returns>
+    public ClassDescription defaultCaption()
+    {
+        return "@PEN:SplitSOLinesCPEItems";
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Main method for PENUpdateSOUnitPriceController
+    /// </summary>
+    /// <param name = "args">Arguments</param>
+    public static void main(Args args)
+    {
+        PENUpdateSOUnitPriceController controller;
+    
+        controller = new PENUpdateSOUnitPriceController();
+        controller.parmLoadFromSysLastValue(false);
+        controller.preRunModifyContract(args);
+        controller.startOperation();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>preRunModifyContract</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Modify the data contract before prompting to user
+    /// </summary>
+    /// <param name = "_args">Arguments required for modifying the contract before prompting</param>
+    protected void preRunModifyContract(Args _args)
+    {
+        //Get marked records from calling form
+        if (_args && _args.caller() is FormRun)
+        {
+            FormRun caller = _args.caller();
+
+            if(caller.name() == formStr(PENUpdateSOUnitPriceLog))
+            {
+                MultiSelectionHelper            multiSelectionHelper    = MultiSelectionHelper::createFromCaller(caller);
+                PENUpdateSOUnitPriceContract    contract                = this.getDataContractObject() as PENUpdateSOUnitPriceContract;
+
+                if(contract is PENUpdateSOUnitPriceContract)
+                {
+                    Query                   query = contract.getQuery();
+                    QueryBuildDataSource    qbds  = query.dataSourceTable(tableNum(SalesLine));
+
+                    qbds.clearRange(fieldNum(SalesLine, RecId));
+
+                    PENUpdateSOUnitPriceLog log = multiSelectionHelper.getFirst();
+
+                    while(log)
+                    {
+                        //SysQuery::findOrCreateRange(qbds, fieldNum(SalesLine, RecId)).value(queryValue(log.SalesLine));
+                        qbds.addRange(fieldNum(SalesLine, RecId)).value(queryValue(log.SalesLine));
+                        log = multiSelectionHelper.getNext();
+                    }
+                    contract.setQuery(query);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isRetryable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Specifies if the batch task is retryable for transient exceptions or not.
+    /// </summary>
+    /// <returns>
+    /// If true is returned, the batch task is retryable, otherwise it is not.
+    /// </returns>
+    [Hookable(false)]
+    public final boolean isRetryable()
+    {
+        return true;
+    }
+
+    ///// <summary>
+    /////
+    ///// </summary>
+    ///// <returns></returns>
+    //public boolean mustGoBatch()
+    //{
+    //    return true;
+    //}
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

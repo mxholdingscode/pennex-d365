@@ -1,0 +1,321 @@
+(: Module-AR :)
+(: Function-ACK :)
+(: SubFunction-SalesOrder :)
+(: DocClass-X12_855_4010Class :)
+(: DataEngine-Default :)
+declare namespace c = "http://www.w3.org/2001/XMLSchema";
+declare namespace d = "http://www.w3.org/2001/XMLSchema-instance";
+declare namespace s = "http://tempuri.org/SettingsLayout.xsd";
+(: declare variable $crossreferences external; :)
+(: declare variable $originaldocs external; :)
+
+declare function local:repeat-string 
+  ( $stringToRepeat as xs:string? ,
+    $count as xs:integer )  as xs:string {
+       
+   string-join((for $i in 1 to $count return $stringToRepeat),
+                        '')
+ } ;
+
+declare function local:pad-integer-to-length 
+  ( $integerToPad as xs:anyAtomicType? ,
+    $length as xs:integer )  as xs:string {
+       
+   if ($length < string-length(string($integerToPad)))
+   then error(xs:QName('local:Integer_Longer_Than_Length'))
+   else concat
+         (local:repeat-string(
+            '0',$length - string-length(string($integerToPad))),
+          string($integerToPad))
+ } ;
+
+declare function local:fnShipString($inDate as xs:dateTime) as xs:string
+{
+  let $yr := local:pad-integer-to-length(fn:year-from-dateTime($inDate),4)
+  let $mn := local:pad-integer-to-length(fn:month-from-dateTime($inDate),2)
+  let $dy := local:pad-integer-to-length(fn:day-from-dateTime($inDate),2)
+  let $hr := local:pad-integer-to-length(fn:hours-from-dateTime($inDate),2)
+  let $min := local:pad-integer-to-length(fn:minutes-from-dateTime($inDate),2)
+  let $sec := local:pad-integer-to-length(fn:seconds-from-dateTime($inDate),2)
+  let $str := fn:concat($yr,$mn,$dy,$hr,$min,$sec)
+
+  return $str
+};
+declare function local:fnDateToString($inDate as xs:date) as xs:string
+{
+  let $yr := local:pad-integer-to-length(fn:year-from-date($inDate),4)
+  let $mn := local:pad-integer-to-length(fn:month-from-date($inDate),2)
+  let $dy := local:pad-integer-to-length(fn:day-from-date($inDate),2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+declare function local:fnAXDateStrToEDIString($inDate as xs:string) as xs:string
+{
+  let $yr := fn:substring($inDate, 1, 4)
+  let $mn := fn:substring($inDate, 6, 2)
+  let $dy := fn:substring($inDate, 9, 2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+
+for $tcACK_Table in OutDoc/TCACK_Table_1
+let $ShipToAddress := $tcACK_Table/TCACK_Docs_1/SalesTable_2/TCExtSalesTable/TCAddrInfoEx[AddrId='ST']
+let $ShipFromAddress := $tcACK_Table/TCACK_Docs_1/SalesTable_2/TCExtSalesTable/TCAddrInfoEx[AddrId='SF']
+return 
+<X12_855_4010Class>
+<TS_855>
+	<HDR>
+		<ClientCode>
+			{
+			/OutDoc/CustomerXRef[1]/s:ProfileID/text()
+			}
+		</ClientCode>
+		<OrigEDIDocClass>X</OrigEDIDocClass>
+
+		<EDIDocVersion>004010</EDIDocVersion>
+
+		<EDIDocType>855</EDIDocType>
+
+		<ProductionFlag>P</ProductionFlag>
+
+		<ComponentElementSeparater>&gt;</ComponentElementSeparater>
+
+		<ElementSeparater>*</ElementSeparater>
+
+		<LineSeparater>~</LineSeparater>
+
+	</HDR>
+	<BAK>
+		<TransSetPurpCd>
+			{
+			$tcACK_Table/PurposeCode/text()
+			}
+		</TransSetPurpCd>
+		<AcknmntTyp>
+			{
+			$tcACK_Table/ACKCode/text()
+			}
+		</AcknmntTyp>
+		<PurchaseOrderNumber>
+			{
+			$tcACK_Table/CustPONumber/text()
+			}
+		</PurchaseOrderNumber>
+		<Date>
+			{
+			substring(local:fnAXDateStrToEDIString($tcACK_Table/PODate),1,8)
+			}
+		</Date>
+		<Date1>
+			{
+			substring(local:fnAXDateStrToEDIString($tcACK_Table/ACKDate),1,8)
+			}
+		</Date1>
+	</BAK>
+	
+	{if ($tcACK_Table/TCACK_Docs_1/SalesTable_2/TCExtSalesTable/TCEDIRefData/RefCode = 'IA') then (
+		<REF>
+			<RefIdnQual>IA</RefIdnQual>		
+			<RefIdn>{$tcACK_Table/TCACK_Docs_1/SalesTable_2/TCExtSalesTable/TCEDIRefData[RefCode = 'IA']/RefValue1/text()}</RefIdn>
+		</REF>
+	)else()}
+	
+	{if ($tcACK_Table/TCACK_Docs_1/SalesTable_2/TCExtSalesTable/TCEDIRefData/RefCode = 'CO') then (
+		<REF>
+			<RefIdnQual>CO</RefIdnQual>		
+			<RefIdn>{$tcACK_Table/TCACK_Docs_1/SalesTable_2/TCExtSalesTable/TCEDIRefData[RefCode = 'CO']/RefValue1/text()}</RefIdn>
+		</REF>
+	)else()}
+	
+	{if ($tcACK_Table/TCACK_Docs_1/SalesTable_2/TCExtSalesTable/TCEDIRefData/RefCode = 'WH') then (
+		<REF>
+			<RefIdnQual>WH</RefIdnQual>		
+			<RefIdn>{$tcACK_Table/TCACK_Docs_1/SalesTable_2/TCExtSalesTable/TCEDIRefData[RefCode = 'WH']/RefValue1/text()}</RefIdn>
+		</REF>
+	)else()}
+	
+	{if ($tcACK_Table/TCACK_Docs_1/SalesTable_2/TCExtSalesTable/TCEDIRefData/RefCode = 'RN') then (
+		<REF>
+			<RefIdnQual>RN</RefIdnQual>		
+			<RefIdn>{$tcACK_Table/TCACK_Docs_1/SalesTable_2/TCExtSalesTable/TCEDIRefData[RefCode = 'RN']/RefValue1/text()}</RefIdn>
+		</REF>
+	)else()}
+	
+	<DTM>
+		<DateTimeQual>011</DateTimeQual>
+		{
+		 if ($tcACK_Table/TCACK_Docs_1/SalesTable_2/TCExtSalesTable/EDIRequestedShipDate) then
+		  <Date>
+			{
+			substring(local:fnAXDateStrToEDIString($tcACK_Table/TCACK_Docs_1/SalesTable_2/TCExtSalesTable/EDIRequestedShipDate),1,8) 
+			}
+		  </Date>
+		 else ()
+		}
+	</DTM>
+	
+	<BaseN1Grp>
+		<N1>
+			<EntityIdrCd>ST</EntityIdrCd>
+			<Name>{$ShipToAddress/AddrName/text()}</Name>
+			<IdnCd>{$ShipToAddress/LocCode/text()}</IdnCd>
+		</N1>
+		<N3>
+			<AddrInfo>{$ShipToAddress/StAddr1/text()}</AddrInfo>
+			<AddrInfo1>{$ShipToAddress/StAddr2/text()}</AddrInfo1>
+		</N3>
+		<N4>
+			<CityName>{$ShipToAddress/City/text()}</CityName>
+			<StateOrProvinceCode>{$ShipToAddress/State/text()}</StateOrProvinceCode>
+			<PostalCode>{$ShipToAddress/Zip/text()}</PostalCode>
+			<CountryCode>{$ShipToAddress/Country/text()}</CountryCode>
+		</N4>
+	</BaseN1Grp>
+	<BaseN1Grp>
+		<N1>
+			<EntityIdrCd>SF</EntityIdrCd>
+			<Name>{$ShipFromAddress/AddrName/text()}</Name>
+			<IdnCd>{$ShipFromAddress/LocCode/text()}</IdnCd>
+		</N1>
+	</BaseN1Grp>
+	{
+	for $ACK_Line in $tcACK_Table/TCACK_Line_1
+	where $tcACK_Table/AckSendDetailType/text() = "WithDetail"
+	return 
+	<BasePO1Grp>
+		<PO1>
+			
+			{if ($ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/CustLineNum) then (
+				<AsgndIdn>
+					{
+					$ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/CustLineNum/text()
+					}
+				</AsgndIdn>
+			)else (
+				<AsgndIdn>
+					{
+					$ACK_Line/LineNumber/text()
+					}
+				</AsgndIdn>
+			)}
+			<QntyOrdered>
+				{
+				$ACK_Line/ERPQtyOrdered/text()
+				}
+			</QntyOrdered>
+			<UorBforM>
+				{
+				if ($ACK_Line/ERPUofM/text() = 'ST') then (
+				'EA'
+				) else ($ACK_Line/ERPUofM/text())
+				}
+			</UorBforM>
+			
+			<UnitPrc>
+				{
+				$ACK_Line/EDISalesPrice/text()
+				}
+			</UnitPrc>
+			
+			<ProdSrvcIdQual>{$ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/TCItemInfoEx[1]/CodeQual/text()}</ProdSrvcIdQual>
+			<ProdSrvcId>{$ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/TCItemInfoEx[1]/Code/text()}</ProdSrvcId>
+			
+			<ProdSrvcIdQual1>{$ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/TCItemInfoEx[2]/CodeQual/text()}</ProdSrvcIdQual1>
+			<ProdSrvcId1>{$ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/TCItemInfoEx[2]/Code/text()}</ProdSrvcId1>
+			
+			<ProdSrvcIdQual2>{$ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/TCItemInfoEx[3]/CodeQual/text()}</ProdSrvcIdQual2>
+			<ProdSrvcId2>{$ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/TCItemInfoEx[3]/Code/text()}</ProdSrvcId2>
+			
+			<ProdSrvcIdQual3>{$ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/TCItemInfoEx[4]/CodeQual/text()}</ProdSrvcIdQual3>
+			<ProdSrvcId3>{$ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/TCItemInfoEx[4]/Code/text()}</ProdSrvcId3>
+			
+			<ProdSrvcIdQual4>{$ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/TCItemInfoEx[5]/CodeQual/text()}</ProdSrvcIdQual4>
+			<ProdSrvcId4>{$ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/TCItemInfoEx[5]/Code/text()}</ProdSrvcId4>
+			
+		</PO1>
+		
+		<PO1GrpPIDGrp>
+			<PID>
+				<ItmDescrTyp>F</ItmDescrTyp>
+				{
+				 if ($ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/ItemDescr) then (
+					<Descr>
+						{
+						substring(normalize-space($ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/ItemDescr/text()),1,80)
+						}
+					</Descr>
+				 )else (
+					<Descr>
+						{
+						substring(normalize-space($ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/Name/text()),1,80)
+						}
+					</Descr>
+				)}
+			</PID>
+		</PO1GrpPIDGrp>
+		
+		{
+		for $ACK_Sub in $ACK_Line/TCACK_SubLines_1
+		where $ACK_Sub/StatusOperation/text() = "Send"
+		return 
+		<PO1GrpACKGrp>
+		<ACK>
+			<LineItmStatCd>
+			{
+				$ACK_Sub/ACKCode/text()
+			}
+			</LineItmStatCd>
+			{
+			if ($ACK_Sub/SendQty/text() = "Yes") then
+			<Qnty>
+			{
+				$ACK_Sub/ItemQty/text()
+			}
+			</Qnty>
+			else ()
+			}
+			{
+			if ($ACK_Sub/SendQty/text() = "Yes") then
+			<UorBforM>
+			{
+			if ($ACK_Line/ERPUofM/text() = 'ST') then (
+			'EA'
+			) else ($ACK_Line/ERPUofM/text())
+			}
+			</UorBforM>
+			else ()
+			}
+			{
+			if ($ACK_Sub/SendDate/text() = "Yes") then
+			<Date>
+			{
+				substring(local:fnAXDateStrToEDIString($ACK_Sub/DateToSend),1,8)
+			}
+			</Date>
+			else ()
+			}
+			<ProdSrvcIdQual1>VO</ProdSrvcIdQual1>
+			<ProdSrvcId1>
+				{
+				/OutDoc/TCACK_Table_1/CoreSONumber/text()
+				}
+			</ProdSrvcId1>
+		</ACK>
+		</PO1GrpACKGrp>
+		}
+	</BasePO1Grp>
+	}
+	<BaseCTTGrp>
+	<CTT>
+		<NumberOfLineItems>
+		{count($tcACK_Table/TCACK_Line_1)}
+		</NumberOfLineItems>
+		<HashTotal>
+		{sum($tcACK_Table/TCACK_Line_1/ERPQtyOrdered)}
+		</HashTotal>
+	</CTT>
+	</BaseCTTGrp>
+</TS_855>
+</X12_855_4010Class>

@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_CC_UpdateCCType</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using Retail=Microsoft.Dynamics.Retail;
+
+class SKS_CC_UpdateCCType
+{
+    
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>UpdateCreditCardType</Name>
+				<Source><![CDATA[
+        /// <summary>
+    /// Update credit card type - Credit/Debit
+    /// </summary>
+    public static void UpdateCreditCardType()
+    {
+        CreditCardCust creditCardCust;
+
+        CreditCardPaymentProperty property;
+        str xmlString;
+        str lastCLRExceptionMsg;
+       
+        // sync the credit card from payfabric by re-reading
+      
+        int ccCount = 0;
+        System.Diagnostics.Stopwatch stopWatch = System.Diagnostics.Stopwatch::StartNew();
+            
+        while select creditCardCust             
+        {
+            
+            try
+            {
+                          
+                ttsbegin;
+                SKS_CC_eCommIntegrationHandler::SKS_CC_eCommInteg_CardSynch(creditCardCust.DataAreaId,
+                        creditCardCust.CustAccount,
+                        creditCardCust.UniqueCardId,
+                        creditCardCust.SKS_CC_OneTimeCustRefTableId,
+                        creditCardCust.SKS_CC_OneTimeCustRefRecId);
+                ttscommit;
+
+                ccCount++;
+            }
+            catch (Exception::CLRError)
+            {
+                System.Exception ex = CLRInterop::getLastException();
+                error(ex.Message);
+                continue;
+            }
+            catch (Exception::Error)
+            {   
+                System.Exception ex = CLRInterop::getLastException();
+                error(ex.Message);
+                continue;
+            }
+            catch
+            {
+                // catch error
+                System.Exception ex = CLRInterop::getLastException();
+                error(ex.Message);
+                continue;
+            }
+        }
+        stopWatch.Stop();
+
+        Info(strFmt('Records updated: %1; Elapsed time: %2', ccCount, stopWatch.Elapsed.ToString()));
+        
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>UpdateNewCreditCardType</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Update credit card type - Credit/Debit
+    /// </summary>
+    public static void UpdateNewCreditCardType()
+    {
+        CreditCardCust creditCardCust;
+
+        CreditCardPaymentProperty property;
+        str xmlString;
+        str lastCLRExceptionMsg;
+       
+        // sync the credit card from payfabric by re-reading
+      
+        int ccCount = 0;
+        System.Diagnostics.Stopwatch stopWatch = System.Diagnostics.Stopwatch::StartNew();
+            
+        while select creditCardCust
+            where creditCardCust.SKS_CC_CreditCardType == SKS_CC_CreditCardType::Blank
+        {            
+            try
+            {
+                          
+                ttsbegin;
+                SKS_CC_eCommIntegrationHandler::SKS_CC_eCommInteg_CardSynch(creditCardCust.DataAreaId,
+                        creditCardCust.CustAccount,
+                        creditCardCust.UniqueCardId,
+                        creditCardCust.SKS_CC_OneTimeCustRefTableId,
+                        creditCardCust.SKS_CC_OneTimeCustRefRecId);
+                ttscommit;
+
+                ccCount++;
+            }
+            catch (Exception::CLRError)
+            {
+                System.Exception ex = CLRInterop::getLastException();
+                error(ex.Message);
+                continue;
+            }
+            catch (Exception::Error)
+            {
+                System.Exception ex = CLRInterop::getLastException();
+                error(ex.Message);
+                continue;
+            }
+            catch
+            {
+                // catch error
+                System.Exception ex = CLRInterop::getLastException();
+                error(ex.Message);
+                continue;
+            }
+        }
+        stopWatch.Stop();
+
+        Info(strFmt('Records updated: %1; Elapsed time: %2', ccCount, stopWatch.Elapsed.ToString()));
+        
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

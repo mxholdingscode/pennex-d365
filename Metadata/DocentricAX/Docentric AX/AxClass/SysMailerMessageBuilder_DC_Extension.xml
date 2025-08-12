@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SysMailerMessageBuilder_DC_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using System.Net.Mail;
+
+/// <summary>
+/// The class SysMailerMessageBuilder_DC_Extension is an extension of the class SysMailerMessageBuilder.
+/// </summary>
+[ExtensionOf(classStr(SysMailerMessageBuilder))]
+final class SysMailerMessageBuilder_DC_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>addRelatedBodyPart</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds a related body part to the message.
+    /// </summary>
+    /// <param name = "_stream">The <c>System.IO.Stream</c> object which contains the data to embed as a related body part.</param>
+    /// <param name = "_contentId">A content ID for the related part.</param>
+    /// <returns>The <c>SysMailerMessageBuilder</c> object.</returns>
+    public SysMailerMessageBuilder addRelatedBodyPart(System.IO.Stream _stream, str _contentId)
+    {
+        SysMailerMessageBuilder sysMailerMessageBuilder = this;
+
+        MailMessage mailMessage = sysMailerMessageBuilder.getMessage();
+        // Store the isBodyHtml flag for the current email message
+        boolean isBodyHtml = mailMessage.get_IsBodyHtml();
+
+        // Prevent to add the AlternativeView to the mail message in the method in the base class
+        // By forcing IsBodyHtml=No we skip the functional part and then swallow the exception that is thrown (works if not in transaction)
+        if (isBodyHtml)
+        {
+            // Reset the IsBodyHtml flag to false for the current email message
+            mailMessage.set_IsBodyHtml(false);
+        }
+
+        int lines = infologline();
+        try
+        {
+            // Call the method in the base class             
+            sysMailerMessageBuilder = next addRelatedBodyPart(_stream, _contentId);
+        }
+        catch
+        {
+            // If the IsHtmlBody flag is set to false, re-throw the error from the method in the base class
+            if (!isBodyHtml)
+            {
+                // Calling this function is only valid for HTML bodies
+                throw error(Error::wrongUseOfFunction(funcName()));
+            }
+            else
+            {
+                // Clear the error message from the base method
+                infolog.clear(lines);
+            }
+        }
+
+        try
+        {
+            // Add the specified stream as embedded attachment to the email body
+            str contentType = DocGlobalHelper::getImageMIMEContentType(_stream);
+            str fileExtension = strReplace(contentType, 'image/', '.');
+
+            Attachment attachment = new Attachment(_stream, new System.Net.Mime.ContentType(contentType));
+            attachment.Name  = _contentId + fileExtension;
+            attachment.get_ContentDisposition().Inline = true;
+            attachment.get_ContentDisposition().DispositionType = 'inline';
+            attachment.ContentId = _contentId;
+
+            AttachmentCollection mailAttachementCollection = mailMessage.get_Attachments();
+            mailAttachementCollection.Add(attachment);
+        }
+        catch
+        {
+            // Swallow the exception if occurs
+            exceptionTextFallThrough();
+        }
+        finally
+        {
+            // Restore the isBodyHtml flag for the current mail message
+            mailMessage.set_IsBodyHtml(isBodyHtml);
+        }
+
+        return sysMailerMessageBuilder;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

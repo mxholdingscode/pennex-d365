@@ -1,0 +1,763 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_EFT_Format_US_BOA_XML_AR</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// SKS_EFT_Format_US_BOA_XML_AR extends SKS_EFT_Format_ISO_20022_00800102
+/// </summary>
+public class SKS_EFT_Format_US_BOA_XML_AR extends SKS_EFT_Format_ISO_20022_00800102
+{
+    #define.FormatVersion('20231009')
+    #define.CCD('CCD')
+    #define.PPD('PPD')
+    #define.CTX('CTX')
+    #define.IAT('IAT')
+    #define.URGP('URGP')
+    #define.URNS('URNS')
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getFormatVersion</Name>
+				<Source><![CDATA[
+    protected str getFormatVersion()
+    {
+        return #FormatVersion;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getInvoiceNbrs</Name>
+				<Source><![CDATA[
+    protected str getInvoiceNbrs()
+    {
+        SKS_EFT_FileDetail invSKS_EFT_FileDetail;
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        str invString;
+    
+        select InvoiceNumber from invSKS_EFT_FileDetail
+            where invSKS_EFT_FileDetail.RecordSummaryRecId == mSKS_EFT_FileDetail.RecId
+               && invSKS_EFT_FileDetail.InvoiceNumber != '';
+    
+        while(invSKS_EFT_FileDetail)
+        {
+            sb.Append(invSKS_EFT_FileDetail.InvoiceNumber);
+    
+            next invSKS_EFT_FileDetail;
+    
+            if(invSKS_EFT_FileDetail)
+            {
+                sb.Append(', ');
+            }
+        }
+    
+        invString = this.CharacterReplacement(sb.ToString());
+        return invString;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_DrctDbtTxInf_Dbtr</Name>
+				<Source><![CDATA[
+    protected void node_DrctDbtTxInf_Dbtr(XmlElement _node_DrctDbtTxInf)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //          2.72: Dbtr
+        //              Nm
+        //------------------------------------------------------------------------------------------------------
+        XmlElement nodeDbtr;
+    
+        //          2.72: Dbtr
+        nodeDbtr = _node_DrctDbtTxInf.appendChild(xmlDoc.createElement('Dbtr'));
+    
+        //              Nm
+        this.node_DrctDbtTxInf_Dbtr_Nm(nodeDbtr);
+    
+        //           PstlAdr
+        this.node_DrctDbtTxInf_Dbtr_PstlAdr(nodeDbtr);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_DrctDbtTxInf_Dbtr_PstlAdr</Name>
+				<Source><![CDATA[
+    protected void node_DrctDbtTxInf_Dbtr_PstlAdr(XmlElement _nodeDbtr)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //          2.72: Dbtr
+        //              Nm
+        //------------------------------------------------------------------------------------------------------
+        LogisticsPostalAddress  postalAddress;
+        SKS_EB_Address          addressBldgNb, addressStrtNm;
+        container               address;
+    
+        if(mSKS_EFT_FileDetail.AccountNum && mSKS_EFT_FileDetail.AccountType == LedgerJournalACType::Cust)
+        {
+            postalAddress = this.findPostalAddressLineByPartyLocationRole(CustTable::findByCompany(mSKS_EFT_FileDetail.AccountCompany, mSKS_EFT_FileDetail.AccountNum).Party, 'Direct Debit');
+    
+            if(postalAddress)
+            {
+                if(strScan(postalAddress.Street, ';', 1, strLen(postalAddress.Street)))
+                {
+                    address = this.addressSplit(postalAddress.Street);
+                    addressBldgNb = conpeek(address,1);
+                    addressStrtNm = conpeek(address,2);
+                }
+                else
+                {
+                    addressStrtNm = postalAddress.Street;
+                }
+                this.node_PstlAdr(_nodeDbtr, postalAddress.CountryRegionId, addressStrtNm, postalAddress.ZipCode, postalAddress.City, 35, addressBldgNb, postalAddress.State, true);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_DrctDbtTxInf_DbtrAcct</Name>
+				<Source><![CDATA[
+    protected void node_DrctDbtTxInf_DbtrAcct(XmlElement _nodeDrctDbtTxInf)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //          2.73: DbtrAcct
+        //              Id
+        //                  Othr
+        //                      Id
+        //              Tp
+        //              Nm
+        //------------------------------------------------------------------------------------------------------
+    
+        XmlElement nodeDbtrAcct;
+        XmlElement nodeDbtrAcctId;
+        XmlElement nodeOthr;
+        XmlElement nodeDbtrAcctTp;
+        str         AcctType;
+
+        if(mSKS_EFT_FileDetail.DepBankAcct)
+        {
+            //          2.73: DbtrAcct
+            nodeDbtrAcct = _nodeDrctDbtTxInf.appendChild(xmlDoc.createElement('DbtrAcct'));
+    
+            //              Id
+            nodeDbtrAcctId = nodeDbtrAcct.appendChild(xmlDoc.createElement('Id'));
+    
+            //                  Othr
+            nodeOthr = nodeDbtrAcctId.appendChild(xmlDoc.createElement('Othr'));
+    
+            //                      Id
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeOthr, 'Id', mSKS_EFT_FileDetail.DepBankAcct, 34);
+
+            if (mSKS_EFT_FileFormatPaymSpec.TransactionCode == #CCD)           //SKS#DevOps:23278
+            {
+                if(mSKS_EFT_FileDetail.DepBankAcctType == BankAccountType::SavingsAccount)
+                {
+                    AcctType = "SVGS";
+                }
+                else
+                {
+                    AcctType = "CACC";
+                }
+                //          Id
+                nodeDbtrAcctTp = nodeDbtrAcct.AppendChild(xmlDoc.CreateElement("Tp"));
+
+                SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeDbtrAcctTp, "Cd", AcctType);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_DrctDbtTxInf_DbtrAgt</Name>
+				<Source><![CDATA[
+    protected void node_DrctDbtTxInf_DbtrAgt(XmlElement _nodeDrctDbtTxInf)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //          2.70: DbtrAgt
+        //              FinInstnId
+        //                  BIC
+        //                  ClrSysMmbId
+        //------------------------------------------------------------------------------------------------------
+    
+        XmlElement nodeDbtrAgt;
+        XmlElement nodeFinInstnId;
+        XmlElement nodeClrSysMmbId;
+        CustBankAccount lCustBankAccount;
+    
+        if(mSKS_EFT_FileDetail.DepBankTransit)
+        {
+            //          2.77: DbtrAgt
+            nodeDbtrAgt = _nodeDrctDbtTxInf.appendChild(xmlDoc.createElement('DbtrAgt'));
+    
+            //              FinInstnId
+            nodeFinInstnId = nodeDbtrAgt.appendChild(xmlDoc.createElement('FinInstnId'));
+    
+            //                  ClrSysMmbId
+            nodeClrSysMmbId = nodeFinInstnId.appendChild(xmlDoc.createElement('ClrSysMmbId'));
+    
+             //                  MmbId
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeClrSysMmbId, 'MmbId', mSKS_EFT_FileDetail.DepBankTransit, 35);
+    
+            lCustBankAccount = CustBankAccount::findByCompany(mSKS_EFT_FileDetail.AccountCompany, mSKS_EFT_FileDetail.AccountNum,  mSKS_EFT_FileDetail.DepBankAccountId);
+    
+            //              PstlAdr
+            //                  Ctry
+            this.node_PstlAdr(nodeFinInstnId, LogisticsPostalAddress::findByLocation(lCustBankAccount.Location).CountryRegionId, '', '', '');
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_DrctDbtTxInf_RmtInf</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// node_DrctDbtTxInf_RmtInf
+    /// </summary>
+    /// <param name = "_nodeDrctDbtTxInf">_nodeDrctDbtTxInf</param>
+    protected void node_DrctDbtTxInf_RmtInf(XmlElement _nodeDrctDbtTxInf)
+    {
+        switch(mSKS_EFT_FileFormatPaymSpec.TransactionCode)
+        {
+            case #CCD:
+                this.node_DrctDbtTxInf_RmtInf_Strd(_nodeDrctDbtTxInf);
+                break;
+            default:
+                this.node_DrctDbtTxInf_RmtInf_Ustrd(_nodeDrctDbtTxInf);
+                break;
+        }
+        
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_DrctDbtTxInf_RmtInf_Ustrd</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// node_DrctDbtTxInf_RmtInf_Ustrd
+    /// </summary>
+    /// <param name = "_nodeDrctDbtTxInf">_nodeDrctDbtTxInf</param>
+    protected void node_DrctDbtTxInf_RmtInf_Ustrd(XmlElement _nodeDrctDbtTxInf)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //          2.98: RmtInf
+        //              2.99: Ustrd
+        //------------------------------------------------------------------------------------------------------
+        XmlElement nodeRmtInf;
+        str invNumbers;
+    
+        invNumbers = this.getInvoiceNbrs();
+        if(invNumbers)
+        {
+            //          2.98: RmtInf
+            nodeRmtInf = _nodeDrctDbtTxInf.appendChild(xmlDoc.createElement('RmtInf'));
+    
+            //              2.99: Ustrd
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeRmtInf, 'Ustrd', invNumbers, 140);
+        }
+    
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_DrctDbtTxInf_RmtInf_Strd</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// node_DrctDbtTxInf_RmtInf_Strd
+    /// </summary>
+    /// <param name = "_nodeDrctDbtTxInf">_nodeDrctDbtTxInf</param>
+    protected void node_DrctDbtTxInf_RmtInf_Strd(XmlElement _nodeDrctDbtTxInf)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //          2.88: RmtInf
+        //------------------------------------------------------------------------------------------------------
+        SKS_EFT_FileDetail invSKS_EFT_FileDetail;
+        XmlElement nodeRmtInf;
+        XmlElement nodeStrd;
+        XmlElement nodeRfrdDocAmt;
+        Boolean firstRec = true;
+    
+        while select invSKS_EFT_FileDetail where invSKS_EFT_FileDetail.RecordSummaryRecId == mSKS_EFT_FileDetail.RecId
+        {
+            if(invSKS_EFT_FileDetail.InvoiceNumber != '')
+            {
+                if(firstRec)
+                {
+                    //          2.88: RmtInf
+                    nodeRmtInf = _nodeDrctDbtTxInf.appendChild(xmlDoc.createElement('RmtInf'));
+                    firstRec = false;
+                }
+    
+                //              2.9: Strd
+                nodeStrd = nodeRmtInf.appendChild(xmlDoc.createElement('Strd'));
+    
+                //              2.91: RfrdDocInf
+                this.node_DrctDbtTxInf_RmtInf_RfrdDocInf(nodeStrd, invSKS_EFT_FileDetail);
+    
+                //              2.99 RfrdDocAmt
+                nodeRfrdDocAmt = nodeStrd.appendChild(xmlDoc.createElement('RfrdDocAmt'));
+                this.node_DrctDbtTxInf_RmtInf_RfrdDocAmt(nodeRfrdDocAmt, invSKS_EFT_FileDetail);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_DrctDbtTxInf_RmtInf_RfrdDocInf</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// node_DrctDbtTxInf_RmtInf_RfrdDocInf
+    /// </summary>
+    /// <param name = "_nodeStrd">_nodeStrd</param>
+    /// <param name = "_invSKS_EFT_FileDetail">_invSKS_EFT_FileDetail</param>
+    private void node_DrctDbtTxInf_RmtInf_RfrdDocInf(XmlElement _nodeStrd, SKS_EFT_FileDetail _invSKS_EFT_FileDetail)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //              2.101: RfrdDocInf
+        //                  2.102: Tp
+        //                      2.103: CdOrPrtry
+        //                          2.104: Cd
+        //                  2.107: Number
+        //                  2.108: RltdDt
+        //------------------------------------------------------------------------------------------------------
+        XmlElement nodeRfrdDocInf;
+        XmlElement nodeTp;
+        XmlElement nodeCdOrPrtry;
+        
+        //              2.101: RfrdDocInf
+        nodeRfrdDocInf = _nodeStrd.appendChild(xmlDoc.createElement('RfrdDocInf'));
+    
+        //                  2.102: Tp
+        nodeTp = nodeRfrdDocInf.appendChild(xmlDoc.createElement('Tp'));
+    
+        //                      2.103: CdOrPrtry
+        nodeCdOrPrtry = nodeTp.appendChild(xmlDoc.createElement('CdOrPrtry'));
+    
+        //                          2.104: Cd
+        if(_invSKS_EFT_FileDetail.InvoiceSettleAmountPmtCur <= 0)
+        {
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeCdOrPrtry, 'Cd', 'CREN');
+
+            //                  2.107: Number
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeRfrdDocInf, 'Nb', this.CharacterReplacement(_invSKS_EFT_FileDetail.InvoiceNumber));
+
+            //                  2.108: RltdDt
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeRfrdDocInf, 'RltdDt', SKS_PP_StringFormats::strDateYYYYMMDD(_invSKS_EFT_FileDetail.InvoiceDate, DateSeparator::Hyphen));
+        }
+        else
+        {
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeCdOrPrtry, 'Cd', 'CINV');
+
+            //                  2.107: Number
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeRfrdDocInf, 'Nb', this.CharacterReplacement(_invSKS_EFT_FileDetail.InvoiceNumber));
+
+            //                  2.108: RltdDt
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeRfrdDocInf, 'RltdDt', SKS_PP_StringFormats::strDateYYYYMMDD(_invSKS_EFT_FileDetail.InvoiceDate, DateSeparator::Hyphen));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_DrctDbtTxInf_RmtInf_RfrdDocAmt</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// RfrdDocAmt
+    /// </summary>
+    /// <param name = "_nodeRfrdDocAmt">RfrdDocAmt</param>
+    /// <param name = "_invSKS_EFT_FileDetail">invSKS_EFT_FileDetail</param>
+    protected void node_DrctDbtTxInf_RmtInf_RfrdDocAmt(XmlElement _nodeRfrdDocAmt, SKS_EFT_FileDetail _invSKS_EFT_FileDetail)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //          2.42: Amt
+        //              2.43: InstdAmt
+        //------------------------------------------------------------------------------------------------------
+        XmlElement  currentElement;
+        AmountMST   gross = _invSKS_EFT_FileDetail.InvoiceDiscAmountPmtCur + _invSKS_EFT_FileDetail.InvoiceSettleAmountPmtCur;
+        AmountMST   Remitted;
+        AmountMST   CreditNote;
+
+        if(_invSKS_EFT_FileDetail.InvoiceSettleAmountCur > 0)
+        {
+            Remitted = _invSKS_EFT_FileDetail.InvoiceSettleAmountPmtCur;
+            CreditNote = 0;
+            //      2.110
+            currentElement = SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, _nodeRfrdDocAmt, 'DuePyblAmt', num2str(gross,0,2,1,0));
+            SKS_EFT_Format::xmlsetAttributeText(currentElement, 'Ccy', _invSKS_EFT_FileDetail.PaymentCurrencyCode);
+
+            //      2.111
+            currentElement = SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, _nodeRfrdDocAmt, 'DscntApldAmt', num2str(_invSKS_EFT_FileDetail.InvoiceDiscAmountPmtCur,0,2,1,0));
+            SKS_EFT_Format::xmlsetAttributeText(currentElement, 'Ccy', _invSKS_EFT_FileDetail.PaymentCurrencyCode);
+        }
+        else
+        {
+            Remitted = 0;
+            CreditNote = _invSKS_EFT_FileDetail.InvoiceSettleAmountPmtCur * -1;
+            //      2.110
+            currentElement = SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, _nodeRfrdDocAmt, 'DuePyblAmt', num2str(gross * -1,0,2,1,0));
+            SKS_EFT_Format::xmlsetAttributeText(currentElement, 'Ccy', _invSKS_EFT_FileDetail.PaymentCurrencyCode);
+
+            //      2.111
+            currentElement = SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, _nodeRfrdDocAmt, 'DscntApldAmt', num2str(_invSKS_EFT_FileDetail.InvoiceDiscAmountPmtCur * -1,0,2,1,0));
+            SKS_EFT_Format::xmlsetAttributeText(currentElement, 'Ccy', _invSKS_EFT_FileDetail.PaymentCurrencyCode);
+
+        }
+
+        if(Remitted != 0)
+        {          
+            //      RmtdAmt
+            currentElement = SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, _nodeRfrdDocAmt, 'RmtdAmt', num2str(Remitted,0,2,1,0));
+            SKS_EFT_Format::xmlsetAttributeText(currentElement, 'Ccy', _invSKS_EFT_FileDetail.PaymentCurrencyCode);
+        }
+        else
+        {
+            //      CdtNoteAmt
+            currentElement = SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, _nodeRfrdDocAmt, 'CdtNoteAmt', num2str(CreditNote,0,2,1,0));
+            SKS_EFT_Format::xmlsetAttributeText(currentElement, 'Ccy', _invSKS_EFT_FileDetail.PaymentCurrencyCode);
+            
+            
+
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_GrpHdr_InitgPty_Id</Name>
+				<Source><![CDATA[
+    protected void node_GrpHdr_InitgPty_Id(XmlElement _nodeInitgPty)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //      1.8: InitgPty
+        //          9.1.12: Id
+        //              9.1.13: OrgId
+        //                    BkPtyId
+        //------------------------------------------------------------------------------------------------------
+        XmlElement nodeId;
+        XmlElement nodeOrgId;
+        XmlElement nodeOther;
+        str initgPtyId;
+
+        initgPtyId = SKS_EFT_Format::getCodelookupvalue('InitgPtyId', mSKS_EFT_FileDetail.RecId, SKS_EFT_CodeLookupType::CodeLookupBank);
+    
+        if(initgPtyId != '')
+        {
+            //          Id
+            nodeId = _nodeInitgPty.appendChild(xmlDoc.createElement('Id'));
+    
+            //              OrgId
+            nodeOrgId = nodeId.appendChild(xmlDoc.createElement('OrgId'));
+    
+             //                  Othr
+            nodeOther = nodeOrgId.appendChild(xmlDoc.createElement('Othr'));
+    
+            //                        Id
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeOther, 'Id', this.CharacterReplacement(initgPtyId), 35);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_PmtInf_Cdtr</Name>
+				<Source><![CDATA[
+    protected void node_PmtInf_Cdtr(XmlElement _nodePmtInf)
+    {
+         //------------------------------------------------------------------------------------------------------
+        //      2.15: Cdtr
+        //          Nm
+        //          PstlAdr
+        //          Id
+        //------------------------------------------------------------------------------------------------------
+        XmlElement nodeCdtr;
+    
+        //      2.15: Cdtr
+        nodeCdtr = nodePmtInf.appendChild(xmlDoc.createElement('Cdtr'));
+    
+        //          Nm
+        this.node_PmtInf_Cdtr_Nm(nodeCdtr);
+    
+        //           PstlAdr
+        this.node_PmtInf_Cdtr_PstlAdr(nodeCdtr);
+    
+        //          Id
+        this.node_PmtInf_Cdtr_Id(nodeCdtr);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_PmtInf_Cdtr_Id</Name>
+				<Source><![CDATA[
+    protected void node_PmtInf_Cdtr_Id(XmlElement _nodeCdtr)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //      2.19: Cdtr
+        //          Id
+        //              OrgId
+        //                  Othr
+        //                      Id
+        //------------------------------------------------------------------------------------------------------
+    
+        XmlElement nodeId;
+        XmlElement nodeOrgId;
+        XmlElement nodeOthr;
+        XmlElement nodeSchmeNm;
+    
+        if(mSKS_EFT_FileDetail.FileACHCompanyId != '')
+        {
+            //          Id
+            nodeId = _nodeCdtr.appendChild(xmlDoc.createElement('Id'));
+    
+            //              OrgId
+            nodeOrgId = nodeId.appendChild(xmlDoc.createElement('OrgId'));
+    
+            //                  Othr
+            nodeOthr = nodeOrgId.appendChild(xmlDoc.createElement('Othr'));
+    
+            //                      Id
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeOthr, 'Id', mSKS_EFT_FileDetail.FileACHCompanyId, 35);
+    
+            if(mSKS_EFT_FileFormatPaymSpec.TransactionCode == #CTX  || mSKS_EFT_FileFormatPaymSpec.TransactionCode == #CCD)
+            {
+                //                      9.1.1.17: SchmeNm
+                nodeSchmeNm = nodeOthr.appendChild(xmlDoc.createElement('SchmeNm'));
+    
+                //                          9.1.1.18: Code
+                SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeSchmeNm, 'Cd', 'CHID');
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_PmtInf_Cdtr_Nm</Name>
+				<Source><![CDATA[
+    protected void node_PmtInf_Cdtr_Nm(XmlElement _nodeCdtr)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //      2.19: Cdtr
+        //          Nm
+        //------------------------------------------------------------------------------------------------------
+    
+        //          Nm
+        SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, _nodeCdtr, 'Nm', this.CharacterReplacement(mSKS_EFT_FileDetail.FileACHCompanyName), 140, false);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_PmtInf_Cdtr_PstlAdr</Name>
+				<Source><![CDATA[
+    protected void node_PmtInf_Cdtr_PstlAdr(XmlElement _nodeCdtr)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //      2.19: Cdtr
+        //          Nm
+        //------------------------------------------------------------------------------------------------------
+        LogisticsPostalAddress  postalAddress;
+        SKS_EB_Address          addressBldgNb, addressStrtNm;
+        container               address;
+    
+        postalAddress = this.findPostalAddressLineByPartyLocationRole(CompanyInfo::current(), 'Direct Debit');
+    
+        if(postalAddress)
+        {
+            if(strScan(postalAddress.Street, ';', 1, strLen(postalAddress.Street)))
+            {
+                address = this.addressSplit(postalAddress.Street);
+                addressBldgNb = conpeek(address,1);
+                addressStrtNm = conpeek(address,2);
+            }
+            else
+            {
+                addressStrtNm = postalAddress.Street;
+            }
+            this.node_PstlAdr(_nodeCdtr, postalAddress.CountryRegionId, addressStrtNm, postalAddress.ZipCode, postalAddress.City, 35, addressBldgNb, postalAddress.State, true);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_PmtInf_CdtrAcct</Name>
+				<Source><![CDATA[
+    protected void node_PmtInf_CdtrAcct(XmlElement _nodePmtInf)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //      2.20: CdtrAcct
+        //          Id
+        //              IBAN
+        //              Othr
+        //------------------------------------------------------------------------------------------------------
+        XmlElement nodeCdtrAcct;
+        XmlElement nodeCdtrAcctId;
+        XmlElement nodeOthr;
+    
+        if(mSKS_EFT_FileDetail.BankBankAcct)
+        {
+            //      2.20: CdtrAcct
+            nodeCdtrAcct = nodePmtInf.appendChild(xmlDoc.createElement('CdtrAcct'));
+    
+            //          Id
+            nodeCdtrAcctId = nodeCdtrAcct.appendChild(xmlDoc.createElement('Id'));
+    
+            //              Othr
+            nodeOthr = nodeCdtrAcctId.appendChild(xmlDoc.createElement('Othr'));
+    
+            //                  Id
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeOthr, 'Id', mSKS_EFT_FileDetail.BankBankAcct, 34);
+    
+            //              Ccy
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeCdtrAcct, 'Ccy', mBankAccountTable.CurrencyCode);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_PmtInf_CdtrAgt</Name>
+				<Source><![CDATA[
+    protected void node_PmtInf_CdtrAgt(XmlElement _nodePmtInf)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //      2.17: CdtrAgt
+        //               FinInstnId
+        //                     CmbndId
+        //------------------------------------------------------------------------------------------------------
+    
+        XmlElement nodeCdtrAgt;
+        XmlElement nodeFinInstnId;
+        XmlElement nodeClrSysMmBId;
+        XmlElement nodeBrnchId;
+        LogisticsPostalAddress  postalAddress;
+        str branchId;
+
+        branchId = SKS_EFT_Format::getCodelookupvalue('BranchId', mSKS_EFT_FileDetail.RecId, SKS_EFT_CodeLookupType::CodeLookupBank);
+    
+        if(mSKS_EFT_FileDetail.BankBankTransit != '')
+        {
+            //      2.21: CdtrAgt
+            nodeCdtrAgt = nodePmtInf.appendChild(xmlDoc.createElement('CdtrAgt'));
+    
+            //          FinInstnId
+            nodeFinInstnId = nodeCdtrAgt.appendChild(xmlDoc.createElement('FinInstnId'));
+    
+            //              ClrSysMmbId
+            nodeClrSysMmBId = nodeFinInstnId.appendChild(xmlDoc.createElement('ClrSysMmbId'));
+    
+            //                  Id
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeClrSysMmBId, 'MmbId', mSKS_EFT_FileDetail.BankBankTransit, 35);
+        }
+    
+        postalAddress = this.findPostalAddressLineByPartyLocationRole(CompanyInfo::current(), 'Direct Debit');
+    
+        if(postalAddress.CountryRegionId)
+        {
+            //              PstlAdr
+            //                  Ctry
+            this.node_PstlAdr(nodeFinInstnId, postalAddress.CountryRegionId, '', '', '');
+        }
+    
+        if(branchId)
+        {
+            //              BrnchId
+            nodeBrnchId = nodeCdtrAgt.appendChild(xmlDoc.createElement('BrnchId'));
+    
+            //              Id
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeBrnchId, 'Id', branchId);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_PmtInf_PmtTpInf_LclInstrm</Name>
+				<Source><![CDATA[
+    protected void node_PmtInf_PmtTpInf_LclInstrm(XmlElement nodePmtTpInf)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //      2.6: PmtTpInf
+        //          2.11: LclInstrm
+        //------------------------------------------------------------------------------------------------------
+        XmlElement nodeLclInstrm;
+        str value;
+    
+        switch(mSKS_EFT_FileFormatPaymSpec.TransactionCode)
+        {
+            case #CCD:
+                value = 'CCD';
+                break;
+            case #PPD:
+                value = 'PPD';
+                break;
+            case #CTX:
+                value = 'CTX';
+                break;
+            case #IAT:
+                value = 'IAT';
+                break;
+        }
+        if(value)
+        {
+            //              2.11: LclInstrm
+            nodeLclInstrm = nodePmtTpInf.appendChild(xmlDoc.createElement('LclInstrm'));
+    
+            //              2.12: Cd
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeLclInstrm, 'Cd', value);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>node_PmtInf_PmtTpInf_SvcLvl</Name>
+				<Source><![CDATA[
+    protected void node_PmtInf_PmtTpInf_SvcLvl(XmlElement _nodePmtInf)
+    {
+        //------------------------------------------------------------------------------------------------------
+        //      2.6: PmtTpInf
+        //          2.8: SvcLvl
+        //------------------------------------------------------------------------------------------------------
+        XmlElement nodeSvcLvl;
+        str     value;
+    
+        switch(mSKS_EFT_FileFormatPaymSpec.TransactionCode)
+        {
+            case #URGP:
+                value = 'URGP';
+                break;
+            case #URNS:
+                value = 'URNS';
+                break;
+            case #CTX:
+            case #CCD:
+                value = 'NURG';
+                break;
+        }
+    
+        if(value)
+        {
+            //          SvcLvl
+            nodeSvcLvl = _nodePmtInf.appendChild(xmlDoc.createElement('SvcLvl'));
+    
+            //              Cd
+            SKS_EFT_Format::xmlAppendChildNodeText(xmlDoc, nodeSvcLvl, 'Cd', value);
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

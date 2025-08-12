@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAProdUpdCostEstimation_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class ProdUpdCostEstimation
+/// </summary>
+[ExtensionOf(classStr(ProdUpdCostEstimation))]
+final class AVAProdUpdCostEstimation_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>endUpdateProduction</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// End update production 
+    /// </summary>
+    /// <param name = "_prodTable">_prodTable</param>
+    protected void endUpdateProduction(ProdTable _prodTable)
+    {
+        Qty orderQty;
+        Qty isGreaterOf;
+        UnitOfMeasure unitOfMeasure;
+        
+        if (_prodTable.AVAOverProductionCalcMethod == AVAOverproductionLimitType::Quantity)
+        {
+            _prodTable.AVAOverproductionLimit = _prodTable.QtySched + _prodTable.AVAQty;
+        }
+        else if(_prodTable.AVAOverProductionCalcMethod == AVAOverproductionLimitType::Percentage)
+        {
+            orderQty =   _prodTable.QtySched * (_prodTable.AVAPercent/100);
+
+            _prodTable.AVAOverproductionLimit =  _prodTable.QtySched +  orderQty;
+        }
+        else if(_prodTable.AVAOverProductionCalcMethod == AVAOverproductionLimitType::MaxOfQtyOrPct)
+        {
+            orderQty    =  _prodTable.QtySched + _prodTable.AVAQty;
+            isGreaterOf =   _prodTable.QtySched * (_prodTable.AVAPercent/100);
+            isGreaterOf =    isGreaterOf + _prodTable.QtySched;
+
+            _prodTable.AVAOverproductionLimit = (isGreaterOf >=   orderQty ? isGreaterOf :  orderQty);
+        }
+
+        unitOfMeasure = UnitOfMeasure::find(_prodTable.inventTable().inventTableModuleInvent().RecId);
+
+        _prodTable.AVAOverproductionLimit = decround(_prodTable.AVAOverproductionLimit,
+                                                      unitOfMeasure.DecimalPrecision);
+
+        next endUpdateProduction(_prodTable);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setItemConsumption</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Set item consumption 
+    /// </summary>
+    /// <param name = "_calcBOMData">_calcBOMData</param>
+    /// <param name = "_prodTable">_prodTable</param>
+    /// <param name = "_prodBOM">_prodBOM</param>
+    /// <param name = "_prodRoute">_prodRoute</param>
+    /// <param name = "_inventTableModuleInvent">_inventTableModuleInvent</param>
+    protected void setItemConsumption(
+        BOMCalcData         _calcBOMData,
+        ProdTable           _prodTable,
+        ProdBOM             _prodBOM,
+        ProdRoute           _prodRoute,
+        InventTableModule   _inventTableModuleInvent)
+    {
+        Qty calculatedQty;
+        BOMCalcConsumption calcBOMConsumption = BOMCalcConsumption::construct(_prodBOM.Formula,_calcBOMData);
+
+        next setItemConsumption(_calcBOMData, _prodTable, _prodBOM, _prodRoute,  _inventTableModuleInvent);
+
+        _prodBOM.AVAOverproductionEstimatedQty =  calcBOMConsumption.avaOverproductionEstimatedQty(_prodBOM,_prodRoute.AccError ? _prodRoute.AccError : 1);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

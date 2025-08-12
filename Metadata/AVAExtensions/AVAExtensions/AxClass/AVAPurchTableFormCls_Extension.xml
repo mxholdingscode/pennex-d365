@@ -1,0 +1,368 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAPurchTableFormCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class <C>AVAPurchTableFormCls_Extension</C>
+/// </summary>
+[ExtensionOf(formDataSourceStr(PurchTable, PurchLine))]
+internal final class AVAPurchTableFormCls_Extension
+{
+    public static AVASysTableLookup sysTableLookup;
+    public static AVASysTableLookup extTableLookup;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>PurchLine_ItemId_OnLookup</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Item id lookup
+    /// </summary>
+    /// <param name = "sender">sender</param>
+    /// <param name = "e">e</param>
+    [FormControlEventHandler(formControlStr(PurchTable, PurchLine_ItemId), FormControlEventType::Lookup)]
+    public static void PurchLine_ItemId_OnLookup(FormControl sender, FormControlEventArgs e)
+    {
+        PurchLine               purchLine;
+        PurchTable              purchTable;
+        
+        Query                   query                   = new Query();
+        QueryBuildDataSource    queryBuildDataSource    = query.addDataSource(tableNum(AVAtemLookupPurchView));
+        QueryBuildRange         queryBuildRange         = queryBuildDataSource.addRange(fieldNum(AVAtemLookupPurchView, CustVendRelation));
+        CustVendExternalItem    custVendExternalItem;
+
+        FormControlCancelableSuperEventArgs   cs = e;
+        
+        cs.CancelSuperCall();
+
+        FormDataSource  fds;
+
+        sysTableLookup          = AVASysTableLookup::newParameters(tableNum(AVAtemLookupPurchView), sender);
+
+        fds = sender.formRun().dataSource(formDataSourceStr(PurchTable, PurchLine));
+
+        purchLine = fds.cursor();
+        purchTable = purchLine.purchTable();
+
+        sysTableLookup.parmQuery(query);
+
+        sysTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, ItemId));
+        sysTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, NameAlias));
+        sysTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, ProductName));
+        sysTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, ItemGroupId));
+        sysTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, DefaultOrderType));
+        sysTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, ExternalItemId));
+        sysTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, Description));
+        sysTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, ExternalItemTxt));
+
+        sysTableLookup.performFormLookup();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PurchLine_AVAExternalItemId_OnLookup</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Lookup for Item id adding external item id fields
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormControlEventHandler(formControlStr(PurchTable, PurchLine_AVAExternalItemId), FormControlEventType::Lookup)]
+    public static void PurchLine_AVAExternalItemId_OnLookup(FormControl sender, FormControlEventArgs e)
+    {
+        PurchLine               purchLine;
+        PurchTable              purchTable;
+        
+        Query                   query                   = new Query();
+        QueryBuildDataSource    queryBuildDataSource    = query.addDataSource(tableNum(AVAtemLookupPurchView));
+        QueryBuildRange         queryBuildRange         = queryBuildDataSource.addRange(fieldNum(AVAtemLookupPurchView, CustVendRelation));
+        CustVendExternalItem    custVendExternalItem;
+
+        FormControlCancelableSuperEventArgs   cs = e;
+        
+        cs.CancelSuperCall();
+
+        FormDataSource  fds;
+
+        extTableLookup          = AVASysTableLookup::newParameters(tableNum(AVAtemLookupPurchView), sender);
+
+        fds = sender.formRun().dataSource(formDataSourceStr(PurchTable, PurchLine));
+
+        purchLine = fds.cursor();
+        purchTable = purchLine.purchTable();
+
+        extTableLookup.parmQuery(query);
+
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, ExternalItemId), true);
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, ItemId));
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, NameAlias));
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, ProductName));
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, ItemGroupId));
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, DefaultOrderType));
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, Description));
+        extTableLookup.addLookupfield(fieldNum(AVAtemLookupPurchView, ExternalItemTxt));
+
+        extTableLookup.performFormLookup();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>AVAExternalItemId_OnModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Lookup for external item id field
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    /// Developed by Shruntha for Bug 52645 dated 25/02/2025
+    [FormDataFieldEventHandler(formDataFieldStr(PurchTable, PurchLine, AVAExternalItemId), FormDataFieldEventType::Modified),
+        SuppressBPWarning("BPParameterNotUsed", "parameter not used by interface")]
+    public static void AVAExternalItemId_OnModified(FormDataObject sender, FormDataFieldEventArgs e)
+    {
+        CustVendExternalItem            custVendExternalItem;
+        FormDataSource                  fds;
+        PurchLine                       purchLine;
+        Object                          obj;
+
+        fds        = sender.dataSource();
+        purchLine  = fds.cursor();
+        obj        = fds as Object;
+
+        
+        InventDim inventDimPurch;
+        InventDim inventDim;
+        if (purchLine.ItemId)
+        {
+            select firstonly inventDimId, configId, InventVersionId from inventDimPurch
+                where inventDimPurch.inventDimId == purchLine.inventDimId;
+        }
+       
+        select firstonly ExternalItemId, CustVendRelation, InventDimId, Description, ExternalItemTxt, ItemId from custVendExternalItem
+            where custVendExternalItem.ExternalItemId == purchLine.AVAExternalItemId
+                && custVendExternalItem.CustVendRelation == purchLine.vendAccount
+            exists join inventDim
+                where inventDim.InventVersionId == inventDimPurch.InventVersionId
+                    && inventDim.configId == inventDimPurch.configId
+                    && custVendExternalItem.InventDimId == inventDim.InventDimId;
+
+        if (!custVendExternalItem.RecId)
+        {
+            select firstonly ExternalItemId, CustVendRelation, InventDimId, Description, ExternalItemTxt, ItemId from custVendExternalItem
+                where custVendExternalItem.ExternalItemId == purchLine.AVAExternalItemId
+                && custVendExternalItem.CustVendRelation == purchLine.vendAccount;
+        }
+
+        if (custVendExternalItem)
+        {
+            purchLine.AVADescription     = custVendExternalItem.Description;
+            purchLine.AVAExternalItemTxt = custVendExternalItem.ExternalItemTxt;
+            purchLine.ItemId             = custVendExternalItem.ItemId;
+            purchLine.InventDimId        = custVendExternalItem.inventDimId;
+           
+            obj.itemIdModified();
+            purchLine.modifiedField(fieldNum(PurchLine, ItemId));
+
+            fds.reread();
+            fds.refresh();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>active</Name>
+				<Source><![CDATA[
+/*  /// <summary>
+    ///
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    [FormControlEventHandler(formControlStr(PurchTable, PurchLine_AVAExternalItemId), FormControlEventType::Modified)]
+    public static void PurchLine_AVAExternalItemId_OnModified(FormControl sender, FormControlEventArgs e)
+    {
+        AVAtemLookupPurchView           avatemLookupPurchView;
+        CustVendExternalItem            custVendExternalItem;
+        FormRun                         formRun;
+        Object                          fds;
+        PurchLine                       purchLine;
+
+        formRun    = extTableLookup.parmFormRun();
+        fds        = sender.formRun().dataSource(formDataSourceStr(PurchTable, PurchLine));
+        purchLine  = fds.cursor();
+
+        avatemLookupPurchView = formRun.dataSource().cursor();
+
+        if (avatemLookupPurchView)
+        {
+            select firstonly custVendExternalItem
+                where CustVendExternalItem.RecId == avatemLookupPurchView.CustVendExtRecId;
+
+            if (custVendExternalItem)
+            {
+                purchLine.AVADescription     = custVendExternalItem.Description;
+                purchLine.AVAExternalItemTxt = custVendExternalItem.ExternalItemTxt;
+                purchLine.ItemId             = custVendExternalItem.ItemId;
+
+                fds.itemIdModified();
+
+                fds.reread();
+                fds.refresh();
+            }
+        }
+    }
+    */
+
+    /// <summary>
+    /// Activates the <c>PurchLine</c> datasource.
+    /// </summary>
+    /// <returns>
+    /// An integer value indicating if the method is successful. It always returns 1.
+    /// </returns>
+    /// <remarks>
+    /// This method calls the <c>setAllowEditAssetFields</c> method of the <c>PurchTableForm</c> class
+    /// to ensure that the fixed asset fields are available to be edited.
+    /// </remarks>
+    int  active()
+    {
+        PurchLine   purchLine;
+        FormRun     formRunLoc;
+        int ret;
+
+        FormDataSource purchLine_DS = this;
+
+        ret = next active();
+
+        purchLine  = purchLine_DS.cursor();
+       
+
+        formRunLoc = purchLine_DS.formRun();
+
+        if (purchLine.AVAOverrrideCommodityPricing == NoYes::No)
+        {
+            formRunLoc.design().controlName(FormControlstr(PurchTable, AVACommodityPricing_AVACommodityPricing)).allowEdit(true);
+        }
+        else
+        {
+            formRunLoc.design().controlName(FormControlstr(PurchTable, AVACommodityPricing_AVACommodityPricing)).allowEdit(false);
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>write</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Write 
+    /// </summary>
+    void  write()
+    {
+        FormDataSource purchLine_DS = this;
+
+        PurchLine                       purchLine;
+        PurchTable                      purchTable;
+
+        purchLine  = purchLine_DS.cursor();
+        purchTable = purchLine.purchTable();
+
+        if (purchLine.ItemId && purchLine.AVAOverrrideCommodityPricing == NoYes::No)
+        {
+            //AVAUnitPriceCalcEventHandler::calcPurchUnitPrice(purchLine, false, true); //Blocked by PwC_AP; Bug 50409
+            AVAUnitPriceCalcEventHandler::calcPurchUnitPrice(purchLine, false, false);  //Added by PwC_AP; Bug 50409
+        }
+        else if(purchLine.ItemId && purchLine.AVAOverrrideCommodityPricing == NoYes::Yes)
+        {
+            //AVAUnitPriceCalcEventHandler::calcPurchUnitPrice(purchLine, true, true);  //Blocked by PwC_AP; Bug 50409
+            AVAUnitPriceCalcEventHandler::calcPurchUnitPrice(purchLine, true, false);   //Added by PwC_AP; Bug 50409
+        }
+
+        next write();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>itemIdModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// ITem id modified
+    /// </summary>
+    void itemIdModified()
+    {
+        FormDataSource purchLine_DS = this;
+
+        next itemIdModified();
+
+        PurchLine                       purchLine;
+
+        purchLine  = purchLine_DS.cursor();
+
+        // CS Developed by Shruntha for Bug 52645 dated 25/02/2025
+
+        /*PurchTable                      purchTable;
+        AVAtemLookupPurchView           avatemLookupPurchView;
+        CustVendExternalItem            custVendExternalItem;
+        FormRun                         formRun;
+
+        purchLine  = purchLine_DS.cursor();
+        purchTable = purchLine.purchTable();
+
+        if (sysTableLookup)
+        {
+            formRun = sysTableLookup.parmFormRun();
+
+            avatemLookupPurchView = formRun.dataSource().cursor();
+
+            if (avatemLookupPurchView)
+            {
+                select firstonly custVendExternalItem
+                    where CustVendExternalItem.RecId == avatemLookupPurchView.CustVendExtRecId;
+
+                if (custVendExternalItem)
+                {
+                    purchLine.AVADescription     = custVendExternalItem.Description;
+                    purchLine.AVAExternalItemTxt = custVendExternalItem.ExternalItemTxt;
+                    purchLine.AVAExternalItemId  = custVendExternalItem.ExternalItemId;
+
+                }
+            }
+        }   
+        */
+        // CE Developed by Shruntha for Bug 52645 dated 25/02/2025
+
+        // NS Developed by Shruntha for Bug 52645 dated 25/02/2025
+    
+        CustVendExternalItem  searchParameters;
+        boolean found;
+        str externalItemId, externalItemFreeTxt;
+
+        [found, externalItemId, externalItemFreeTxt, searchParameters] =
+            CustVendExternalItemDescription::findExternalItemDescription(ModuleCustVend::Vend, purchLine.ItemId,
+            InventDim::find(purchLine.InventDimId), purchLine.vendAccount, VendTable::find(purchLine.vendAccount).VendGroup);
+           
+        if (searchParameters.RecId)
+        {
+            purchLine.AVADescription     = searchParameters.Description;
+            purchLine.AVAExternalItemTxt = searchParameters.ExternalItemTxt;
+            purchLine.AVAExternalItemId  = searchParameters.ExternalItemId;
+
+        }
+        // NE Developed by Shruntha for Bug 52645 dated 25/02/2025
+        if (purchLine.ItemId)
+        {
+            AVAUnitPriceCalcEventHandler::calcPurchUnitPrice(purchLine, false, false);
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_PRA_MatchCustomBase</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Custom base class
+/// </summary>
+class SKS_PRA_MatchCustomBase
+{
+    /// <summary>
+    /// PRA custom base method to trigger
+    /// </summary>
+    /// <param name = "_importing">importing</param>
+    /// <param name = "_ClsJARRecord">ClsJARRecord</param>
+    /// <returns>SKS_LB_MatchParms</returns>
+   
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>MatchInvoice</Name>
+				<Source><![CDATA[
+    public static SKS_LB_MatchParms MatchInvoice(SKS_PRA_DetailsTable _remitDetailsTable, SKS_LB_MatchingRules _sks_LB_MatchingRules)
+    {
+        SKS_LB_MatchParms lMatchParms = new SKS_LB_MatchParms();
+        SKS_LB_SecondaryMatch SecondaryMatch = new SKS_LB_SecondaryMatch();
+        SKS_LB_InvoiceMatch TmpInvoiceMatch;
+        CustTrans TmpInvCustTrans;
+        CustTransOpen TmpInvCustTransOpen;
+        RefRecId Rec;
+
+        SKS_PRA_MatchingRulesInvoice sks_PRA_MatchingRulesInvoice;
+        select firstonly sks_PRA_MatchingRulesInvoice where sks_PRA_MatchingRulesInvoice.GroupID == _sks_LB_MatchingRules.PRAGroupID;
+
+        container               virtualCompanyCompanies = CustVendOpenTransManager::findSharedServiceCompanies(curext());
+
+        if(sks_PRA_MatchingRulesInvoice.lookupType == SKS_PRA_MatchType::InvoiceNumber)
+        {
+            if(_remitDetailsTable.InvNo != '')
+            {
+                Select firstOnly crosscompany:virtualCompanyCompanies
+                            TmpInvoiceMatch
+                                    where TmpInvoiceMatch.MatchType == SKS_LB_MatchType::InvoiceNumber &&
+                                    TmpInvoiceMatch.Direction == SKS_LB_MatchTypeDirection::Forward &&
+                                TmpInvoiceMatch.MatchValue == _remitDetailsTable.InvNo;
+
+                If (TmpInvoiceMatch)
+                {
+                    Rec = TmpInvoiceMatch.CustTransRecId;
+
+                    lMatchParms.invoiceIDErr(SKS_LB_InvoiceIDErr::OK);
+                    changeCompany(TmpInvoiceMatch.company())
+                    {
+                        TmpInvCustTransOpen = CustTransOpen::find(TmpInvoiceMatch.CustTransOpenRecId);
+                    }
+                }
+            }
+            else
+            {
+                // we did not find anything, do a further test
+                TmpInvCustTransopen = null;
+            }
+        }
+
+        // Was an Open Invoice found?
+        if (TmpInvCustTransOpen)
+        {
+            // If so, then record it and stop looking
+            lMatchParms.matchTransOpen(TmpInvCustTransOpen);
+            lMatchParms.MatchType(TmpInvoiceMatch.MatchType);
+            if(TmpInvoiceMatch.Direction == SKS_LB_MatchTypeDirection::Reverse)
+            {
+                lMatchParms.MatchValue(strReverse(TmpInvoiceMatch.MatchValue));
+            }
+            else
+            {
+                lMatchParms.MatchValue(TmpInvoiceMatch.MatchValue);
+            }
+            //lMatchParms.CustomerValidation(SKS_LB_MatchingRules.SkipCustValidation);
+            ////ItemFound = true;
+        }
+
+        return lMatchParms;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

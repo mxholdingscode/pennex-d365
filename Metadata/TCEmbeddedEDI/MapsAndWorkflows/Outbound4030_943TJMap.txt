@@ -1,0 +1,410 @@
+﻿(: Module-WHS :)
+(: Function-TransferShipAdvice :)
+(: SubFunction-TransferJournal :)
+(: DocClass-X12_943_4030Class :)
+(: DataEngine-Default :)
+declare namespace c = "http://www.w3.org/2001/XMLSchema";
+declare namespace d = "http://www.w3.org/2001/XMLSchema-instance";
+declare namespace s = "http://tempuri.org/WhsXRefs.xsd";
+declare namespace g = "http://tempuri.org/SystemGlobalsLayout.xsd";
+(: declare variable $crossreferences external; :)
+(: declare variable $originaldocs external; :)
+
+declare function local:repeat-string 
+  ( $stringToRepeat as xs:string? ,
+    $count as xs:integer )  as xs:string {
+       
+   string-join((for $i in 1 to $count return $stringToRepeat),
+                        '')
+ } ;
+
+
+declare function local:pad-integer-to-length 
+  ( $integerToPad as xs:anyAtomicType? ,
+    $length as xs:integer )  as xs:string {
+       
+   if ($length < string-length(string($integerToPad)))
+   then error(xs:QName('local:Integer_Longer_Than_Length'))
+   else concat
+         (local:repeat-string(
+            '0',$length - string-length(string($integerToPad))),
+          string($integerToPad))
+ } ;
+
+declare function local:fnDateToEDIString($inDate as xs:date) as xs:string
+{
+  let $yr := local:pad-integer-to-length(fn:year-from-date($inDate),4)
+  let $mn := local:pad-integer-to-length(fn:month-from-date($inDate),2)
+  let $dy := local:pad-integer-to-length(fn:day-from-date($inDate),2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+
+declare function local:fnAXDateStrToEDIString($inDate as xs:string) as xs:string
+{
+  let $yr := fn:substring($inDate, 1, 4)
+  let $mn := fn:substring($inDate, 6, 2)
+  let $dy := fn:substring($inDate, 9, 2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+
+declare function local:fnGetOutboundItemInfo($inVal as element()*, $extItemInfo as element()*) as element()*
+{
+	let $returnRef := $extItemInfo//OutboundExternalItemInfo[IdentifyingID = $inVal/SourceRecID]
+
+	return $returnRef
+
+};
+
+
+for $VendPurchDoc in /OutDoc/TCWHSVPSAOutDoc
+let $ShipToWH := /OutDoc/WarehouseAddresses[1]/ArrayOfAddressInfoClass[1]//AddressInfoClass[AddressTypeCode=fn:concat('ShipToWH:',$VendPurchDoc/Warehouse/text())]
+let $ShipFromWH := /OutDoc/WarehouseAddresses[1]/ArrayOfAddressInfoClass[1]//AddressInfoClass[AddressTypeCode=fn:concat('ShipFromWH:',$VendPurchDoc/FromInventLocationId/text())]
+return 
+<X12_943_4030Class>
+<TS_943>
+	<HDR>
+		<ClientCode>
+			{
+			$VendPurchDoc/TradingPartnerID/text()
+			}
+		</ClientCode>
+		<OrigEDIDocClass>X</OrigEDIDocClass>
+
+		<EDIDocVersion>004030</EDIDocVersion>
+
+		<EDIDocType>943</EDIDocType>
+
+		<ProductionFlag>P</ProductionFlag>
+
+		<ComponentElementSeparater>&gt;</ComponentElementSeparater>
+
+		<ElementSeparater>*</ElementSeparater>
+
+		<LineSeparater>~</LineSeparater>
+
+	</HDR>
+	<W06>
+		<DepositorOrderNumber>
+			{
+			$VendPurchDoc/EDIJournalID/text()
+			}
+		</DepositorOrderNumber>
+		<Date>
+			{
+			substring(local:fnAXDateStrToEDIString($VendPurchDoc/TransDate),1,8)
+			}
+		</Date>
+		<TransTypCd>00</TransTypCd>
+	</W06>
+	<BaseN1Grp>
+	<N1>
+		<EntityIdrCd>ST</EntityIdrCd>
+		 {
+		 if ($ShipToWH/AddressName and string-length($ShipToWH/AddressName/text()) > 0) then
+		  <Name>
+			{
+			$ShipToWH/AddressName/text()
+			}
+		  </Name>
+		  else ()
+		 }
+	</N1>
+	<N3>
+		 {
+		 if ($ShipToWH/StreetAddr1 and string-length($ShipToWH/StreetAddr1/text()) > 0) then
+		  <AddrInfo>
+			{
+			$ShipToWH/StreetAddr1/text()
+			}
+		  </AddrInfo>
+		  else ()
+		 }
+	</N3>
+	<N3>
+		{
+		if ($ShipToWH/StreetAddr2 and string-length($ShipToWH/StreetAddr2/text()) > 0) then
+		<AddrInfo>
+			{
+			$ShipToWH/StreetAddr2/text()
+			}
+		  </AddrInfo>
+		  else ()
+		 }
+	</N3>
+	<N4>
+		 {
+		 if ($ShipToWH/City and string-length($ShipToWH/City/text()) > 0) then
+		  <CityName>
+			{
+			$ShipToWH/City/text()
+			}
+		  </CityName>
+		  else ()
+		 }
+		 {
+		 if ($ShipToWH/State and string-length($ShipToWH/State/text()) > 0) then
+		  <StateOrProvinceCode>
+			{
+			$ShipToWH/State/text()
+			}
+		  </StateOrProvinceCode>
+		  else ()
+		 }
+		 {
+		 if ($ShipToWH/Zip and string-length($ShipToWH/Zip/text()) > 0) then
+		  <PostalCode>
+			{
+			$ShipToWH/Zip/text()
+			}
+		  </PostalCode>
+		  else ()
+		 }
+	</N4>
+	</BaseN1Grp>
+	<BaseN1Grp>
+	<N1>
+		<EntityIdrCd>SF</EntityIdrCd>
+		{
+		if ($ShipFromWH/AddressName) then
+		<Name>
+			{
+			$ShipFromWH/AddressName/text()
+			}
+		</Name>
+		else()
+		}
+	</N1>
+	{
+	if ($ShipFromWH/StreetAddr1) then
+	<N3>
+		<AddrInfo>
+			{
+			$ShipFromWH/StreetAddr1/text()
+			}
+		</AddrInfo>
+	</N3>
+	else()
+	}
+	{
+	if ($ShipFromWH/City or $ShipFromWH/State or $ShipFromWH/Zip or $ShipFromWH/Country) then
+	<N4>
+		{
+		if ($ShipFromWH/City and string-length($ShipFromWH/City/text()) > 0) then
+		<CityName>
+			{
+			$ShipFromWH/City/text()
+			}
+		</CityName>
+		else()
+		
+		}
+		{
+		if ($ShipFromWH/State and string-length($ShipFromWH/State/text()) > 0) then
+		<StateOrProvinceCode>
+			{
+			$ShipFromWH/State/text()
+			}
+		</StateOrProvinceCode>
+		else()
+		
+		}
+		{
+		if ($ShipFromWH/Zip and string-length($ShipFromWH/Zip/text()) > 0) then
+		<PostalCode>
+			{
+			$ShipFromWH/Zip/text()
+			}
+		</PostalCode>
+		else()
+		}
+		{
+		if ($ShipFromWH/Country and string-length($ShipFromWH/Country/text()) > 0) then
+		<CountryCode>
+		{
+			$ShipFromWH/Country/text()
+		}
+		</CountryCode>
+		else()
+		}
+	</N4>
+	else()
+	}
+	</BaseN1Grp>
+	<REF>
+		<RefIdnQual>VR</RefIdnQual>
+		<RefIdn>VendorID</RefIdn>
+	</REF>
+	<G61>
+		<ContactFuncCd>BD</ContactFuncCd>
+		<Name>CONTACT NAME</Name>
+		<ComNumQual>TE</ComNumQual>
+		<ComNum>800-555-1212</ComNum>
+	</G61>
+	{
+	for $VendOutLine at $LineCount in $VendPurchDoc/TCWHSTJVPSAOutLine
+	return 
+	<BaseW04Grp>
+		<W04>
+			<NumOfUnitsShpd>
+				{
+				$VendOutLine/Qty/text()
+				}
+			</NumOfUnitsShpd>
+			<UorBforM>
+				{
+				$VendOutLine/InventoryUnit/text()
+				}
+			</UorBforM>
+
+			{
+			if (local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/UPC and /OutDoc/WhsSystemSettingsType[1]/s:CompanySettings[1]/s:WhsPartnerSettings[1]/s:OutboundSettings[1]/s:QualifierSettings[1]/s:UPCQualifier/text() = "!UPC1") then
+			<UPCCaseCode>
+			{
+			local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/UPC/text()
+			}
+			</UPCCaseCode>
+			else()
+			}
+			{
+			if (local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/PartnerItemNumber) then
+			<ProdSrvcIdQual>
+			{
+				/OutDoc/WhsSystemSettingsType[1]/s:CompanySettings[1]/s:WhsPartnerSettings[1]/s:OutboundSettings[1]/s:QualifierSettings[1]/s:ExternalItemQualifier/text()
+			}
+			</ProdSrvcIdQual>
+			else()
+			}
+			{
+			if (local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/PartnerItemNumber) then
+			<ProdSrvcId>
+			{
+				local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/PartnerItemNumber/text()
+			}
+			</ProdSrvcId>
+			else()
+			}
+			{
+			if (local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/UPC and string-length(local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/UPC) > 0 and /OutDoc/WhsSystemSettingsType[1]/s:CompanySettings[1]/s:WhsPartnerSettings[1]/s:OutboundSettings[1]/s:QualifierSettings[1]/s:UPCQualifier/text() != "!UPC1") then
+			<ProdSrvcIdQual1>
+			{
+				/OutDoc/WhsSystemSettingsType[1]/s:CompanySettings[1]/s:WhsPartnerSettings[1]/s:OutboundSettings[1]/s:QualifierSettings[1]/s:UPCQualifier/text()
+			}
+			</ProdSrvcIdQual1>
+			else()
+			}
+
+			{
+			if (local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/UPC and string-length(local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/UPC) > 0 and /OutDoc/WhsSystemSettingsType[1]/s:CompanySettings[1]/s:WhsPartnerSettings[1]/s:OutboundSettings[1]/s:QualifierSettings[1]/s:UPCQualifier/text() != "!UPC1") then
+			<ProdSrvcId1>
+			{
+				local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/UPC/text()
+			}
+			</ProdSrvcId1>
+			else()
+			}
+			{
+			if (local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/EdiSize) then
+			<ProdSrvcIdQual2>
+			{
+				/OutDoc/WhsSystemSettingsType[1]/s:CompanySettings[1]/s:WhsPartnerSettings[1]/s:OutboundSettings[1]/s:QualifierSettings[1]/s:SizeCodeQualifier/text()
+			}
+			</ProdSrvcIdQual2>
+			else()
+			}
+			{
+			if (local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/EdiSize) then
+			<ProdSrvcId2>
+			{
+				local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/EdiSize/text()
+			}
+			</ProdSrvcId2>
+			else()
+			}
+		</W04>
+		{
+		if ($VendOutLine/Name) then
+		<G69>
+			<FFDescr>
+				{
+				fn:normalize-space($VendOutLine/Name/text())
+				}
+			</FFDescr>
+		</G69>
+		else()
+		}
+		<W20>
+			{
+			
+			if ((local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/IsXRefBased) and (local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/ItemPackQty)) then
+			<Pack>
+			{
+				local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/ItemPackQty/text()
+			}
+			</Pack>
+			else()
+			}
+			{
+			if ((local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/IsXRefBased) and (local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/CasePackQty)) then
+			<Size>
+			{
+				local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/CasePackQty/text()
+			}
+			</Size>
+			else()
+			}
+			<UorBforM>
+			{
+				local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/InventoryUnit/text()
+			}
+			</UorBforM>
+			{
+			if (local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/ItemWeight) then
+			<Weight>
+			{
+				(local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/ItemWeight) * ($VendOutLine/Qty)
+			}
+			</Weight>
+			else()
+			}
+			<WghtQual>G</WghtQual>
+			{
+			if (/OutDoc/TCSystemGlobals[1]/g:WeightUM) then
+			<WeightUnitCode>
+			{
+			 substring(/OutDoc/TCSystemGlobals[1]/g:WeightUM/text(),1,1)
+			}
+			</WeightUnitCode>
+			else()
+			}
+			{
+			if (local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/ItemWeight) then
+			<UnitWeight>
+			{
+				local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/ItemWeight/text()
+			}
+			</UnitWeight>
+			else()
+			}
+			{
+			if (local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/EdiColor) then
+			<Color>
+			{
+				local:fnGetOutboundItemInfo($VendOutLine, /OutDoc/ArrayOfOutboundExternalItemInfo)/EdiColor/text()
+			}
+			</Color>
+			else()
+			}
+		</W20>
+	</BaseW04Grp>
+	}
+	<W03>
+		<NumOfUnitsShpd>
+		{xs:decimal(sum($VendPurchDoc//TCWHSTJVPSAOutLine/Qty))}
+		</NumOfUnitsShpd>
+	</W03>
+</TS_943>
+</X12_943_4030Class>

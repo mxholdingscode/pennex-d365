@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENInventoryJournalPostFacade</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>PENInventoryJournalPostFacade</c> class acts as a facade for creating and posting inventory journals.
+/// </summary>
+internal final class PENInventoryJournalPostFacade
+{
+    private RefTableId          refTableId;
+    private RefRecId            refRecId;
+    private InventJournalId     inventJournalId;
+    private InventJournalNameId inventoryJournalNameId;
+
+    JournalTableData            journalTableData;
+    InventJournalTable          journalTable;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>parmJournalId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Getter and setter for the inventory journal id
+    /// </summary>
+    /// <param name = "_inventJournalId">Inventory journal id to set</param>
+    /// <returns>It returns the inventory journal id</returns>
+    public InventJournalId parmJournalId(InventJournalId _inventJournalId = inventJournalId)
+    {
+        inventJournalId = _inventJournalId;
+        return inventJournalId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmRefTableId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Getter and setter for the reference table id
+    /// </summary>
+    /// <param name = "_refTableId">Reference table id to set</param>
+    /// <returns>It returns the reference table id</returns>
+    public RefTableId parmRefTableId(RefTableId _refTableId = refTableId)
+    {
+        refTableId = _refTableId;
+        return refTableId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmRefRecId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Getter and setter for the reference record id
+    /// </summary>
+    /// <param name = "_refRecId">Reference record id to set</param>
+    /// <returns>It returns the reference record id</returns>
+    public RefRecId parmRefRecId(RefRecId _refRecId = refRecId)
+    {
+        refRecId = _refRecId;
+        return refRecId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmInventJournalNameId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Getter and setter for the inventory journal name id
+    /// </summary>
+    /// <param name = "_inventoryJournalNameId">Inventory journal name id to set</param>
+    /// <returns>It returns the inventory journal name id</returns>
+    public InventJournalNameId parmInventJournalNameId(InventJournalNameId _inventoryJournalNameId = inventoryJournalNameId)
+    {
+        inventoryJournalNameId = _inventoryJournalNameId;
+        return inventoryJournalNameId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Constructor for the facade
+    /// </summary>
+    /// <param name = "_inventoryJournalNameId">Inventory journal name id to set</param>
+    /// <param name = "_refTableId">Reference table id to set, optional</param>
+    /// <param name = "_refRecId">Reference record id to set, optional</param>
+    /// <returns>An instance of the facade object</returns>
+    public static PENInventoryJournalPostFacade construct(
+                                                            InventJournalNameId _inventoryJournalNameId, 
+                                                            RefTableId          _refTableId = 0, 
+                                                            RefRecId            _refRecId = 0)
+    {
+        PENInventoryJournalPostFacade journalPostFacade = new PENInventoryJournalPostFacade();
+
+        journalPostFacade.parmInventJournalNameId(_inventoryJournalNameId);
+        journalPostFacade.parmRefTableId(_refTableId);
+        journalPostFacade.parmRefRecId(_refRecId);
+
+        return journalPostFacade;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createJournalHeader</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates the journal header data, without inserting the record in the DB
+    /// </summary>
+    /// <param name = "_overrideDesc">Custom overriding description for the journal, if any</param>
+    public void createJournalHeader(JournalDescription _overrideDesc = '')
+    {
+        journalTableData            = JournalTableData::newTable(journalTable);
+        journalTable.clear();
+        journalTable.JournalId      = journalTableData.nextJournalId();
+        this.parmJournalId(journalTable.JournalId);
+        journalTable.JournalNameId  = InventJournalName::find(this.parmInventJournalNameId()).JournalNameId;
+        journalTable.JournalType    = this.journalType(this.parmInventJournalNameId());
+        journalTableData.initFromJournalName(journalTableData.journalStatic().findJournalName(journalTable.JournalNameId));
+        if(_overrideDesc)
+        {
+            journalTable.Description    = _overrideDesc;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>journalType</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the journal type based on the journal name id
+    /// </summary>
+    /// <param name = "journalNameId">Inventory journal name id</param>
+    /// <returns>Journal type</returns>
+    private InventJournalType journalType(InventJournalNameId journalNameId)
+    {
+        return InventJournalName::find(journalNameId).JournalType;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createJournalLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates the journal line data
+    /// </summary>
+    /// <param name = "itemId">ItemId for the line</param>
+    /// <param name = "cwQty">Cw Qty for the line</param>
+    /// <param name = "qty">Qty for the line</param>
+    /// <param name = "dimensionDefault">Financial dimensions for the line</param>
+    /// <param name = "ledgerDimension">Ledger dimension offset account for the line</param>
+    /// <param name = "inventDimId">From inventory dimensions for the line</param>
+    /// <param name = "inventDimIdTo">To inventory dimensions for the line</param>
+    /// <param name = "costAmount">Custom cost amount to set, if any</param>
+    /// <param name = "tDate">Transaction date for the line, defaulted to current user preferred timezone date</param>
+    /// <returns>Inventory transaction originator</returns>
+    public InventTransOriginId createJournalLine(ItemId                         itemId,
+                                                 PdsCWInventQty                 cwQty,
+                                                 InventQty                      qty,
+                                                 DimensionDefault               dimensionDefault,
+                                                 LedgerDimensionDefaultAccount  ledgerDimension,
+                                                 InventDimId                    inventDimId,
+                                                 InventDimId                    inventDimIdTo = '',
+                                                 AmountCur                      costAmount = 0,
+                                                 Transdate                      tDate = DateTimeUtil::getSystemDate(DateTimeUtil::getUserPreferredTimeZone())
+                                                 )
+    {
+        InventJournalTrans              journalTrans;
+        InventJournalTransData          inventJournalTransData;
+        InventTransOriginJournalTrans   inventTransOriginJournalTrans;
+
+        journalTrans.clear();
+        inventJournalTransData = journalTableData.journalStatic().newJournalTransData(journalTrans, journalTableData);
+        inventJournalTransData.initFromJournalTable();
+
+        journalTrans.TransDate          = tDate;
+        journalTrans.ItemId             = itemId;
+        journalTrans.InventDimId        = inventDimId;
+        journalTrans.ToInventDimId      = inventDimIdTo;
+        journalTrans.initFromInventTable(InventTable::find(journalTrans.ItemId));
+        journalTrans.PdsCWQty           = cwQty;
+        journalTrans.Qty                = qty;
+        journalTrans.UnitQty            = qty;
+
+        if(costAmount)
+        {
+            journalTrans.CostAmount     = costAmount;
+            journalTrans.CostPrice      = CurrencyExchangeHelper::amount(journalTrans.CostAmount/ minOne(journalTrans.Qty), CompanyInfoHelper::standardCurrency());
+        }
+        else
+        {
+            journalTrans.CostAmount     = sign(qty)*abs(journalTrans.CostAmount);   //Ensures the cost amount have the same sign as of the quantity
+            journalTrans.CostPrice      = abs(journalTrans.CostPrice);              //Ensures the cost price have a positive sign always
+        }
+
+        journalTrans.Voucher            = new JournalVoucherNum(journalTableData).getNew(false);
+        journalTrans.DefaultDimension   = journalTrans.mergeDimension(dimensionDefault, journalTrans.DefaultDimension);
+        journalTrans.LedgerDimension    = ledgerDimension ? ledgerDimension : 0;
+        inventJournalTransData.insert();
+
+        inventTransOriginJournalTrans   = InventTransOriginJournalTrans::findByJournal(curExt2dataareaid(tableNum(InventJournalTrans)),journalTable.JournalId,journalTrans.LineNum);
+        
+        return inventTransOriginJournalTrans.InventTransOrigin;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>endPost</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and posts the journal
+    /// </summary>
+    /// <param name = "_createJourOnly">If set to yes, this method will create the journal only without posting it, defaulted to false</param>
+    public void endPost(boolean _createJourOnly = false)
+    {
+        journalTableData.initTotal();
+        journalTableData.journalTable().insert();
+        
+        if(!_createJourOnly)
+        {
+            JournalCheckPost journalCheckPostInvent = InventJournalCheckPost::newPostJournal(journalTableData.journalTable());
+
+            if (journalCheckPostInvent.validate())
+            {
+                journalCheckPostInvent.runOperation();
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>journalCheckPost</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Static inventory journal check post for an existing journal
+    /// </summary>
+    /// <param name = "_journalId">Existing inventory journal id</param>
+    /// <returns>True if journal is checked/posted, otherwise false</returns>
+    public static boolean journalCheckPost(InventJournalId _journalId)
+    {
+        InventJournalTable  journalTable            = InventJournalTable::find(_journalId);
+        JournalCheckPost    journalCheckPostInvent  = InventJournalCheckPost::newPostJournal(journalTable);
+
+        if (journalCheckPostInvent.validate())
+        {
+            journalCheckPostInvent.runOperation();
+        }
+
+        return journalTable.Posted;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

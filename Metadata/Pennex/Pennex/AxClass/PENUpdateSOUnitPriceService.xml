@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENUpdateSOUnitPriceService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Service class for update sales price for sales line batch
+/// </summary>
+/// <remarks>
+/// N Developed by PwC_AP for Enhancement 44987: Commodity Pricing Downstream Extension dated 31/05/2024
+/// </remarks>
+class PENUpdateSOUnitPriceService extends SysOperationServiceBase
+{
+   }
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>Call splitLines method of class PENUpdateSOUnitPrice getting the query member from the data contract</summary>
+    /// <param name="_dataContract">The input data contract object for the sys operation batch.</param>
+    public void processOperation(PENUpdateSOUnitPriceContract _dataContract)
+    {
+        PENUpdateSOUnitPrice   updateSOUnitPrice = new PENUpdateSOUnitPrice();
+        // NS Developed by Shruntha for Bug 52644 dated 19/02/2025
+
+        StartDateTime startDateTime;
+        if (this.isExecutingInBatch())
+        {
+            BatchHeader header = this.getCurrentBatchHeader();
+            startDateTime = header.parmStartDateTime();
+        }
+        else
+        {
+            startDateTime = DateTimeUtil::getSystemDateTime();
+        }
+        // NE Developed by Shruntha for Bug 52644 dated 19/02/2025
+
+        Query q = _dataContract.getQuery();
+
+        // NS Developed by Shruntha for Bug 52644 dated 19/02/2025
+        QueryBuildRange qbr;
+        qbr = q.dataSourceTable(tableNum(SalesLine)).addRange(fieldNum(SalesLine, CreatedDateTime));
+        qbr.value(strFmt('<%1', startDateTime));
+        // NE Developed by Shruntha for Bug 52644 dated 19/02/2025
+
+        updateSOUnitPrice.splitLines(q);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,418 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>TCOutboundCustFTInvoiceDefaultEngine</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The Outbound free text Invoice Default Engine
+/// </summary>
+[System.ComponentModel.Composition.ExportMetadataAttribute("TCOutboundCustFTInvoiceEngine", "Default"),
+System.ComponentModel.Composition.ExportAttribute("Dynamics.AX.Application.TCOutboundCustFTInvoiceEngineBase")]
+class TCOutboundCustFTInvoiceDefaultEngine extends TCOutboundCustFTInvoiceEngineBase
+{
+    private System.Xml.XmlWriter tmpXMLDoc;
+    private List custInvoiceLineFieldNames;
+    private CustInvoiceTable tmpCIT;
+    private CustInvoiceJour tmpCIJ;
+    private List markupTransFieldNames;
+    private List taxTransFieldNames;
+    private List legalEntityFieldNames;
+    private List bankAccountEntityFieldNames;
+    private List dirPartyAddrFieldNames;
+    TCCustInvJourHdrEntity cijHdrEntity;
+    List cijFieldNames;
+    boolean bReadOMLegalEntity = true;
+    boolean bReadOMPartyAdressesEntity = true;
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    public static TCOutboundCustFTInvoiceDefaultEngine construct()
+    {
+        TCOutboundCustFTInvoiceDefaultEngine engine = new TCOutboundCustFTInvoiceDefaultEngine();
+        return engine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createDocument</Name>
+				<Source><![CDATA[
+    public str createDocument(str inboundXML)
+    {
+        str tmpXML;
+        tmpXML = '';
+        return tmpXML;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetTableFields</Name>
+				<Source><![CDATA[
+    private static List GetTableFields(str sTableName)
+    {
+        DictTable tmpDictTable;
+        List tmpFieldNames;
+        SysDictField sysDictField;
+        int i;
+
+        tmpDictTable = new DictTable(tableName2Id(sTableName));
+        tmpFieldNames = new List(Types::String);
+
+        for(i=1; i<= tmpDictTable.fieldCnt(); i++)
+        {
+            sysDictField = new SysDictField(tmpDictTable.id(), tmpDictTable.fieldCnt2Id(i));
+            if (sysDictField.isSystem() && !sysDictField.isSql())
+            {
+                continue;
+            }
+            tmpFieldNames.addEnd(sysDictField.name());
+        }
+        return tmpFieldNames;
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetParameterNames</Name>
+				<Source><![CDATA[
+    public Set GetParameterNames()
+    {
+        Set paramNamesSet = new Set(Types::Enum);
+        paramNamesSet.add(TCEngineParametersType::OMLegalEntity);
+        paramNamesSet.add(TCEngineParametersType::OMLegalPartyAddresses);
+        return paramNamesSet;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>readDocument</Name>
+				<Source><![CDATA[
+    public str readDocument(str invoiceRecID)
+    {
+        TCFreeTextInvoiceHeaderEntity invoiceHeader;
+        TCFreeTextInvoiceLineEntity custInvoiceLine;
+        TCMarkupTransOutboundEntity markupTrans;
+        TCTaxTransEntity taxTransEntity;
+        TCOMLegalEntity legalEntityTrans;
+        TCBankAccountEntity bankAccountEntityTrans;
+        TCDirPartyPostalAddressEntity dirPartyAddr;
+
+        
+        List invFieldNames;
+
+        
+
+        invFieldNames = invoiceHeader.GetFieldNames();
+        markupTransFieldNames = markupTrans.GetFieldNames();
+        taxTransFieldNames = taxTransEntity.GetFieldNames();
+        legalEntityFieldNames = legalEntityTrans.GetFieldNames();
+        bankAccountEntityFieldNames = bankAccountEntityTrans.GetFieldNames();
+        dirPartyAddrFieldNames = dirPartyAddr.GetFieldNames();
+
+        cijFieldNames = cijHdrEntity.GetFieldNames();
+
+        custInvoiceLineFieldNames = custInvoiceLine.GetFieldNames();
+        TCAREngineParameterSettings tcSett = TCAREngineParameterSettings::LoadScchmushed(1, curExt(),_custAccount, TCFunctionType::FTInvoice, "Default", TCEngineParametersType::OMLegalEntity);
+        if (tcSett.ParamValue == TCUseType::DoNotUse)
+        {
+            bReadOMLegalEntity = false;
+        }
+        tcSett = TCAREngineParameterSettings::LoadScchmushed(1, curExt(),_custAccount, TCFunctionType::FTInvoice, "Default", TCEngineParametersType::OMLegalPartyAddresses);
+        if (tcSett.ParamValue == TCUseType::DoNotUse)
+        {
+            bReadOMPartyAdressesEntity = false;
+        }
+
+        select firstonly invoiceHeader where invoiceHeader.InvoiceIdentifier == str2Int64(invoiceRecID);
+        System.Text.StringBuilder tmpBuilder = new System.Text.StringBuilder();
+        tmpXMLDoc = System.Xml.XmlWriter::Create(tmpBuilder);
+        str returnXML;
+        if (invoiceHeader.InvoiceIdentifier)
+        {
+            tmpXMLDoc.WriteStartDocument();
+            //            invoiceHeader.GetType();
+            
+            tmpXMLDoc.WriteStartElement('CustInvoiceTableHeader');
+            ListEnumerator tmpHdrFields = invFieldNames.getEnumerator();
+            this.DumpFields(invoiceHeader, tmpHdrFields);
+            this.GetMarkupHdr(invoiceHeader);
+            this.GetInvJourHdr(invoiceHeader);
+            this.GetTaxTransHdr(invoiceHeader);
+            this.GetInvoiceLines(invoiceHeader);            
+            this.GetLegalEntityInfo();
+            tmpXMLDoc.WriteEndElement(); // End CustInvoiceJourHeader
+            tmpXMLDoc.Close();
+            returnXML = tmpBuilder.ToString();
+        }
+        return returnXML;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>DumpFields</Name>
+				<Source><![CDATA[
+    private void DumpFields(common inRecord, ListEnumerator curEnum)
+    {
+        while(curEnum.moveNext())
+        {
+            Types tmpFldType = inRecord.GetFieldType(curEnum.current());
+            if (tmpFldType == Types::Date || tmpFldType == Types::UtcDateTime)
+            {
+                if (tmpFldType == Types::Date)
+                {
+                    System.IFormatProvider culture = new System.Globalization.CultureInfo('en-US');
+                    date tmpDate1 = inRecord.getFieldValue(curEnum.current());
+                
+                    if (tmpDate1 != Global::dateNull())
+                    {
+                        System.DateTime tmpDate = System.DateTime::Parse(date2Str(tmpDate1,213, DateDay::Digits2, DateSeparator::Hyphen, DateMonth::Digits2, DateSeparator::Hyphen, DateYear::Digits4), culture);
+
+                        tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), System.Xml.XmlConvert::ToString(tmpDate, System.Xml.XmlDateTimeSerializationMode::Local));
+                    }
+                }
+                else
+                {
+                    utcdatetime tmpDate1 = inRecord.getFieldValue(curEnum.current());
+                    
+                    System.DateTime tmpDate = Global::utcDateTime2SystemDateTime(tmpDate1);
+                    tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), System.Xml.XmlConvert::ToString(tmpDate, System.Xml.XmlDateTimeSerializationMode::Utc));
+                }
+            }
+            else
+            {
+                switch(tmpFldType)
+                {
+                    case Types::VarString:
+                    case Types::String:
+                        str tmpStr = inRecord.getFieldValue(curEnum.current());
+                        if (strLen(tmpStr) > 0)
+                        {
+                            tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), tmpStr);
+                        }
+                        break;
+
+                    case Types::Int64:
+                    case Types::Integer:
+                        if (inRecord.getFieldValue(curEnum.current()) != 0)
+                        {
+                            tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), inRecord.getFieldValue(curEnum.current()));
+                        }
+                        break;
+                    case Types::Real:
+                        if (inRecord.getFieldValue(curEnum.current()) != 0)
+                        {
+                            real tmpRVal = inRecord.getFieldValue(curEnum.current());
+                            tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), System.Xml.XmlConvert::ToString(tmpRVal));
+                        }
+                        break;
+                    case Types::Enum:
+                        tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), inRecord.getFieldValue(curEnum.current()));
+                        break;
+                    default:
+                        tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), inRecord.getFieldValue(curEnum.current()));
+                        break;
+                }
+            }
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetLegalEntityInfo</Name>
+				<Source><![CDATA[
+    private void GetLegalEntityInfo()
+    {
+        if (!bReadOMLegalEntity)
+        {
+            return;
+        }
+
+        TCOMLegalEntity legalEntityRec;
+        TCBankAccountEntity tmpBankEntity;
+        CompanyInfo tmpCompInfo = CompanyInfo::find(false);
+        if (tmpCompInfo)
+        {
+            while select legalEntityRec where legalEntityRec.PartyNumber == tmpCompInfo.PartyNumber
+            {
+                tmpXMLDoc.WriteStartElement('TCOMLegalEntity');
+
+                ListEnumerator tmpLegalTransFields = legalEntityFieldNames.getEnumerator();
+                this.DumpFields(legalEntityRec, tmpLegalTransFields);
+                if (bReadOMPartyAdressesEntity)
+                {
+                    this.GetDirPartyAddressses(tmpCompInfo.RecId);
+                }
+                while select tmpBankEntity where tmpBankEntity.BankAccountId == tmpCompInfo.Bank
+                {
+                    tmpXMLDoc.WriteStartElement('TCBankAccount');
+                    ListEnumerator tmpBankTransFields = bankAccountEntityFieldNames.getEnumerator();
+                    this.DumpFields(tmpBankEntity, tmpBankTransFields);
+                    tmpXMLDoc.WriteEndElement();
+                }
+                tmpXMLDoc.WriteEndElement();
+            }
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetTaxTransHdr</Name>
+				<Source><![CDATA[
+    private void GetTaxTransHdr(TCFreeTextInvoiceHeaderEntity invoiceHeader)
+    {
+        TCTaxTransEntity taxTrans;
+        select * from cijHdrEntity where cijHdrEntity.InvoiceId == invoiceHeader.InvoiceId &&
+                                        cijHdrEntity.InvoiceDate == invoiceHeader.InvoiceDate &&
+            cijHdrEntity.numberSequenceGroup == invoiceHeader.numberSequenceGroup;
+        if (cijHdrEntity)
+        {
+            while select taxTrans where taxTrans.Voucher == cijHdrEntity.LedgerVoucher &&
+                            taxTrans.TransDate == cijHdrEntity.InvoiceDate
+            {
+                tmpXMLDoc.WriteStartElement('TaxTrans');
+            
+                ListEnumerator tmpTaxTransFields = taxTransFieldNames.getEnumerator();
+                this.DumpFields(taxTrans, tmpTaxTransFields);
+                tmpXMLDoc.WriteEndElement();
+            }
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetDirPartyAddressses</Name>
+				<Source><![CDATA[
+    private void GetDirPartyAddressses(RefRecId tmpPartyRec)
+    {
+        TCDirPartyPostalAddressEntity partyAddrRec;
+        while select partyAddrRec where partyAddrRec.Party == tmpPartyRec
+        {
+            tmpXMLDoc.WriteStartElement('TCDirParyAddress');
+
+            ListEnumerator tmpAddrFields = dirPartyAddrFieldNames.getEnumerator();
+            this.DumpFields(partyAddrRec, tmpAddrFields);
+            tmpXMLDoc.WriteEndElement();
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetInvJourHdr</Name>
+				<Source><![CDATA[
+    private void GetInvJourHdr(TCFreeTextInvoiceHeaderEntity invoiceHeader)
+    {
+        while select cijHdrEntity where cijHdrEntity.InvoiceId == invoiceHeader.InvoiceId &&
+                                        cijHdrEntity.InvoiceDate == invoiceHeader.InvoiceDate &&
+            cijHdrEntity.numberSequenceGroup == invoiceHeader.numberSequenceGroup
+        {
+            tmpXMLDoc.WriteStartElement('CustInvJour');
+
+            ListEnumerator tmpCIJFields = cijFieldNames.getEnumerator();
+            this.DumpFields(cijHdrEntity, tmpCIJFields);
+            this.GetMarkupCIJHdr(cijHdrEntity);
+            tmpXMLDoc.WriteEndElement();
+
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetMarkupCIJHdr</Name>
+				<Source><![CDATA[
+    private void GetMarkupCIJHdr(TCCustInvJourHdrEntity invoiceHeader)
+    {
+        TCMarkupTransOutboundEntity markupTrans;
+        while select markupTrans where markupTrans.TransTableId == tmpCIJ.TableId &&
+                            markupTrans.TransRecId == invoiceHeader.InvRecID
+        {
+            tmpXMLDoc.WriteStartElement('MarkupTransHeader');
+
+            ListEnumerator tmpMarkupTransFields = markupTransFieldNames.getEnumerator();
+            this.DumpFields(markupTrans, tmpMarkupTransFields);
+            tmpXMLDoc.WriteEndElement();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetMarkupHdr</Name>
+				<Source><![CDATA[
+    private void GetMarkupHdr(TCFreeTextInvoiceHeaderEntity invoiceHeader)
+    {
+        TCMarkupTransOutboundEntity markupTrans;
+        while select markupTrans where markupTrans.TransTableId == tmpCIT.TableId &&
+                            markupTrans.TransRecId == invoiceHeader.InvoiceIdentifier
+        {
+            tmpXMLDoc.WriteStartElement('MarkupTransHeader');
+
+            ListEnumerator tmpMarkupTransFields = markupTransFieldNames.getEnumerator();
+            this.DumpFields(markupTrans, tmpMarkupTransFields);
+            tmpXMLDoc.WriteEndElement();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetInvoiceLines</Name>
+				<Source><![CDATA[
+    private void GetInvoiceLines(TCFreeTextInvoiceHeaderEntity invoiceHeader)
+    {
+        TCFreeTextInvoiceLineEntity custInvoiceLine;
+
+        while select custInvoiceLine where custInvoiceLine.ParentRecId == invoiceHeader.InvoiceIdentifier
+        {
+            tmpXMLDoc.WriteStartElement('CustInvoiceTrans');
+
+            ListEnumerator tmpLineFields = custInvoiceLineFieldNames.getEnumerator();
+            this.DumpFields(custInvoiceLine, tmpLineFields);
+
+            this.GetMarkupTrans(custInvoiceLine);
+            tmpXMLDoc.WriteEndElement();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetMarkupTrans</Name>
+				<Source><![CDATA[
+    private void GetMarkupTrans(TCFreeTextInvoiceLineEntity custInvoiceLine)
+    {
+        TCMarkupTransOutboundEntity markupTrans;
+        while select markupTrans where markupTrans.TransTableId == tmpCIT.TableId &&
+                            markupTrans.TransRecId == custInvoiceLine.TransRecId
+        {
+            tmpXMLDoc.WriteStartElement('MarkupTransLine');
+
+            ListEnumerator tmpMarkupTransFields = markupTransFieldNames.getEnumerator();
+            this.DumpFields(markupTrans, tmpMarkupTransFields);
+            tmpXMLDoc.WriteEndElement();
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

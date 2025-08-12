@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAECOEcmProductBOMEventHandler</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+internal final class AVAECOEcmProductBOMEventHandler
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>EcmBOM_OnActivated</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    [FormDataSourceEventHandler(formDataSourceStr(EngChgEcmProductBOMConsistOf, EcmBOM), FormDataSourceEventType::Activated)]
+    public static void EcmBOM_OnActivated(FormDataSource sender, FormDataSourceEventArgs e)
+    {
+        FormDataSource                  fds  = sender;
+        FormRun                         formRun = fds.formRun();
+        EngChgEcmProductBOM             bom;
+        boolean                         isQtyEnabled, isPctEnabled;
+        InventTable                     inventTable;
+
+        bom         = fds.cursor();
+        inventTable = InventTable::find(bom.ItemId);
+
+        if (bom.BOMConsump == BOMConsumpType::Variable)
+        {
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAUsedPickTolerance)).enabled(true);
+
+            if (bom.AVAUsePickTolerance == NoYes::Yes)
+            {
+                fds.object(fieldNum(EngChgEcmProductBOM, AVAUsePickTolerance)).enabled(true);
+                fds.object(fieldNum(EngChgEcmProductBOM, AVAPickToleranceCalcMethod)).enabled(true);
+        
+                isQtyEnabled = fds.object(fieldNum(EngChgEcmProductBOM, AVAQty)).enabled((bom.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::Quantity) ||   (bom.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::MaxOfQtyOrPct) ? true : false);
+
+                isPctEnabled = fds.object(fieldNum(EngChgEcmProductBOM, AVAPercent)).enabled((bom.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::Percentage) ||   (bom.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::MaxOfQtyOrPct) ? true : false);
+
+                if (isQtyEnabled || isPctEnabled)
+                {
+                    UnitOfMeasure unitOfMeasure = UnitOfMeasure::find(inventTable.inventTableModuleInvent().RecId);
+
+                    if (unitOfMeasure)
+                    {
+                        bom.AVAQty     = decRound(bom.AVAQty, unitOfMeasure.DecimalPrecision);
+                        bom.AVAPercent = decRound(bom.AVAPercent, unitOfMeasure.DecimalPrecision);
+                    }
+                }
+            }
+            else if(bom.AVAUsedPickTolerance == NoYes::No)
+            {
+                fds.object(fieldNum(EngChgEcmProductBOM, AVAPickToleranceCalcMethod)).enabled(false);
+                fds.object(fieldNum(EngChgEcmProductBOM, AVAQty)).enabled(false);
+                fds.object(fieldNum(EngChgEcmProductBOM, AVAPercent)).enabled(false);
+                fds.object(fieldNum(EngChgEcmProductBOM, AVAUsePickTolerance)).enabled(false);
+            }
+        }
+        else
+        {
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAUsePickTolerance)).enabled(false);
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAUsedPickTolerance)).enabled(false);
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAPickToleranceCalcMethod)).enabled(false);
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAQty)).enabled(false);
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAPercent)).enabled(false);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>AVAPickTolerance_AVAUsePickTolerance_OnModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    [FormControlEventHandler(formControlStr(EngChgEcmProductBOMConsistOf, AVAPickTolerance_AVAUsePickTolerance), FormControlEventType::Modified)]
+    public static void AVAPickTolerance_AVAUsePickTolerance_OnModified(FormControl sender, FormControlEventArgs e)
+    {
+        FormRun                         formRun = sender.formRun();
+        FormDataSource                  fds  = formRun.dataSource(formDataSourceStr(EngChgEcmProductBOMConsistOf, EcmBOM));
+        EngChgEcmProductBOM             bom;
+        boolean                         isQtyEnabled, isPctEnabled;
+        InventTable                     inventTable;
+
+        bom = fds.cursor();
+
+        inventTable = InventTable::find(bom.ItemId);
+
+        if (bom.AVAUsePickTolerance == NoYes::Yes)
+        {
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAPickToleranceCalcMethod)).enabled(true);
+        
+            isQtyEnabled = fds.object(fieldNum(EngChgEcmProductBOM, AVAQty)).enabled((bom.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::Quantity) ||   (bom.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::MaxOfQtyOrPct) ? true : false);
+
+            isPctEnabled = fds.object(fieldNum(EngChgEcmProductBOM, AVAPercent)).enabled((bom.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::Percentage) ||   (bom.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::MaxOfQtyOrPct) ? true : false);
+
+            if (isQtyEnabled || isPctEnabled)
+            {
+                UnitOfMeasure unitOfMeasure = UnitOfMeasure::find(inventTable.inventTableModuleInvent().RecId);
+
+                if (unitOfMeasure)
+                {
+                    bom.AVAQty     = decRound(bom.AVAQty, unitOfMeasure.DecimalPrecision);
+                    bom.AVAPercent = decRound(bom.AVAPercent, unitOfMeasure.DecimalPrecision);
+                }
+            }
+        }
+        else
+        {
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAPickToleranceCalcMethod)).enabled(false);
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAQty)).enabled(false);
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAPercent)).enabled(false);
+        }
+
+        fds.executeQuery();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>EcmBOM_AVAUsedPickTolerance_OnModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    [FormControlEventHandler(formControlStr(EngChgEcmProductBOMConsistOf, AVAPickTolerance_AVAUsedPickTolerance), FormControlEventType::Modified)]
+    public static void EcmBOM_AVAUsedPickTolerance_OnModified(FormControl sender, FormControlEventArgs e)
+    {
+        FormRun                         formRun = sender.formRun();
+        FormDataSource                  fds  = formRun.dataSource(formDataSourceStr(EngChgEcmProductBOMConsistOf, EcmBOM));
+        EngChgEcmProductBOM             bom;
+
+        bom = fds.cursor();
+
+        if (bom.AVAUsedPickTolerance == NoYes::Yes)
+        {
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAUsePickTolerance)).enabled(true);
+        }
+
+        fds.executeQuery();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>EcmBOM_AVAPickToleranceCalcMethod_OnModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    [FormControlEventHandler(formControlStr(EngChgEcmProductBOMConsistOf, AVAPickTolerance_AVAPickToleranceCalcMethod), FormControlEventType::Modified)]
+    public static void EcmBOM_AVAPickToleranceCalcMethod_OnModified(FormControl sender, FormControlEventArgs e)
+    {
+        FormRun                         formRun = sender.formRun();
+        FormDataSource                  fds  = formRun.dataSource(formDataSourceStr(EngChgEcmProductBOMConsistOf, EcmBOM));
+        EngChgEcmProductBOM             bom;
+        boolean                         isQtyEnabled, isPctEnabled;
+        InventTable                     inventTable;
+
+        bom = fds.cursor();
+
+        inventTable = InventTable::find(bom.ItemId);
+
+        if (bom.AVAUsePickTolerance == NoYes::Yes)
+        {
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAPickToleranceCalcMethod)).enabled(true);
+        
+            isQtyEnabled = fds.object(fieldNum(EngChgEcmProductBOM, AVAQty)).enabled((bom.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::Quantity) ||   (bom.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::MaxOfQtyOrPct) ? true : false);
+
+            isPctEnabled = fds.object(fieldNum(EngChgEcmProductBOM, AVAPercent)).enabled((bom.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::Percentage) ||   (bom.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::MaxOfQtyOrPct) ? true : false);
+
+            if (isQtyEnabled || isPctEnabled)
+            {
+                UnitOfMeasure unitOfMeasure = UnitOfMeasure::find(inventTable.inventTableModuleInvent().RecId);
+
+                if (unitOfMeasure)
+                {
+                    bom.AVAQty     = decRound(bom.AVAQty, unitOfMeasure.DecimalPrecision);
+                    bom.AVAPercent = decRound(bom.AVAPercent, unitOfMeasure.DecimalPrecision);
+                }
+            }
+        }
+        else
+        {
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAPickToleranceCalcMethod)).enabled(false);
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAQty)).enabled(false);
+            fds.object(fieldNum(EngChgEcmProductBOM, AVAPercent)).enabled(false);
+        }
+
+        bom.AVAPercent = 0;
+        bom.AVAQty     = 0;
+
+        fds.executeQuery();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>BOMConsump_OnModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    [FormDataFieldEventHandler(formDataFieldStr(EngChgEcmProductBOMConsistOf, EcmBOM, BOMConsump), FormDataFieldEventType::Modified)]
+    public static void BOMConsump_OnModified(FormDataObject sender, FormDataFieldEventArgs e)
+    {
+        FormDataSource              fds  = sender.datasource();
+        EngChgEcmProductBOM         bom;
+        
+        bom = fds.cursor();
+        
+        if (bom.BOMConsump == BOMConsumpType::Constant)
+        {
+            bom.AVAPercent          = 0;
+            bom.AVAQty              = 0;
+            bom.AVAUsePickTolerance = NoYes::No;
+            bom.AVAUsedPickTolerance = NoYes::No;
+        }
+        
+        fds.executeQuery();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

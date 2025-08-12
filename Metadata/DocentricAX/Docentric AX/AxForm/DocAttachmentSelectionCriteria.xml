@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxForm xmlns:i="http://www.w3.org/2001/XMLSchema-instance" xmlns="Microsoft.Dynamics.AX.Metadata.V6">
+	<Name>DocAttachmentSelectionCriteria</Name>
+	<SourceCode>
+		<Methods xmlns="">
+			<Method>
+				<Name>classDeclaration</Name>
+				<Source><![CDATA[
+[Form]
+public class DocAttachmentSelectionCriteria extends FormRun
+{
+    private DocAttachmentSelectionCriteriaParams docAttachmentSelectionCriteriaParams;
+    private boolean hasEditAccessRight = false;
+
+}
+]]></Source>
+			</Method>
+			<Method>
+				<Name>init</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the form.
+    /// </summary>
+    public void init()
+    {
+        super();
+
+        // Check the passed args
+        if (!element.args())
+        {
+            DocGlobalHelper::handleException(funcName(), "@DocentricAX2:FormCalledWithoutArguments");
+        }
+        if (!(element.args().parmObject() is DocAttachmentSelectionCriteriaParams))
+        {
+            DocGlobalHelper::handleException(funcName(), "@SYS132237");
+        }
+
+        docAttachmentSelectionCriteriaParams = element.args().parmObject();
+
+        // Check current access right permission for the current user
+        AccessRight accessRight = FormSecurity::getMenuItemAccessRight(element);
+        hasEditAccessRight = accessRight > AccessRight::View;
+
+        // Set form controls
+        element.setControls();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setControls</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Sets the form controls.
+    /// </summary>
+    private void setControls()
+    {
+        // Set the allowEdit setting for form controls
+        AttachmentRestriction.allowEdit(hasEditAccessRight);
+        AttachmentTags.allowEdit(hasEditAccessRight);
+        AttachmentTagsMatchingMode.allowEdit(hasEditAccessRight);
+
+        // Set the value of the form controls
+        AttachmentRestriction.selection(docAttachmentSelectionCriteriaParams.parmAttachmentRestriction());
+        AttachmentTags.text(docAttachmentSelectionCriteriaParams.parmAttachmentTags());
+        AttachmentTagsMatchingMode.selection(docAttachmentSelectionCriteriaParams.parmAttachmentTagsMatchingMode());
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>closeOk</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the form is closed with OK button.
+    /// </summary>
+    public void closeOk()
+    {
+        super();
+
+        // Set the param object with the values from the form controls
+        docAttachmentSelectionCriteriaParams.parmAttachmentRestriction(AttachmentRestriction.selection());
+        docAttachmentSelectionCriteriaParams.parmAttachmentTags(AttachmentTags.text());
+        docAttachmentSelectionCriteriaParams.parmAttachmentTagsMatchingMode(AttachmentTagsMatchingMode.selection());
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+		<DataSources xmlns="" />
+		<DataControls xmlns="" />
+		<Members xmlns="" />
+	</SourceCode>
+	<DataSources />
+	<Design>
+		<Caption xmlns="">@DocentricAX5:AttachmentSelectionCriteria</Caption>
+		<Pattern xmlns="">Dialog</Pattern>
+		<PatternVersion xmlns="">1.2</PatternVersion>
+		<SetCompany xmlns="">No</SetCompany>
+		<Style xmlns="">Dialog</Style>
+		<Controls xmlns="">
+			<AxFormControl xmlns=""
+				i:type="AxFormGroupControl">
+				<Name>AttachmentSelectionCriteriaGroup</Name>
+				<HeightMode>SizeToAvailable</HeightMode>
+				<Pattern>FieldsFieldGroups</Pattern>
+				<PatternVersion>1.1</PatternVersion>
+				<Type>Group</Type>
+				<WidthMode>SizeToAvailable</WidthMode>
+				<FormControlExtension
+					i:nil="true" />
+				<Controls>
+					<AxFormControl xmlns=""
+						i:type="AxFormComboBoxControl">
+						<Name>AttachmentRestriction</Name>
+						<AutoDeclaration>Yes</AutoDeclaration>
+						<HelpText>@DocentricAX5:AttachmentRestrictionHelp</HelpText>
+						<Type>ComboBox</Type>
+						<FormControlExtension
+							i:nil="true" />
+						<EnumType>DocReportAttachmentRestriction</EnumType>
+						<Items />
+					</AxFormControl>
+					<AxFormControl xmlns=""
+						i:type="AxFormStringControl">
+						<Name>AttachmentTags</Name>
+						<AutoDeclaration>Yes</AutoDeclaration>
+						<HelpText>@DocentricAX5:AttachmentTagsHelp</HelpText>
+						<Type>String</Type>
+						<FormControlExtension
+							i:nil="true" />
+						<ExtendedDataType>DocAttachmentTags</ExtendedDataType>
+						<Label>@DocentricAX5:AttachmentTags</Label>
+					</AxFormControl>
+					<AxFormControl xmlns=""
+						i:type="AxFormComboBoxControl">
+						<Name>AttachmentTagsMatchingMode</Name>
+						<AutoDeclaration>Yes</AutoDeclaration>
+						<HelpText>@DocentricAX5:AttachmentTagsMatchingModeHelp</HelpText>
+						<Type>ComboBox</Type>
+						<FormControlExtension
+							i:nil="true" />
+						<EnumType>DocAttachmentTagsMatchingMode</EnumType>
+						<Items />
+					</AxFormControl>
+				</Controls>
+				<ColumnsMode>Fill</ColumnsMode>
+				<Style>DialogContent</Style>
+			</AxFormControl>
+			<AxFormControl xmlns=""
+				i:type="AxFormButtonGroupControl">
+				<Name>CommitButtonGroup</Name>
+				<Type>ButtonGroup</Type>
+				<WidthMode>SizeToAvailable</WidthMode>
+				<FormControlExtension
+					i:nil="true" />
+				<Controls>
+					<AxFormControl xmlns=""
+						i:type="AxFormCommandButtonControl">
+						<Name>OK</Name>
+						<Type>CommandButton</Type>
+						<FormControlExtension
+							i:nil="true" />
+						<Command>OK</Command>
+						<DefaultButton>Yes</DefaultButton>
+					</AxFormControl>
+					<AxFormControl xmlns=""
+						i:type="AxFormCommandButtonControl">
+						<Name>Cancel</Name>
+						<Type>CommandButton</Type>
+						<FormControlExtension
+							i:nil="true" />
+						<Command>Cancel</Command>
+						<SaveRecord>No</SaveRecord>
+					</AxFormControl>
+				</Controls>
+				<ArrangeMethod>HorizontalRight</ArrangeMethod>
+				<Style>DialogCommitContainer</Style>
+			</AxFormControl>
+		</Controls>
+	</Design>
+	<Parts />
+</AxForm>

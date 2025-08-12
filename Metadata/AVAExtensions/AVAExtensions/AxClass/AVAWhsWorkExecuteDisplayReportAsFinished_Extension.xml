@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAWhsWorkExecuteDisplayReportAsFinished_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class WhsWorkExecuteDisplayReportAsFinished
+/// </summary>
+[ExtensionOf(classStr(WhsWorkExecuteDisplayReportAsFinished))]
+final class AVAWhsWorkExecuteDisplayReportAsFinished_Extension
+{
+    #WHSWorkExecuteControlElements
+    #WHSWorkExecuteDisplayCases
+    #WHSRF
+    #XmlDocumentation
+    #OCCRetryCount
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>initializeWHSWorkCreateProdPut</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes an instance of the <c>WHSWorkCreateProdPut</c> class for creating the warehouse production put.
+    /// </summary>
+    /// <param name = "_productionDimensions">The dimensions for the production.</param>
+    /// <returns>The new <c>WHSWorkCreateProdPut</c> instance.</returns>
+    protected WHSWorkCreateProdPut initializeWHSWorkCreateProdPut(InventDim _productionDimensions)
+    {
+        WHSWorkCreateProdPut whsWorkCreateProdPut;
+        #WHSWorkExecuteControlElements
+        #WHSWorkExecuteDisplayCases
+        #WHSRF
+        
+        WHSRFMenuItemTable  menuItemTable = WHSRFMenuItemTable::find(pass.lookup(#MenuItem));
+
+        whsWorkCreateProdPut = next initializeWHSWorkCreateProdPut(_productionDimensions);
+        whsWorkCreateProdPut.parmDispositionCode(menuItemTable.AVAWHSDispositionCode);
+   
+        //SB INT-10
+        whsWorkCreateProdPut.avaParmAcceptError(menuItemTable.AVAAcceptError);
+        whsWorkCreateProdPut.avaParmQty(pass.lookupNum(#Qty));
+        whsWorkCreateProdPut.avaProdId(pass.lookup(#ProdId));
+        whsWorkCreateProdPut.avaParmWorkMenuItemRecId(menuItemTable.RecId);
+
+        return whsWorkCreateProdPut;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildEndJob</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///  Builds an end production order combobox control on the RF device.
+    /// </summary>
+    /// <param name="_con">
+    ///  Container with built up RF controls.
+    /// </param>
+    /// <param name="_enabled">
+    ///  Determines whether or not the end production order combobox control is enabled.
+    /// </param>
+    /// <param name="_selected">
+    ///  Value selected in the RF device for the end production order parameter.
+    /// </param>
+    /// <returns>
+    ///  Returns container with RF controls.
+    /// </returns>
+    public container buildEndJob(
+                            container   _con,
+                            boolean     _enabled,
+                            str         _selected)
+    {
+        #WHSWorkExecuteControlElements
+        #WHSWorkExecuteDisplayCases
+        #WHSRF
+        #XmlDocumentation
+        #OCCRetryCount
+
+        container ret;
+        int       i;
+        ProdTable prodTable;
+        Qty       totalQty, orderQty;
+        WHSRFMenuItemTable menuItemTable;
+
+        ret = next  buildEndJob(_con, _enabled, _selected);
+
+        if (pass.exists(#ProdId) && pass.lookup(#ProdId) != '')
+        {
+            prodTable     =  ProdTable::find(pass.lookup(#ProdId));
+            menuItemTable =   WHSRFMenuItemTable::find(pass.lookupStr(#MenuItem));
+            orderQty      = pass.lookupNum(#Qty);
+
+            if (menuItemTable.AVAOverproductionLimit == NoYes::Yes)
+            {
+                totalQty = AVATotalRAFedJournalHelper::getTotalRAFQty(prodTable.ProdId) + orderQty;
+
+                if (orderQty && (totalQty >=  prodTable.QtySched) && (conLen(ret) > conLen(_con)))
+                {
+                    return ret;
+                }
+                else if (conLen(ret) > conLen(_con))
+                {
+                    i = conLen(ret);
+
+                    ret = conDel(ret, i, 1);
+                }
+            }
+        }
+        else if (conLen(ret) > conLen(_con))
+        {
+            i = conLen(ret);
+
+            ret = conDel(ret, i, 1);
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_PRA_OutboundFiles</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// SKS_PRA_OutboundFiles for PRA outbound processing
+/// </summary>
+class SKS_PRA_OutboundFiles extends SKS_EB_Batch
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    [SuppressBPWarning('BPCheckNestedLoopinCode','Nested loop of for and while loop cannot be joined.For loop iterator all batches using containers,same container is used in while select.Joining will provide incorrect results and will impact functionality.')]    //TAS_CAR
+    public void run()
+    {
+        Batch bat;
+        SKS_PP_Setup        lSKS_PP_Setup;
+        DataAreaId          loccompany;
+        SKS_EB_CommProcess  locSKS_EB_CommProcess;
+        RefRecId            locRefRecID;
+
+        SKG_BF.Models.PRAOutboundCustomerRequest  PRACustomerReqContract = new SKG_BF.Models.PRAOutboundCustomerRequest();
+        SKS_EB_FileHub fileHub = SKS_EB_FileHub::construct(SKS_BF_BankIntType::BankFabric);
+        //System.Collections.Generic.List<SKG_BF.Models.PRAOutboundCustomer> lstCustomers = new System.Collections.Generic.List<SKG_BF.Models.PRAOutboundCustomer>();
+        SKG_BF.Models.PRAOutboundCustomerResponse PRAOutCustomerResponse = new SKG_BF.Models.PRAOutboundCustomerResponse();
+        
+        SKS_PRA_Queue       lSKS_PRA_Queue, delete_SKS_PRA_Queue;
+        container           PRACompanies;
+        bat = this.parmCurrentBatch();
+        locRefRecID = bat.RecId;
+
+        
+        while select locSKS_EB_CommProcess where locSKS_EB_CommProcess.BatchJobId == locRefRecID
+        {
+            while select crosscompany lSKS_PP_Setup where lSKS_PP_Setup.PRAOutCommID == locSKS_EB_CommProcess.CommID && lSKS_PP_Setup.ModPRA
+            {
+                System.Collections.Generic.List<SKG_BF.Models.PRAOutboundCustomer> lstCustomers = new System.Collections.Generic.List<SKG_BF.Models.PRAOutboundCustomer>();
+                str companyStr = '';
+                container companyCon;
+
+                PRACustomerReqContract.BankFabricCommunicationName = locSKS_EB_CommProcess.BankFabricCommunicationName;
+                PRACustomerReqContract.DNS = SKS_EB_FileHub::getDNS(SKS_BF_BankIntType::BankFabric);
+                PRACustomerReqContract.TASVersion = '';
+                PRACustomerReqContract.SecretName = '';
+                PRACustomerReqContract.RuntimeUrl = '';
+                PRACustomerReqContract.ERPCompany = lSKS_PP_Setup.company();
+
+                changecompany(lSKS_PP_Setup.company())
+                {
+                    PRACompanies = SKS_EB_VirtualCompany::getPRAInvoiceMatchCompanies();
+                }
+
+                for(int i = 1;i <= conLen(PRACompanies);i++)
+                {
+                    loccompany = conPeek(PRACompanies, i);
+
+                    lSKS_PRA_Queue = null;
+
+                    int countRec = 0;
+
+                    changecompany(loccompany)
+                    {
+                        delete_SKS_PRA_Queue = null;
+
+                        while select * from lSKS_PRA_Queue
+                        {
+                            if(conFind(companyCon, loccompany) == 0)
+                            {
+                                companyCon += loccompany;
+                            }
+                            
+                            countRec++;
+
+                            SKG_BF.Models.PRAOutboundCustomer lPRAOutboundCustomer = new SKG_BF.Models.PRAOutboundCustomer();
+
+                            lPRAOutboundCustomer.CustomerNumber = lSKS_PRA_Queue.CustAccount;
+                            this.addPRAAddressDetails(lPRAOutboundCustomer, lSKS_PRA_Queue);
+                            this.addPRAContactDetails(lPRAOutboundCustomer, lSKS_PRA_Queue);
+
+                            if(lSKS_PRA_Queue.Status == SKS_PRA_Status::New)
+                            {
+                                lPRAOutboundCustomer.Action = SKG_BF.Models.PRAOutboundCustomerAction::CreateCustomer;
+                            }
+                            else if(lSKS_PRA_Queue.Status == SKS_PRA_Status::Updated)
+                            {
+                                lPRAOutboundCustomer.Action = SKG_BF.Models.PRAOutboundCustomerAction::UpdateCustomer;
+                            }
+                            else
+                            {
+                                lPRAOutboundCustomer.Action = SKG_BF.Models.PRAOutboundCustomerAction::DeleteCustomer;
+                            }
+
+                            lstCustomers.Add(lPRAOutboundCustomer);
+                        }
+
+                        if(countRec > 0)
+                        {
+                            delete_from delete_SKS_PRA_Queue where delete_SKS_PRA_Queue.DataAreaId == loccompany;
+                        }
+                    }
+                }
+
+                System.Object asObject = lstCustomers;
+
+                int countRecords;
+
+                if(lstCustomers)
+                {
+                    countRecords = lstCustomers.Count;
+                }
+                else
+                {
+                    countRecords = 0;
+                }
+
+                if(countRecords > 0)
+                {
+                    PRACustomerReqContract.PRAOutboundCustomers = asObject;
+                    companyStr = con2Str(companyCon, ',');
+                    info(companyStr + '-');
+                    Info(strFmt('@SKS:SKGPRAConnectBF', countRecords));
+                    PRAOutCustomerResponse = filehub.getAPIPRACustomerOutboundStatus(PRACustomerReqContract);
+
+                    if(PRAOutCustomerResponse.ErrorDetails)
+                    {
+                        throw error(PRAOutCustomerResponse.ErrorDetails);
+                    }
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addPRAAddressDetails</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Inserting Address details
+    /// </summary>
+    /// <param name = "_PRAOutCustomer">_PRAOutCustomer</param>
+    /// <param name = "_SKS_PRA_Queue">_SKS_PRA_Queue</param>
+    private void addPRAAddressDetails(SKG_BF.Models.PRAOutboundCustomer _PRAOutCustomer, SKS_PRA_Queue _SKS_PRA_Queue)
+    {
+        CustTable               custTable;
+        DirPartyTable           dirPartyTable;
+        DirPartyLocation        dirPartyLocation;
+        LogisticsLocation       logisticsLocation;
+        LogisticsPostalAddress  locLogisticsPostalAddress;
+        DirOrganization         dirOrganization;
+        TaxRegistration         taxRegistration;
+
+        changecompany(_SKS_PRA_Queue.Company)
+        {
+            custTable = custTable::findByCompany(_SKS_PRA_Queue.Company, _SKS_PRA_Queue.CustAccount);
+
+            select firstonly dirPartyTable where dirPartyTable.RecId == custTable.Party;
+            select firstonly dirOrganization where dirOrganization.RecId == custTable.Party;
+
+            if(dirPartyTable.Name)
+            {
+                _PRAOutCustomer.Name = dirPartyTable.Name;
+            }
+
+            if(dirOrganization.OrgNumber)
+            {
+                _PRAOutCustomer.OrganizationNumber = dirOrganization.OrgNumber;
+            }
+
+            Select firstonly Party, IsPostalAddress, IsPrimary, RecId from dirPartyLocation
+                where dirPartyLocation.Party == custTable.Party
+                    && dirPartyLocation.IsPostalAddress == NoYes::Yes
+                    && dirPartyLocation.IsPrimary == NoYes::Yes
+                join RecId, LocationId, Description from logisticsLocation
+                    where logisticsLocation.RecId == dirPartyLocation.Location;
+
+            select firstonly * from locLogisticsPostalAddress
+                    where locLogisticsPostalAddress.Location == logisticsLocation.Recid;
+
+            if(locLogisticsPostalAddress)
+            {
+                _PRAOutCustomer.Street = locLogisticsPostalAddress.Street;
+                _PRAOutCustomer.City = locLogisticsPostalAddress.City;
+                _PRAOutCustomer.Country = LogisticsAddressCountryRegion::findByISOCode(locLogisticsPostalAddress.CountryRegionId).displayName();
+                _PRAOutCustomer.PostalCode = locLogisticsPostalAddress.ZipCode;
+                _PRAOutCustomer.State = locLogisticsPostalAddress.State;
+            }
+
+            select firstonly * from taxRegistration
+                    where taxRegistration.DirPartyLocation == dirPartyLocation.Recid;
+
+            if(taxRegistration.RegistrationNumber)
+            {
+                _PRAOutCustomer.TaxRegistrationNumber = taxRegistration.RegistrationNumber;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addPRAContactDetails</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Inserting contact info details
+    /// </summary>
+    /// <param name = "_PRAOutCustomer">_PRAOutCustomer</param>
+    /// <param name = "_SKS_PRA_Queue">_SKS_PRA_Queue</param>
+    private void addPRAContactDetails(SKG_BF.Models.PRAOutboundCustomer _PRAOutCustomer, SKS_PRA_Queue _SKS_PRA_Queue)
+    {
+        CustTable               custTable;
+        DirPartyContactInfoview     mDirPartyContactInfoview;
+
+        changecompany(_SKS_PRA_Queue.Company)
+        {
+            custTable = custTable::findByCompany(_SKS_PRA_Queue.Company, _SKS_PRA_Queue.CustAccount);
+
+            select firstonly LocationName, Locator from mDirPartyContactInfoview
+                where mDirPartyContactInfoview.Party == custTable.Party && mDirPartyContactInfoview.IsPrimary == true
+                    &&  mDirPartyContactInfoview.Type == LogisticsElectronicAddressMethodType::Phone;
+
+            if(mDirPartyContactInfoview.Locator)
+            {
+                _PRAOutCustomer.TelephoneNumber = mDirPartyContactInfoview.Locator;
+            }
+
+            select firstonly LocationName, Locator from mDirPartyContactInfoview
+                where mDirPartyContactInfoview.Party == custTable.Party && mDirPartyContactInfoview.IsPrimary == true
+                    &&  mDirPartyContactInfoview.Type == LogisticsElectronicAddressMethodType::Fax;
+
+            if(mDirPartyContactInfoview.Locator)
+            {
+                _PRAOutCustomer.FaxNumber = mDirPartyContactInfoview.Locator;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>description</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Class description for Outbound class
+    /// </summary>
+    /// <returns>True</returns>
+    static client server ClassDescription description()
+    {
+        return '@SKS:SKGPRAOutboundClassDesc';
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canRunInNewSession</Name>
+				<Source><![CDATA[
+    protected boolean canRunInNewSession()
+    {
+        boolean ret;
+    
+        ret = super();
+    
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,390 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAPurchaseOrderLineService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The purchase order line service <c>AVAPurchaseOrderLineService</c>
+/// </summary>
+class AVAPurchaseOrderLineService extends SysOperationServiceBase
+{
+    public AVAFileReaderExcel   fileReader;
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getFileStorage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get file storage 
+    /// </summary>
+    /// <returns>AVAAzureSMBFileStorageHandler</returns>
+    public AVAAzureSMBFileStorageHandler getFileStorage()
+    {
+        AVAAzureSMBFileStorageHandler      azureFileStorageProcessor;
+        AVACommodityServiceErrorHandler    errorHandler  = new AVACommodityServiceErrorHandler(AVAProcessType::POLine);
+        AVACommodityPricingSetup		    systemParameters = AVACommodityPricingSetup::find();
+
+
+        #OCCRetryCount
+
+        try
+        {
+            azureFileStorageProcessor   = new AVAAzureSMBFileStorageHandler();
+            azureFileStorageProcessor.parmAccountName(systemParameters.AzureStorageAccount);
+            azureFileStorageProcessor.parmAccountKey(systemParameters.AzureAccessKey);
+            azureFileStorageProcessor.parmFileShareName(systemParameters.InboundPOLineFileShareName);
+            azureFileStorageProcessor.parmDestinationFileShareName(systemParameters.InboundPOLineMoveFileShareName);
+            azureFileStorageProcessor.parmErrorFileShareName(systemParameters.InboundPOLineErrorFileShareName);
+            azureFileStorageProcessor.openConnection();
+            azureFileStorageProcessor.resetToRootDirectory();
+            azureFileStorageProcessor.resetToRootDirectoryDest();
+            azureFileStorageProcessor.resetToRootErrorDirectoryDest();
+        }
+        catch (Exception::CLRError)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:PurchaseOrderLineDataProcessCancelled");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+        }
+
+        if (errorHandler.isError())
+        {
+            errorHandler.write();
+        }
+
+        return azureFileStorageProcessor;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    public void processOperation()
+    {
+        this.processFile();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVAPurchaseOrderLineService construct()
+    {
+        return new AVAPurchaseOrderLineService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>importPOLines</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Import PO lines 
+    /// </summary>
+    /// <param name = "_purchPurchaseOrderLineV2Entity">_purchPurchaseOrderLineV2Entity</param>
+    public void importPOLines(PurchPurchaseOrderLineV2Entity _purchPurchaseOrderLineV2Entity)
+    {
+        PurchPurchaseOrderLineV2Entity   purchPurchaseOrderLineV2Entity = _purchPurchaseOrderLineV2Entity;
+        PurchLine                        purchLine;
+        #AVAPOLines
+
+        purchPurchaseOrderLineV2Entity.AccountingDistributionTemplateName = (fileReader.getColumnIdByName(#ACCOUNTINGDISTRIBUTIONTEMPLATENAME) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ACCOUNTINGDISTRIBUTIONTEMPLATENAME)) : purchPurchaseOrderLineV2Entity.AccountingDistributionTemplateName;
+        purchPurchaseOrderLineV2Entity.AllowedOverdeliveryPercentage = (fileReader.getColumnIdByName(#ALLOWEDOVERDELIVERYPERCENTAGE) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#ALLOWEDOVERDELIVERYPERCENTAGE)) : purchPurchaseOrderLineV2Entity.AllowedOverdeliveryPercentage;
+        purchPurchaseOrderLineV2Entity.AllowedUnderdeliveryPercentage = (fileReader.getColumnIdByName(#ALLOWEDUNDERDELIVERYPERCENTAGE) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#ALLOWEDUNDERDELIVERYPERCENTAGE)) : purchPurchaseOrderLineV2Entity.AllowedUnderdeliveryPercentage;
+        purchPurchaseOrderLineV2Entity.AVACOMMODITYPRICING = (fileReader.getColumnIdByName(#AVACOMMODITYPRICING) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#AVACOMMODITYPRICING), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.AVACOMMODITYPRICING;
+        purchPurchaseOrderLineV2Entity.Barcode = (fileReader.getColumnIdByName(#BARCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#BARCODE)) : purchPurchaseOrderLineV2Entity.Barcode;
+        purchPurchaseOrderLineV2Entity.BarCodeSetupId = (fileReader.getColumnIdByName(#BARCODESETUPID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#BARCODESETUPID)) : purchPurchaseOrderLineV2Entity.BarCodeSetupId;
+        purchPurchaseOrderLineV2Entity.BOMID = (fileReader.getColumnIdByName(#BOMID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#BOMID)) : purchPurchaseOrderLineV2Entity.BOMID;
+        purchPurchaseOrderLineV2Entity.BudgetReservationDocumentNumber = (fileReader.getColumnIdByName(#BUDGETRESERVATIONDOCUMENTNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#BUDGETRESERVATIONDOCUMENTNUMBER)) : purchPurchaseOrderLineV2Entity.BudgetReservationDocumentNumber;
+        purchPurchaseOrderLineV2Entity.BudgetReservationLineNumber = (fileReader.getColumnIdByName(#BUDGETRESERVATIONLINENUMBER) != 0) ? fileReader.getIntByIndex(fileReader.getColumnIdByName(#BUDGETRESERVATIONLINENUMBER)) : purchPurchaseOrderLineV2Entity.BudgetReservationLineNumber;
+        purchPurchaseOrderLineV2Entity.CalculateLineAmount = (fileReader.getColumnIdByName(#CALCULATELINEAMOUNT) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#CALCULATELINEAMOUNT), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.CalculateLineAmount;
+        purchPurchaseOrderLineV2Entity.ConfirmedDeliveryDate = (fileReader.getColumnIdByName(#CONFIRMEDDELIVERYDATE) != 0) ? fileReader.getDateByIndex(fileReader.getColumnIdByName(#CONFIRMEDDELIVERYDATE)) : purchPurchaseOrderLineV2Entity.ConfirmedDeliveryDate;
+        purchPurchaseOrderLineV2Entity.ConfirmedShippingDate = (fileReader.getColumnIdByName(#CONFIRMEDSHIPPINGDATE) != 0) ? fileReader.getDateByIndex(fileReader.getColumnIdByName(#CONFIRMEDSHIPPINGDATE)) : purchPurchaseOrderLineV2Entity.ConfirmedShippingDate;
+        purchPurchaseOrderLineV2Entity.CustomerReference = (fileReader.getColumnIdByName(#CUSTOMERREFERENCE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#CUSTOMERREFERENCE)) : purchPurchaseOrderLineV2Entity.CustomerReference;
+        purchPurchaseOrderLineV2Entity.CustomerRequisitionNumber = (fileReader.getColumnIdByName(#CUSTOMERREQUISITIONNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#CUSTOMERREQUISITIONNUMBER)) : purchPurchaseOrderLineV2Entity.CustomerRequisitionNumber;
+        purchPurchaseOrderLineV2Entity.DefaultLedgerDimensionDisplayValue = (fileReader.getColumnIdByName(#DEFAULTLEDGERDIMENSIONDISPLAYVALUE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DEFAULTLEDGERDIMENSIONDISPLAYVALUE)) : purchPurchaseOrderLineV2Entity.DefaultLedgerDimensionDisplayValue;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressCity = (fileReader.getColumnIdByName(#DELIVERYADDRESSCITY) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSCITY)) : purchPurchaseOrderLineV2Entity.DeliveryAddressCity;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressCountryRegionId = (fileReader.getColumnIdByName(#DELIVERYADDRESSCOUNTRYREGIONID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSCOUNTRYREGIONID)) : purchPurchaseOrderLineV2Entity.DeliveryAddressCountryRegionId;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressCountryRegionISOCode = (fileReader.getColumnIdByName(#DELIVERYADDRESSCOUNTRYREGIONISOCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSCOUNTRYREGIONISOCODE)) : purchPurchaseOrderLineV2Entity.DeliveryAddressCountryRegionISOCode;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressCountyId = (fileReader.getColumnIdByName(#DELIVERYADDRESSCOUNTYID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSCOUNTYID)) : purchPurchaseOrderLineV2Entity.DeliveryAddressCountyId;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressDescription = (fileReader.getColumnIdByName(#DELIVERYADDRESSDESCRIPTION) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSDESCRIPTION)) : purchPurchaseOrderLineV2Entity.DeliveryAddressDescription;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressDistrictName = (fileReader.getColumnIdByName(#DELIVERYADDRESSDISTRICTNAME) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSDISTRICTNAME)) : purchPurchaseOrderLineV2Entity.DeliveryAddressDistrictName;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressDunsNumber = (fileReader.getColumnIdByName(#DELIVERYADDRESSDUNSNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSDUNSNUMBER)) : purchPurchaseOrderLineV2Entity.DeliveryAddressDunsNumber;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressLatitude = (fileReader.getColumnIdByName(#DELIVERYADDRESSLATITUDE) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSLATITUDE)) : purchPurchaseOrderLineV2Entity.DeliveryAddressLatitude;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressLocationId = (fileReader.getColumnIdByName(#DELIVERYADDRESSLOCATIONID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSLOCATIONID)) : purchPurchaseOrderLineV2Entity.DeliveryAddressLocationId;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressLongitude = (fileReader.getColumnIdByName(#DELIVERYADDRESSLONGITUDE) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSLONGITUDE)) : purchPurchaseOrderLineV2Entity.DeliveryAddressLongitude;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressName = (fileReader.getColumnIdByName(#DELIVERYADDRESSNAME) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSNAME)) : purchPurchaseOrderLineV2Entity.DeliveryAddressName;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressPostBox = (fileReader.getColumnIdByName(#DELIVERYADDRESSPOSTBOX) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSPOSTBOX)) : purchPurchaseOrderLineV2Entity.DeliveryAddressPostBox;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressStateId = (fileReader.getColumnIdByName(#DELIVERYADDRESSSTATEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSSTATEID)) : purchPurchaseOrderLineV2Entity.DeliveryAddressStateId;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressStreet = (fileReader.getColumnIdByName(#DELIVERYADDRESSSTREET) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSSTREET)) : purchPurchaseOrderLineV2Entity.DeliveryAddressStreet;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressStreetNumber = (fileReader.getColumnIdByName(#DELIVERYADDRESSSTREETNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSSTREETNUMBER)) : purchPurchaseOrderLineV2Entity.DeliveryAddressStreetNumber;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressTimeZone = (fileReader.getColumnIdByName(#DELIVERYADDRESSTIMEZONE) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#DELIVERYADDRESSTIMEZONE), enumNum(Timezone)) : purchPurchaseOrderLineV2Entity.DeliveryAddressTimeZone;
+        purchPurchaseOrderLineV2Entity.DeliveryAddressZipCode = (fileReader.getColumnIdByName(#DELIVERYADDRESSZIPCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYADDRESSZIPCODE)) : purchPurchaseOrderLineV2Entity.DeliveryAddressZipCode;
+        purchPurchaseOrderLineV2Entity.DeliveryBuildingCompliment = (fileReader.getColumnIdByName(#DELIVERYBUILDINGCOMPLIMENT) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DELIVERYBUILDINGCOMPLIMENT)) : purchPurchaseOrderLineV2Entity.DeliveryBuildingCompliment;
+        purchPurchaseOrderLineV2Entity.ExternalItemNumber = (fileReader.getColumnIdByName(#EXTERNALITEMNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#EXTERNALITEMNUMBER)) : purchPurchaseOrderLineV2Entity.ExternalItemNumber;
+        purchPurchaseOrderLineV2Entity.FixedAssetGroupId = (fileReader.getColumnIdByName(#FIXEDASSETGROUPID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#FIXEDASSETGROUPID)) : purchPurchaseOrderLineV2Entity.FixedAssetGroupId;
+        purchPurchaseOrderLineV2Entity.FixedAssetNumber = (fileReader.getColumnIdByName(#FIXEDASSETNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#FIXEDASSETNUMBER)) : purchPurchaseOrderLineV2Entity.FixedAssetNumber;
+        purchPurchaseOrderLineV2Entity.FixedAssetTransactionType = (fileReader.getColumnIdByName(#FIXEDASSETTRANSACTIONTYPE) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#FIXEDASSETTRANSACTIONTYPE), enumNum(AssetTransTypePurch)) : purchPurchaseOrderLineV2Entity.FixedAssetTransactionType;
+        purchPurchaseOrderLineV2Entity.FixedAssetValueModelId = (fileReader.getColumnIdByName(#FIXEDASSETVALUEMODELID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#FIXEDASSETVALUEMODELID)) : purchPurchaseOrderLineV2Entity.FixedAssetValueModelId;
+        purchPurchaseOrderLineV2Entity.FixedPriceCharges = (fileReader.getColumnIdByName(#FIXEDPRICECHARGES) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#FIXEDPRICECHARGES)) : purchPurchaseOrderLineV2Entity.FixedPriceCharges;
+        purchPurchaseOrderLineV2Entity.IntrastatCommodityCode = (fileReader.getColumnIdByName(#INTRASTATCOMMODITYCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#INTRASTATCOMMODITYCODE)) : purchPurchaseOrderLineV2Entity.IntrastatCommodityCode;
+        purchPurchaseOrderLineV2Entity.IntrastatPortId = (fileReader.getColumnIdByName(#INTRASTATPORTID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#INTRASTATPORTID)) : purchPurchaseOrderLineV2Entity.IntrastatPortId;
+        purchPurchaseOrderLineV2Entity.IntrastatStatisticsProcedureCode = (fileReader.getColumnIdByName(#INTRASTATSTATISTICSPROCEDURECODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#INTRASTATSTATISTICSPROCEDURECODE)) : purchPurchaseOrderLineV2Entity.IntrastatStatisticsProcedureCode;
+        purchPurchaseOrderLineV2Entity.IntrastatTransactionCode = (fileReader.getColumnIdByName(#INTRASTATTRANSACTIONCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#INTRASTATTRANSACTIONCODE)) : purchPurchaseOrderLineV2Entity.IntrastatTransactionCode;
+        purchPurchaseOrderLineV2Entity.IntrastatTransportModeCode = (fileReader.getColumnIdByName(#INTRASTATTRANSPORTMODECODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#INTRASTATTRANSPORTMODECODE)) : purchPurchaseOrderLineV2Entity.IntrastatTransportModeCode;
+        purchPurchaseOrderLineV2Entity.IsDeliveryAddressOrderSpecific = (fileReader.getColumnIdByName(#ISDELIVERYADDRESSORDERSPECIFIC) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISDELIVERYADDRESSORDERSPECIFIC), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.IsDeliveryAddressOrderSpecific;
+        purchPurchaseOrderLineV2Entity.IsDeliveryAddressPrivate = (fileReader.getColumnIdByName(#ISDELIVERYADDRESSPRIVATE) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISDELIVERYADDRESSPRIVATE), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.IsDeliveryAddressPrivate;
+        purchPurchaseOrderLineV2Entity.IsIntrastatTriangularDeal = (fileReader.getColumnIdByName(#ISINTRASTATTRIANGULARDEAL) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISINTRASTATTRIANGULARDEAL), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.IsIntrastatTriangularDeal;
+        purchPurchaseOrderLineV2Entity.IsLineStopped = (fileReader.getColumnIdByName(#ISLINESTOPPED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISLINESTOPPED), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.IsLineStopped;
+        purchPurchaseOrderLineV2Entity.IsNewFixedAsset = (fileReader.getColumnIdByName(#ISNEWFIXEDASSET) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISNEWFIXEDASSET), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.IsNewFixedAsset;
+        purchPurchaseOrderLineV2Entity.IsPartialDeliveryPrevented = (fileReader.getColumnIdByName(#ISPARTIALDELIVERYPREVENTED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISPARTIALDELIVERYPREVENTED), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.IsPartialDeliveryPrevented;
+        purchPurchaseOrderLineV2Entity.IsProjectPayWhenPaid = (fileReader.getColumnIdByName(#ISPROJECTPAYWHENPAID) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISPROJECTPAYWHENPAID), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.IsProjectPayWhenPaid;
+        purchPurchaseOrderLineV2Entity.IsTax1099GTradeOrBusinessIncome = (fileReader.getColumnIdByName(#ISTAX1099GTRADEORBUSINESSINCOME) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISTAX1099GTRADEORBUSINESSINCOME), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.IsTax1099GTradeOrBusinessIncome;
+        purchPurchaseOrderLineV2Entity.IsTax1099SPropertyOrServices = (fileReader.getColumnIdByName(#ISTAX1099SPROPERTYORSERVICES) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISTAX1099SPROPERTYORSERVICES), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.IsTax1099SPropertyOrServices;
+        purchPurchaseOrderLineV2Entity.ItemBatchNumber = (fileReader.getColumnIdByName(#ITEMBATCHNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ITEMBATCHNUMBER)) : purchPurchaseOrderLineV2Entity.ItemBatchNumber;
+        purchPurchaseOrderLineV2Entity.ItemWithholdingTaxGroupCode = (fileReader.getColumnIdByName(#ITEMWITHHOLDINGTAXGROUPCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ITEMWITHHOLDINGTAXGROUPCODE)) : purchPurchaseOrderLineV2Entity.ItemWithholdingTaxGroupCode;
+        purchPurchaseOrderLineV2Entity.LineAmount = (fileReader.getColumnIdByName(#LINEAMOUNT) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#LINEAMOUNT)) : purchPurchaseOrderLineV2Entity.LineAmount;
+        purchPurchaseOrderLineV2Entity.LineDescription = (fileReader.getColumnIdByName(#LINEDESCRIPTION) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#LINEDESCRIPTION)) : purchPurchaseOrderLineV2Entity.LineDescription;
+        purchPurchaseOrderLineV2Entity.LineDiscountAmount = (fileReader.getColumnIdByName(#LINEDISCOUNTAMOUNT) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#LINEDISCOUNTAMOUNT)) : purchPurchaseOrderLineV2Entity.LineDiscountAmount;
+        purchPurchaseOrderLineV2Entity.LineDiscountPercentage = (fileReader.getColumnIdByName(#LINEDISCOUNTPERCENTAGE) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#LINEDISCOUNTPERCENTAGE)) : purchPurchaseOrderLineV2Entity.LineDiscountPercentage;
+        purchPurchaseOrderLineV2Entity.MainAccountIdDisplayValue = (fileReader.getColumnIdByName(#MAINACCOUNTIDDISPLAYVALUE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#MAINACCOUNTIDDISPLAYVALUE)) : purchPurchaseOrderLineV2Entity.MainAccountIdDisplayValue;
+        purchPurchaseOrderLineV2Entity.MultilineDiscountAmount = (fileReader.getColumnIdByName(#MULTILINEDISCOUNTAMOUNT) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#MULTILINEDISCOUNTAMOUNT)) : purchPurchaseOrderLineV2Entity.MultilineDiscountAmount;
+        purchPurchaseOrderLineV2Entity.MultilineDiscountPercentage = (fileReader.getColumnIdByName(#MULTILINEDISCOUNTPERCENTAGE) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#MULTILINEDISCOUNTPERCENTAGE)) : purchPurchaseOrderLineV2Entity.MultilineDiscountPercentage;
+        purchPurchaseOrderLineV2Entity.OrderedCatchWeightQuantity = (fileReader.getColumnIdByName(#ORDEREDCATCHWEIGHTQUANTITY) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#ORDEREDCATCHWEIGHTQUANTITY)) : purchPurchaseOrderLineV2Entity.OrderedCatchWeightQuantity;
+        purchPurchaseOrderLineV2Entity.OrderedInventoryStatusId = (fileReader.getColumnIdByName(#ORDEREDINVENTORYSTATUSID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ORDEREDINVENTORYSTATUSID)) : purchPurchaseOrderLineV2Entity.OrderedInventoryStatusId;
+        purchPurchaseOrderLineV2Entity.OrderedPurchaseQuantity = (fileReader.getColumnIdByName(#ORDEREDPURCHASEQUANTITY) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#ORDEREDPURCHASEQUANTITY)) : purchPurchaseOrderLineV2Entity.OrderedPurchaseQuantity;
+        purchPurchaseOrderLineV2Entity.OriginCountryRegionId = (fileReader.getColumnIdByName(#ORIGINCOUNTRYREGIONID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ORIGINCOUNTRYREGIONID)) : purchPurchaseOrderLineV2Entity.OriginCountryRegionId;
+        purchPurchaseOrderLineV2Entity.OriginStateId = (fileReader.getColumnIdByName(#ORIGINSTATEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ORIGINSTATEID)) : purchPurchaseOrderLineV2Entity.OriginStateId;
+        purchPurchaseOrderLineV2Entity.OverrideSalesTax = (fileReader.getColumnIdByName(#OVERRIDESALESTAX) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#OVERRIDESALESTAX), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.OverrideSalesTax;
+        purchPurchaseOrderLineV2Entity.PlanningPriority = (fileReader.getColumnIdByName(#PLANNINGPRIORITY) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#PLANNINGPRIORITY)) : purchPurchaseOrderLineV2Entity.PlanningPriority;
+        purchPurchaseOrderLineV2Entity.ProcurementProductCategoryName = (fileReader.getColumnIdByName(#PROCUREMENTPRODUCTCATEGORYNAME) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PROCUREMENTPRODUCTCATEGORYNAME)) : purchPurchaseOrderLineV2Entity.ProcurementProductCategoryName;
+        purchPurchaseOrderLineV2Entity.ProductColorId = (fileReader.getColumnIdByName(#PRODUCTCOLORID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTCOLORID)) : purchPurchaseOrderLineV2Entity.ProductColorId;
+        purchPurchaseOrderLineV2Entity.ProductConfigurationId = (fileReader.getColumnIdByName(#PRODUCTCONFIGURATIONID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTCONFIGURATIONID)) : purchPurchaseOrderLineV2Entity.ProductConfigurationId;
+        purchPurchaseOrderLineV2Entity.ProductSizeId = (fileReader.getColumnIdByName(#PRODUCTSIZEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTSIZEID)) : purchPurchaseOrderLineV2Entity.ProductSizeId;
+        purchPurchaseOrderLineV2Entity.ProductStyleId = (fileReader.getColumnIdByName(#PRODUCTSTYLEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTSTYLEID)) : purchPurchaseOrderLineV2Entity.ProductStyleId;
+        purchPurchaseOrderLineV2Entity.ProductVersionId = (fileReader.getColumnIdByName(#PRODUCTVERSIONID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTVERSIONID)) : purchPurchaseOrderLineV2Entity.ProductVersionId;
+        purchPurchaseOrderLineV2Entity.ProjectActivityNumber = (fileReader.getColumnIdByName(#PROJECTACTIVITYNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PROJECTACTIVITYNUMBER)) : purchPurchaseOrderLineV2Entity.ProjectActivityNumber;
+        purchPurchaseOrderLineV2Entity.ProjectCategoryId = (fileReader.getColumnIdByName(#PROJECTCATEGORYID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PROJECTCATEGORYID)) : purchPurchaseOrderLineV2Entity.ProjectCategoryId;
+        purchPurchaseOrderLineV2Entity.ProjectId = (fileReader.getColumnIdByName(#PROJECTID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PROJECTID)) : purchPurchaseOrderLineV2Entity.ProjectId;
+        purchPurchaseOrderLineV2Entity.ProjectLinePropertyId = (fileReader.getColumnIdByName(#PROJECTLINEPROPERTYID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PROJECTLINEPROPERTYID)) : purchPurchaseOrderLineV2Entity.ProjectLinePropertyId;
+        purchPurchaseOrderLineV2Entity.ProjectSalesCurrencyCode = (fileReader.getColumnIdByName(#PROJECTSALESCURRENCYCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PROJECTSALESCURRENCYCODE)) : purchPurchaseOrderLineV2Entity.ProjectSalesCurrencyCode;
+        purchPurchaseOrderLineV2Entity.ProjectSalesPrice = (fileReader.getColumnIdByName(#PROJECTSALESPRICE) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#PROJECTSALESPRICE)) : purchPurchaseOrderLineV2Entity.ProjectSalesPrice;
+        purchPurchaseOrderLineV2Entity.ProjectSalesUnitSymbol = (fileReader.getColumnIdByName(#PROJECTSALESUNITSYMBOL) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PROJECTSALESUNITSYMBOL)) : purchPurchaseOrderLineV2Entity.ProjectSalesUnitSymbol;
+        purchPurchaseOrderLineV2Entity.ProjectTaxGroupCode = (fileReader.getColumnIdByName(#PROJECTTAXGROUPCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PROJECTTAXGROUPCODE)) : purchPurchaseOrderLineV2Entity.ProjectTaxGroupCode;
+        purchPurchaseOrderLineV2Entity.ProjectTaxItemGroupCode = (fileReader.getColumnIdByName(#PROJECTTAXITEMGROUPCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PROJECTTAXITEMGROUPCODE)) : purchPurchaseOrderLineV2Entity.ProjectTaxItemGroupCode;
+        purchPurchaseOrderLineV2Entity.ProjectWorkerPersonnelNumber = (fileReader.getColumnIdByName(#PROJECTWORKERPERSONNELNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PROJECTWORKERPERSONNELNUMBER)) : purchPurchaseOrderLineV2Entity.ProjectWorkerPersonnelNumber;
+        purchPurchaseOrderLineV2Entity.PurchasePrice = (fileReader.getColumnIdByName(#PURCHASEPRICE) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#PURCHASEPRICE)) : purchPurchaseOrderLineV2Entity.PurchasePrice;
+        purchPurchaseOrderLineV2Entity.PurchasePriceQuantity = (fileReader.getColumnIdByName(#PURCHASEPRICEQUANTITY) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#PURCHASEPRICEQUANTITY)) : purchPurchaseOrderLineV2Entity.PurchasePriceQuantity;
+        purchPurchaseOrderLineV2Entity.PurchaseRebateVendorGroupId = (fileReader.getColumnIdByName(#PURCHASEREBATEVENDORGROUPID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PURCHASEREBATEVENDORGROUPID)) : purchPurchaseOrderLineV2Entity.PurchaseRebateVendorGroupId;
+        purchPurchaseOrderLineV2Entity.PurchaseUnitSymbol = (fileReader.getColumnIdByName(#PURCHASEUNITSYMBOL) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PURCHASEUNITSYMBOL)) : purchPurchaseOrderLineV2Entity.PurchaseUnitSymbol;
+        purchPurchaseOrderLineV2Entity.ReceivingSiteId = (fileReader.getColumnIdByName(#RECEIVINGSITEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#RECEIVINGSITEID)) : purchPurchaseOrderLineV2Entity.ReceivingSiteId;
+        purchPurchaseOrderLineV2Entity.ReceivingWarehouseId = (fileReader.getColumnIdByName(#RECEIVINGWAREHOUSEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#RECEIVINGWAREHOUSEID)) : purchPurchaseOrderLineV2Entity.ReceivingWarehouseId;
+        purchPurchaseOrderLineV2Entity.ReceivingWarehouseLocationId = (fileReader.getColumnIdByName(#RECEIVINGWAREHOUSELOCATIONID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#RECEIVINGWAREHOUSELOCATIONID)) : purchPurchaseOrderLineV2Entity.ReceivingWarehouseLocationId;
+        purchPurchaseOrderLineV2Entity.RequestedDeliveryDate = (fileReader.getColumnIdByName(#REQUESTEDDELIVERYDATE) != 0) ? fileReader.getDateByIndex(fileReader.getColumnIdByName(#REQUESTEDDELIVERYDATE)) : purchPurchaseOrderLineV2Entity.RequestedDeliveryDate;
+        purchPurchaseOrderLineV2Entity.RequestedShippingDate = (fileReader.getColumnIdByName(#REQUESTEDSHIPPINGDATE) != 0) ? fileReader.getDateByIndex(fileReader.getColumnIdByName(#REQUESTEDSHIPPINGDATE)) : purchPurchaseOrderLineV2Entity.RequestedShippingDate;
+        purchPurchaseOrderLineV2Entity.RequesterPersonnelNumber = (fileReader.getColumnIdByName(#REQUESTERPERSONNELNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#REQUESTERPERSONNELNUMBER)) : purchPurchaseOrderLineV2Entity.RequesterPersonnelNumber;
+        purchPurchaseOrderLineV2Entity.RetailProductVariantNumber = (fileReader.getColumnIdByName(#RETAILPRODUCTVARIANTNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#RETAILPRODUCTVARIANTNUMBER)) : purchPurchaseOrderLineV2Entity.RetailProductVariantNumber;
+        purchPurchaseOrderLineV2Entity.RouteId = (fileReader.getColumnIdByName(#ROUTEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ROUTEID)) : purchPurchaseOrderLineV2Entity.RouteId;
+        purchPurchaseOrderLineV2Entity.SalesTaxGroupCode = (fileReader.getColumnIdByName(#SALESTAXGROUPCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#SALESTAXGROUPCODE)) : purchPurchaseOrderLineV2Entity.SalesTaxGroupCode;
+        purchPurchaseOrderLineV2Entity.SalesTaxItemGroupCode = (fileReader.getColumnIdByName(#SALESTAXITEMGROUPCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#SALESTAXITEMGROUPCODE)) : purchPurchaseOrderLineV2Entity.SalesTaxItemGroupCode;
+        purchPurchaseOrderLineV2Entity.SkipCreateAutoCharges = (fileReader.getColumnIdByName(#SKIPCREATEAUTOCHARGES) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#SKIPCREATEAUTOCHARGES), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.SkipCreateAutoCharges;
+        purchPurchaseOrderLineV2Entity.Tax1099Amount = (fileReader.getColumnIdByName(#TAX1099AMOUNT) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#TAX1099AMOUNT)) : purchPurchaseOrderLineV2Entity.Tax1099Amount;
+        purchPurchaseOrderLineV2Entity.Tax1099BoxId = (fileReader.getColumnIdByName(#TAX1099BOXID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#TAX1099BOXID)) : purchPurchaseOrderLineV2Entity.Tax1099BoxId;
+        purchPurchaseOrderLineV2Entity.Tax1099GStateTaxWithheldAmount = (fileReader.getColumnIdByName(#TAX1099GSTATETAXWITHHELDAMOUNT) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#TAX1099GSTATETAXWITHHELDAMOUNT)) : purchPurchaseOrderLineV2Entity.Tax1099GStateTaxWithheldAmount;
+        purchPurchaseOrderLineV2Entity.Tax1099GTaxYear = (fileReader.getColumnIdByName(#TAX1099GTAXYEAR) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#TAX1099GTAXYEAR)) : purchPurchaseOrderLineV2Entity.Tax1099GTaxYear;
+        purchPurchaseOrderLineV2Entity.Tax1099GVendorStateId = (fileReader.getColumnIdByName(#TAX1099GVENDORSTATEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#TAX1099GVENDORSTATEID)) : purchPurchaseOrderLineV2Entity.Tax1099GVendorStateId;
+        purchPurchaseOrderLineV2Entity.Tax1099GVendorStateTaxId = (fileReader.getColumnIdByName(#TAX1099GVENDORSTATETAXID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#TAX1099GVENDORSTATETAXID)) : purchPurchaseOrderLineV2Entity.Tax1099GVendorStateTaxId;
+        purchPurchaseOrderLineV2Entity.Tax1099SAddressOrLegalDescription = (fileReader.getColumnIdByName(#TAX1099SADDRESSORLEGALDESCRIPTION) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#TAX1099SADDRESSORLEGALDESCRIPTION)) : purchPurchaseOrderLineV2Entity.Tax1099SAddressOrLegalDescription;
+        purchPurchaseOrderLineV2Entity.Tax1099SBuyerPartOfRealEstateTaxAmount = (fileReader.getColumnIdByName(#TAX1099SBUYERPARTOFREALESTATETAXAMOUNT) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#TAX1099SBUYERPARTOFREALESTATETAXAMOUNT)) : purchPurchaseOrderLineV2Entity.Tax1099SBuyerPartOfRealEstateTaxAmount;
+        purchPurchaseOrderLineV2Entity.Tax1099SClosingDate = (fileReader.getColumnIdByName(#TAX1099SCLOSINGDATE) != 0) ? fileReader.getDateByIndex(fileReader.getColumnIdByName(#TAX1099SCLOSINGDATE)) : purchPurchaseOrderLineV2Entity.Tax1099SClosingDate;
+        purchPurchaseOrderLineV2Entity.Tax1099StateAmount = (fileReader.getColumnIdByName(#TAX1099STATEAMOUNT) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#TAX1099STATEAMOUNT)) : purchPurchaseOrderLineV2Entity.Tax1099StateAmount;
+        purchPurchaseOrderLineV2Entity.Tax1099StateId = (fileReader.getColumnIdByName(#TAX1099STATEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#TAX1099STATEID)) : purchPurchaseOrderLineV2Entity.Tax1099StateId;
+        purchPurchaseOrderLineV2Entity.Tax1099Type = (fileReader.getColumnIdByName(#TAX1099TYPE) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#TAX1099TYPE), enumNum(Tax1099Type)) : purchPurchaseOrderLineV2Entity.Tax1099Type;
+        purchPurchaseOrderLineV2Entity.UnitWeight = (fileReader.getColumnIdByName(#UNITWEIGHT) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#UNITWEIGHT)) : purchPurchaseOrderLineV2Entity.UnitWeight;
+        purchPurchaseOrderLineV2Entity.VendorInvoiceMatchingPolicy = (fileReader.getColumnIdByName(#VENDORINVOICEMATCHINGPOLICY) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#VENDORINVOICEMATCHINGPOLICY), enumNum(PurchMatchingPolicyOption)) : purchPurchaseOrderLineV2Entity.VendorInvoiceMatchingPolicy;
+        purchPurchaseOrderLineV2Entity.VendorRetentionTermRuleDescription = (fileReader.getColumnIdByName(#VENDORRETENTIONTERMRULEDESCRIPTION) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#VENDORRETENTIONTERMRULEDESCRIPTION)) : purchPurchaseOrderLineV2Entity.VendorRetentionTermRuleDescription;
+        purchPurchaseOrderLineV2Entity.VendorRetentionTermRuleId = (fileReader.getColumnIdByName(#VENDORRETENTIONTERMRULEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#VENDORRETENTIONTERMRULEID)) : purchPurchaseOrderLineV2Entity.VendorRetentionTermRuleId;
+        purchPurchaseOrderLineV2Entity.WillProductReceivingCrossDockProducts = (fileReader.getColumnIdByName(#WILLPRODUCTRECEIVINGCROSSDOCKPRODUCTS) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#WILLPRODUCTRECEIVINGCROSSDOCKPRODUCTS), enumNum(NoYes)) : purchPurchaseOrderLineV2Entity.WillProductReceivingCrossDockProducts;
+        purchPurchaseOrderLineV2Entity.WithholdingTaxGroupCode = (fileReader.getColumnIdByName(#WITHHOLDINGTAXGROUPCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#WITHHOLDINGTAXGROUPCODE)) : purchPurchaseOrderLineV2Entity.WithholdingTaxGroupCode;
+
+
+        select firstonly forupdate purchLine
+            where purchLine.PurchId        == purchPurchaseOrderLineV2Entity.PurchaseOrderNumber
+                && purchLine.LineNumber    == purchPurchaseOrderLineV2Entity.LineNumber;
+
+        if (!purchLine.isPackingSlipOrInvoiceUpdated())
+        {
+            if (purchPurchaseOrderLineV2Entity.validateWrite())
+            {
+                purchPurchaseOrderLineV2Entity.AVAIsConfirmed = NoYes::Yes;
+                purchPurchaseOrderLineV2Entity.update();
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process file 
+    /// </summary>
+    public void processFile()
+    {
+        AVAAzureSMBFileStorageHandler       azureFileStorageProcessor;
+        Filename                            fileName;
+        System.IO.MemoryStream              fileStream;
+        ItemId                              itemId;
+        PurchId                             purchId;
+        LineNum                             lineNumber;
+        InventTable                         inventTable;
+        PurchPurchaseOrderLineV2Entity      purchPurchaseOrderLineV2Entity;
+        System.Uri                          uri;
+        AVACommodityServiceErrorHandler     errorHandler;
+       
+        #OCCRetryCount
+        #AVAPOLines
+
+        azureFileStorageProcessor = this.getFileStorage();
+
+        if (azureFileStorageProcessor)
+        {
+            List list = azureFileStorageProcessor.getFileList();
+            ListEnumerator listEnumerator;
+
+            listEnumerator = list.getEnumerator();
+
+            while (listEnumerator.moveNext())
+            {
+                try
+                {
+                    ttsbegin;
+                    fileName = listEnumerator.current();
+
+                    fileStream = azureFileStorageProcessor.downloadStream(fileName);
+
+                    fileReader = new AVAFileReaderExcel();
+                    errorHandler  = new AVACommodityServiceErrorHandler(AVAProcessType::POLine);
+
+                    uri = azureFileStorageProcessor.parmFilePath();
+
+                    errorHandler.parmFilePath(uri.OriginalString);
+                    errorHandler.parmFileName(fileName);
+
+                    fileReader.openFile(fileStream);
+                    fileReader.readHeaderRow();
+            
+                    while (fileReader.readNextRow())
+                    {
+                       // itemId     = fileReader.getStringByIndex(fileReader.getColumnIdByName(#ITEMNUMBER));
+                        purchId    = fileReader.getStringByIndex(fileReader.getColumnIdByName(#PURCHASEORDERNUMBER));
+                        lineNumber = fileReader.getIntByIndex(fileReader.getColumnIdByName(#LINENUMBER));
+
+                        select firstonly forupdate purchPurchaseOrderLineV2Entity
+                            where //purchPurchaseOrderLineV2Entity.ItemNumber            == itemId
+                                 purchPurchaseOrderLineV2Entity.PurchaseOrderNumber  == purchId
+                                && purchPurchaseOrderLineV2Entity.LineNumber           == lineNumber;
+
+                        if (purchPurchaseOrderLineV2Entity)
+                        {
+                            this.importPOLines(purchPurchaseOrderLineV2Entity);
+                        }
+                        else
+                        {
+                            throw error(strFmt("@AVAExtensions:PurchaseOrderExists", purchId, itemId, lineNumber));
+                        }
+                    }
+
+                    azureFileStorageProcessor.moveFile(fileName);
+                    ttscommit;
+                }
+                catch (Exception::CLRError)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    Error("@AVAExtensions:PurchaseOrderLineDataProcessCancelled");
+                }
+                catch (Exception::PassClrObjectAcrossTiers)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    Error("@AVAExtensions:CLRError");
+                }
+                catch (Exception::UpdateConflict)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    // try to resolve update conflict
+                    if (appl.ttsLevel() == 0)
+                    {
+                        if (xSession::currentRetryCount() >= #RetryNum)
+                        {
+                            throw Exception::UpdateConflictNotRecovered;
+                        }
+                        else
+                        {
+                            retry;
+                        }
+                    }
+                    else
+                    {
+                        throw Exception::UpdateConflict;
+                    }
+                }
+                catch
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                }
+
+                if (errorHandler.isError())
+                {
+                    azureFileStorageProcessor.moveErrorFile(fileName);
+                    errorHandler.write();
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

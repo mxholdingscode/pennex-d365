@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENProdJournalFormTable_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// CoC for the <c>ProdJournalFormTable</c>
+/// </summary>
+[ExtensionOf(classStr(ProdJournalFormTable))]
+final class PENProdJournalFormTable_Extension
+{
+    internal FormFunctionButtonControl   ctrlPENProdRAFJournalReversal;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>parmCtrlPENProdRAFJournalReversal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Getter and setter for the PENProdRAFJournalReversal form control
+    /// </summary>
+    /// <param name = "_ctrlPENProdRAFJournalReversal">PENProdRAFJournalReversal form control to set</param>
+    /// <returns>It returns the PENProdRAFJournalReversal form control</returns>
+    public FormFunctionButtonControl parmCtrlPENProdRAFJournalReversal(FormFunctionButtonControl _ctrlPENProdRAFJournalReversal = ctrlPENProdRAFJournalReversal)
+    {
+        ctrlPENProdRAFJournalReversal = _ctrlPENProdRAFJournalReversal;
+        return ctrlPENProdRAFJournalReversal;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>enableButtonsActive</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Wrapping the <c>enableButtonsActive</c> method, for enabling/ disabling Pennex specific form controls listed below
+    /// 1. PENProdRAFJournalReversal
+    /// </summary>
+    /// <param name = "_enableInfolog">Standard paremeter</param>
+    void enableButtonsActive(boolean _enableInfolog)
+    {
+        next enableButtonsActive(_enableInfolog);
+
+        if (ctrlPENProdRAFJournalReversal)
+        {
+            prodJournalTable    prodJournalTableloc = prodJournalTable;
+            ProdReportedGood    journalQtyGood      = this.sumQtyGoodFromProdJournal_PEN();
+
+            ctrlPENProdRAFJournalReversal.enabled(
+                                    prodJournalTableloc.JournalId
+                                    && prodJournalTableloc.JournalType == ProdJournalType::ReportFinished
+                                    && journalQtyGood > 0
+                                    && prodJournalTableloc.PENReversed == NoYes::No);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>sumQtyGoodFromProdJournal_PEN</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Retrieves the sum of good quantity from the production journal.
+    /// </summary>
+    /// <returns> Returns the good quantity. </returns>
+    internal ProdReportedGood sumQtyGoodFromProdJournal_PEN()
+    {
+        ProdJournalProd prodJournalProd;
+
+        select sum(QtyGood)
+            from prodJournalProd
+            where   prodJournalProd.ProdId    == prodJournalTable.ProdId    &&
+                    prodJournalProd.JournalId == prodJournalTable.JournalId &&
+                    (prodJournalProd.PmfProductType != PmfProductType::By_Product && prodJournalProd.PmfProductType != PmfProductType::Co_Product);
+
+        return prodJournalProd.QtyGood;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

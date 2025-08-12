@@ -1,0 +1,1853 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.CustPaymModeTable_ID(1)
+    #define.BridgingPostingAccountDAVC_ID(2)
+    #define.PaymentAccountDAVC_ID(3)
+    #define.ExportFormat_ID(4)
+    #define.ImportFormat_ID(5)
+    #define.RemittanceFormat_ID(6)
+    #define.ReturnFormat_ID(7)
+    #define.ERFormatMappingTable_ID(8)
+    #define.ERSolutionTable_ID(9)
+    #define.ERVendorTable_ID(10)
+    
+    // Data source buffers
+    CustPaymModeTable m_CustPaymModeTable;
+    CustPaymFormat m_ExportFormat;
+    CustPaymFormat m_ImportFormat;
+    CustPaymFormat m_RemittanceFormat;
+    CustPaymFormat m_ReturnFormat;
+    ERFormatMappingTable m_ERFormatMappingTable;
+    ERSolutionTable m_ERSolutionTable;
+    ERVendorTable m_ERVendorTable;
+    
+    private void validateCountryRegionOnEntityVirtualFields(DataEntityRuntimeContext _entityCtx, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        // Validate country region of entity virtual fields
+        str effectiveEntityCountryRegionCode = _entityCtx.getCustomProperty('__CountryRegionCode__');
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, DimensionAttributeDisplayValue)))
+        {
+            if((effectiveEntityCountryRegionCode != '') && !conFind(['NO'], effectiveEntityCountryRegionCode))
+            {
+                checkFailed(strfmt("@ApplicationPlatform:DataEntitiesCountryRegionFieldError", this.getFieldLabel(tablenum(CustomerPaymentMethodEntity), fieldNum(CustomerPaymentMethodEntity, DimensionAttributeDisplayValue)), effectiveEntityCountryRegionCode));
+                validateFieldFailed = true;
+            }
+        }
+    }
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.validateCountryRegionOnEntityVirtualFields(_entityCtx,_entityCtx.getEntityRecord());
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('CustPaymModeTable'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('ExportFormat'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('ImportFormat'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('RemittanceFormat'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('ReturnFormat'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('ERFormatMappingTable'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('ERSolutionTable'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('ERVendorTable'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS10(ERVendorTable _eRVendorTable, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_eRVendorTable.isFieldSet(fieldnum(ERVendorTable,Url)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _eRVendorTable) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS9(DataEntityRuntimeContext _entityCtx, ERSolutionTable _eRSolutionTable)
+    {
+        ERVendorTable eRVendorTable_ = _entityCtx.getRuntimeContextByName('ERVendorTable').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('ERVendorTable').conflictDetectionInvoked() || eRVendorTable_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_eRSolutionTable.SolutionVendor != eRVendorTable_.RecId)
+            {
+                _eRSolutionTable.SolutionVendor = eRVendorTable_.RecId;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('ERSolutionTable').getDatabaseOperation();
+        CustomerPaymentMethodEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!this.validateDataSourceField(dataSourceDBOperation, 'ERSolutionTable.SolutionVendor', _eRSolutionTable, fieldnum(ERSolutionTable, SolutionVendor), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+        {
+            validationFailed = true;
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS9(ERSolutionTable _eRSolutionTable, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_eRSolutionTable.isFieldSet(fieldnum(ERSolutionTable,Name)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _eRSolutionTable) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS8(DataEntityRuntimeContext _entityCtx, ERFormatMappingTable _eRFormatMappingTable)
+    {
+        ERSolutionTable eRSolutionTable_ = _entityCtx.getRuntimeContextByName('ERSolutionTable').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('ERSolutionTable').conflictDetectionInvoked() || eRSolutionTable_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_eRFormatMappingTable.Solution != eRSolutionTable_.RecId)
+            {
+                _eRFormatMappingTable.Solution = eRSolutionTable_.RecId;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('ERFormatMappingTable').getDatabaseOperation();
+        CustomerPaymentMethodEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!this.validateDataSourceField(dataSourceDBOperation, 'ERFormatMappingTable.Solution', _eRFormatMappingTable, fieldnum(ERFormatMappingTable, Solution), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+        {
+            validationFailed = true;
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS8(ERFormatMappingTable _eRFormatMappingTable, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_eRFormatMappingTable.isFieldSet(fieldnum(ERFormatMappingTable,Name)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _eRFormatMappingTable) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, CustPaymModeTable _custPaymModeTable)
+    {
+        ERFormatMappingTable eRFormatMappingTable_ = _entityCtx.getRuntimeContextByName('ERFormatMappingTable').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('ERFormatMappingTable').conflictDetectionInvoked() || eRFormatMappingTable_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_custPaymModeTable.ERFormatMappingID != eRFormatMappingTable_.RecId)
+            {
+                _custPaymModeTable.ERFormatMappingID = eRFormatMappingTable_.RecId;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('CustPaymModeTable').getDatabaseOperation();
+        CustomerPaymentMethodEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!this.validateDataSourceField(dataSourceDBOperation, 'CustPaymModeTable.ERFormatMappingID', _custPaymModeTable, fieldnum(CustPaymModeTable, ERFormatMappingID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+        {
+            validationFailed = true;
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private void foreignKeyPropagation_DS4(DataEntityRuntimeContext _entityCtx, CustPaymFormat _exportFormat)
+    {
+        CustPaymModeTable custPaymModeTable_ = _entityCtx.getRuntimeContextByName('CustPaymModeTable').getBuffer();
+        // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+        if(_exportFormat.classId != custPaymModeTable_.ClassId)
+        {
+            _exportFormat.classId = custPaymModeTable_.ClassId;
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('ExportFormat').getDatabaseOperation();
+        CustomerPaymentMethodEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!this.validateDataSourceField(dataSourceDBOperation, 'CustPaymFormat.classId', _exportFormat, fieldnum(CustPaymFormat, classId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+        {
+            validationFailed = true;
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS4(CustPaymFormat _exportFormat, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_exportFormat.isFieldSet(fieldnum(CustPaymFormat,className)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _exportFormat) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS5(DataEntityRuntimeContext _entityCtx, CustPaymFormat _importFormat)
+    {
+        CustPaymModeTable custPaymModeTable_ = _entityCtx.getRuntimeContextByName('CustPaymModeTable').getBuffer();
+        // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+        if(_importFormat.classId != custPaymModeTable_.ClassIdIn)
+        {
+            _importFormat.classId = custPaymModeTable_.ClassIdIn;
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('ImportFormat').getDatabaseOperation();
+        CustomerPaymentMethodEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!this.validateDataSourceField(dataSourceDBOperation, 'CustPaymFormat.classId', _importFormat, fieldnum(CustPaymFormat, classId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+        {
+            validationFailed = true;
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS5(CustPaymFormat _importFormat, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_importFormat.isFieldSet(fieldnum(CustPaymFormat,className)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _importFormat) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS6(DataEntityRuntimeContext _entityCtx, CustPaymFormat _remittanceFormat)
+    {
+        CustPaymModeTable custPaymModeTable_ = _entityCtx.getRuntimeContextByName('CustPaymModeTable').getBuffer();
+        // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+        if(_remittanceFormat.classId != custPaymModeTable_.ClassIdRemittance)
+        {
+            _remittanceFormat.classId = custPaymModeTable_.ClassIdRemittance;
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('RemittanceFormat').getDatabaseOperation();
+        CustomerPaymentMethodEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!this.validateDataSourceField(dataSourceDBOperation, 'CustPaymFormat.classId', _remittanceFormat, fieldnum(CustPaymFormat, classId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+        {
+            validationFailed = true;
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS6(CustPaymFormat _remittanceFormat, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_remittanceFormat.isFieldSet(fieldnum(CustPaymFormat,className)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _remittanceFormat) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS7(DataEntityRuntimeContext _entityCtx, CustPaymFormat _returnFormat)
+    {
+        CustPaymModeTable custPaymModeTable_ = _entityCtx.getRuntimeContextByName('CustPaymModeTable').getBuffer();
+        // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+        if(_returnFormat.classId != custPaymModeTable_.ClassIdReturn)
+        {
+            _returnFormat.classId = custPaymModeTable_.ClassIdReturn;
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('ReturnFormat').getDatabaseOperation();
+        CustomerPaymentMethodEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!this.validateDataSourceField(dataSourceDBOperation, 'CustPaymFormat.classId', _returnFormat, fieldnum(CustPaymFormat, classId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+        {
+            validationFailed = true;
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS7(CustPaymFormat _returnFormat, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_returnFormat.isFieldSet(fieldnum(CustPaymFormat,className)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _returnFormat) ? true : false;
+        return rtrn;
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [CustPaymModeTable].
+            {
+                // save/update data sources referenced by [ERFormatMappingTable].
+                {
+                    // save/update data sources referenced by [ERSolutionTable].
+                    {
+                        // handle datasources which are part of extensions and need to be saved before [ERVendorTable]
+                        if(!this.preSaveDataSource(_entityCtx, 'ERVendorTable'))
+                        {
+                            return false;
+                        }
+                        _dataSourceCtx = _entityCtx.getRuntimeContextByName('ERVendorTable');
+                        // propagates foreign key values from referenced data sources which are part of extensions.
+                        this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                        if(this.isAnyFieldSet_DS10(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                        {
+                            // invoke conflict detection for read-only data source.
+                            ERVendorTable resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                            if(!resolvedRecord)
+                            {
+                                ERVendorTable eRVendorTable_ = _dataSourceCtx.getBuffer();
+                                if((eRVendorTable_.Url))
+                                {
+                                    container dataSourceKeys = ["Url"];
+                                    container resolvedRecordValues = [resolvedRecord.Url];
+                                    container dataSourceConflictingValues = [eRVendorTable_.Url];
+                                    str errorMessage = "";
+                                    for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                                    {
+                                        if(conPeek(dataSourceConflictingValues, i))
+                                        {
+                                            errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                        }
+                                    }
+                                    errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                                    checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                                    throw Exception::ViewDataSourceValidation;
+                                }
+                            }
+                            // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                            _dataSourceCtx.setDataSaved(true);
+                        }
+                        // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                        else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                        {
+                            _dataSourceCtx.setDataSaved(true);
+                        }
+                        _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                        // inserts/updates data source [ERVendorTable].
+                        this.saveDataSource(_entityCtx, _dataSourceCtx);
+                        this.postSaveDataSource();
+                    }
+                    // handle datasources which are part of extensions and need to be saved before [ERSolutionTable]
+                    if(!this.preSaveDataSource(_entityCtx, 'ERSolutionTable'))
+                    {
+                        return false;
+                    }
+                    _dataSourceCtx = _entityCtx.getRuntimeContextByName('ERSolutionTable');
+                    // propagates foreign key values from referenced data sources which are part of extensions.
+                    this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                    // propagates foreign key values from referenced data sources.
+                    this.foreignKeyPropagation_DS9(_entityCtx, _dataSourceCtx.getBuffer());
+                    if(this.isAnyFieldSet_DS9(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                    {
+                        // invoke conflict detection for read-only data source.
+                        ERSolutionTable resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                        if(!resolvedRecord)
+                        {
+                            ERSolutionTable eRSolutionTable_ = _dataSourceCtx.getBuffer();
+                            if((eRSolutionTable_.GUID) || (eRSolutionTable_.Name || eRSolutionTable_.SolutionVendor || eRSolutionTable_.DomainId))
+                            {
+                                container dataSourceKeys = ["GUID", "Name", "SolutionVendor", "DomainId"];
+                                container resolvedRecordValues = [resolvedRecord.GUID, resolvedRecord.Name, resolvedRecord.SolutionVendor, resolvedRecord.DomainId];
+                                container dataSourceConflictingValues = [eRSolutionTable_.GUID, eRSolutionTable_.Name, eRSolutionTable_.SolutionVendor, eRSolutionTable_.DomainId];
+                                str errorMessage = "";
+                                for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                                {
+                                    if(conPeek(dataSourceConflictingValues, i))
+                                    {
+                                        errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                    }
+                                }
+                                errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                                checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                                throw Exception::ViewDataSourceValidation;
+                            }
+                        }
+                        // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                        _dataSourceCtx.setDataSaved(true);
+                    }
+                    // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                    {
+                        _dataSourceCtx.setDataSaved(true);
+                    }
+                    _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                    // inserts/updates data source [ERSolutionTable].
+                    this.saveDataSource(_entityCtx, _dataSourceCtx);
+                    this.postSaveDataSource();
+                }
+                // handle datasources which are part of extensions and need to be saved before [ERFormatMappingTable]
+                if(!this.preSaveDataSource(_entityCtx, 'ERFormatMappingTable'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('ERFormatMappingTable');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                // propagates foreign key values from referenced data sources.
+                this.foreignKeyPropagation_DS8(_entityCtx, _dataSourceCtx.getBuffer());
+                if(this.isAnyFieldSet_DS8(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    ERFormatMappingTable resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        ERFormatMappingTable eRFormatMappingTable_ = _dataSourceCtx.getBuffer();
+                        if((eRFormatMappingTable_.GUID) || (eRFormatMappingTable_.Name || eRFormatMappingTable_.Solution))
+                        {
+                            container dataSourceKeys = ["GUID", "Name", "Solution"];
+                            container resolvedRecordValues = [resolvedRecord.GUID, resolvedRecord.Name, resolvedRecord.Solution];
+                            container dataSourceConflictingValues = [eRFormatMappingTable_.GUID, eRFormatMappingTable_.Name, eRFormatMappingTable_.Solution];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [ERFormatMappingTable].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [CustPaymModeTable]
+            if(!this.preSaveDataSource(_entityCtx, 'CustPaymModeTable'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('CustPaymModeTable');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [CustPaymModeTable].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // insert/update data sources that reference [CustPaymModeTable].
+            {
+                // handle datasources which are part of extensions and need to be saved before [ExportFormat]
+                if(!this.preSaveDataSource(_entityCtx, 'ExportFormat'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('ExportFormat');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                // propagates foreign key values from referenced data sources.
+                this.foreignKeyPropagation_DS4(_entityCtx, _dataSourceCtx.getBuffer());
+                if(this.isAnyFieldSet_DS4(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    CustPaymFormat resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        CustPaymFormat exportFormat_ = _dataSourceCtx.getBuffer();
+                        if((exportFormat_.bankFormat || exportFormat_.classId))
+                        {
+                            container dataSourceKeys = ["bankFormat", "classId"];
+                            container resolvedRecordValues = [resolvedRecord.bankFormat, resolvedRecord.classId];
+                            container dataSourceConflictingValues = [exportFormat_.bankFormat, exportFormat_.classId];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [ExportFormat].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            {
+                // handle datasources which are part of extensions and need to be saved before [ImportFormat]
+                if(!this.preSaveDataSource(_entityCtx, 'ImportFormat'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('ImportFormat');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                // propagates foreign key values from referenced data sources.
+                this.foreignKeyPropagation_DS5(_entityCtx, _dataSourceCtx.getBuffer());
+                if(this.isAnyFieldSet_DS5(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    CustPaymFormat resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        CustPaymFormat importFormat_ = _dataSourceCtx.getBuffer();
+                        if((importFormat_.bankFormat || importFormat_.classId))
+                        {
+                            container dataSourceKeys = ["bankFormat", "classId"];
+                            container resolvedRecordValues = [resolvedRecord.bankFormat, resolvedRecord.classId];
+                            container dataSourceConflictingValues = [importFormat_.bankFormat, importFormat_.classId];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [ImportFormat].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            {
+                // handle datasources which are part of extensions and need to be saved before [RemittanceFormat]
+                if(!this.preSaveDataSource(_entityCtx, 'RemittanceFormat'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('RemittanceFormat');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                // propagates foreign key values from referenced data sources.
+                this.foreignKeyPropagation_DS6(_entityCtx, _dataSourceCtx.getBuffer());
+                if(this.isAnyFieldSet_DS6(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    CustPaymFormat resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        CustPaymFormat remittanceFormat_ = _dataSourceCtx.getBuffer();
+                        if((remittanceFormat_.bankFormat || remittanceFormat_.classId))
+                        {
+                            container dataSourceKeys = ["bankFormat", "classId"];
+                            container resolvedRecordValues = [resolvedRecord.bankFormat, resolvedRecord.classId];
+                            container dataSourceConflictingValues = [remittanceFormat_.bankFormat, remittanceFormat_.classId];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [RemittanceFormat].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            {
+                // handle datasources which are part of extensions and need to be saved before [ReturnFormat]
+                if(!this.preSaveDataSource(_entityCtx, 'ReturnFormat'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('ReturnFormat');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                // propagates foreign key values from referenced data sources.
+                this.foreignKeyPropagation_DS7(_entityCtx, _dataSourceCtx.getBuffer());
+                if(this.isAnyFieldSet_DS7(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    CustPaymFormat resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        CustPaymFormat returnFormat_ = _dataSourceCtx.getBuffer();
+                        if((returnFormat_.bankFormat || returnFormat_.classId))
+                        {
+                            container dataSourceKeys = ["bankFormat", "classId"];
+                            container resolvedRecordValues = [resolvedRecord.bankFormat, resolvedRecord.classId];
+                            container dataSourceConflictingValues = [returnFormat_.bankFormat, returnFormat_.classId];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [ReturnFormat].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // deletes data sources that reference [CustPaymModeTable].
+            {
+                // handle datasources which are part of extensions and need to be saved before [ExportFormat]
+                if(!this.preSaveDataSource(_entityCtx, 'ExportFormat'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('ExportFormat');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [ExportFormat].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            {
+                // handle datasources which are part of extensions and need to be saved before [ImportFormat]
+                if(!this.preSaveDataSource(_entityCtx, 'ImportFormat'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('ImportFormat');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [ImportFormat].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            {
+                // handle datasources which are part of extensions and need to be saved before [RemittanceFormat]
+                if(!this.preSaveDataSource(_entityCtx, 'RemittanceFormat'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('RemittanceFormat');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [RemittanceFormat].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            {
+                // handle datasources which are part of extensions and need to be saved before [ReturnFormat]
+                if(!this.preSaveDataSource(_entityCtx, 'ReturnFormat'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('ReturnFormat');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [ReturnFormat].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [CustPaymModeTable]
+            if(!this.preSaveDataSource(_entityCtx, 'CustPaymModeTable'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('CustPaymModeTable');
+            // deletes data source [CustPaymModeTable].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [CustPaymModeTable].
+            {
+                // handle datasources which are part of extensions and need to be saved before [ERFormatMappingTable]
+                if(!this.preSaveDataSource(_entityCtx, 'ERFormatMappingTable'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('ERFormatMappingTable');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [ERFormatMappingTable].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+                // deletes data sources referenced by [ERFormatMappingTable].
+                {
+                    // handle datasources which are part of extensions and need to be saved before [ERSolutionTable]
+                    if(!this.preSaveDataSource(_entityCtx, 'ERSolutionTable'))
+                    {
+                        return false;
+                    }
+                    _dataSourceCtx = _entityCtx.getRuntimeContextByName('ERSolutionTable');
+                    // skips delete operation against read-only data source.
+                    // marks the read-only data source as 'saved' and skips actual delete operation.
+                    _dataSourceCtx.setDataSaved(true);
+                    _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                    // deletes data source [ERSolutionTable].
+                    this.saveDataSource(_entityCtx, _dataSourceCtx);
+                    this.postSaveDataSource();
+                    // deletes data sources referenced by [ERSolutionTable].
+                    {
+                        // handle datasources which are part of extensions and need to be saved before [ERVendorTable]
+                        if(!this.preSaveDataSource(_entityCtx, 'ERVendorTable'))
+                        {
+                            return false;
+                        }
+                        _dataSourceCtx = _entityCtx.getRuntimeContextByName('ERVendorTable');
+                        // skips delete operation against read-only data source.
+                        // marks the read-only data source as 'saved' and skips actual delete operation.
+                        _dataSourceCtx.setDataSaved(true);
+                        _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                        // deletes data source [ERVendorTable].
+                        this.saveDataSource(_entityCtx, _dataSourceCtx);
+                        this.postSaveDataSource();
+                    }
+                }
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymModeTable _custPaymModeTable, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, AccountType), _custPaymModeTable, fieldnum(CustPaymModeTable, AccountType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, BankTransactionType), _custPaymModeTable, fieldnum(CustPaymModeTable, BankTransType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ExportFormatClassId), _custPaymModeTable, fieldnum(CustPaymModeTable, ClassId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ImportFormatClassId), _custPaymModeTable, fieldnum(CustPaymModeTable, ClassIdIn), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, RemittanceFormatClassId), _custPaymModeTable, fieldnum(CustPaymModeTable, ClassIdRemittance), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ReturnFormatClassId), _custPaymModeTable, fieldnum(CustPaymModeTable, ClassIdReturn), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DiscountGracePeriodDays), _custPaymModeTable, fieldnum(CustPaymModeTable, DiscGraceDays), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ExportBillOfExchangeDuringInvoicePosting), _custPaymModeTable, fieldnum(CustPaymModeTable, ExportOnInvoice), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, BridgingPostingEnabled), _custPaymModeTable, fieldnum(CustPaymModeTable, FurtherPosting), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, BridgingPostingAccount), _custPaymModeTable, fieldnum(CustPaymModeTable, InterCompanyLedgerDimension), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, IsSEPA), _custPaymModeTable, fieldnum(CustPaymModeTable, IsSEPA), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, LastFileNumber), _custPaymModeTable, fieldnum(CustPaymModeTable, LastSequenceNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, LastFileDate), _custPaymModeTable, fieldnum(CustPaymModeTable, LastSequenceNumDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, LastFileNumberToday), _custPaymModeTable, fieldnum(CustPaymModeTable, LastSequenceNumToday), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, Description), _custPaymModeTable, fieldnum(CustPaymModeTable, Name), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PaymentAccount), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymentLedgerDimension), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PaymentType), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymentType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PaymentJournalName), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymJournalNameId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, Name), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymMode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, CreateAndDrawBillOfExchangeDuringInvoicePosting), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymOnInvoice), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PaymentStatus), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymStatus), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, SumByPeriod), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymSumBy), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, EnablePostdatedCheckClearingPosting), _custPaymModeTable, fieldnum(CustPaymModeTable, PDCClearingPosting), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, BillOfExchangeDraftType), _custPaymModeTable, fieldnum(CustPaymModeTable, TypeOfDraft), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, UseGERConfiguration), _custPaymModeTable, fieldnum(CustPaymModeTable, UseGERConfiguration), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, SATPaymentType), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymentType_MX), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DimensionControl), _custPaymModeTable, fieldnum(CustPaymModeTable, DimCtrl), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DimensionAttributeSet), _custPaymModeTable, fieldnum(CustPaymModeTable, DimensionAttributeSet), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DescriptionPrimaryMethodPayment), _custPaymModeTable, fieldnum(CustPaymModeTable, DescPrimaryMethod_BR), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ExportLayoutGroupId), _custPaymModeTable, fieldnum(CustPaymModeTable, ExportLayoutGroupId_BR), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ReturnLayoutGroupId), _custPaymModeTable, fieldnum(CustPaymModeTable, ReturnLayoutGroupId_BR), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PrimaryMethodPayment), _custPaymModeTable, fieldnum(CustPaymModeTable, PrimaryMethod_BR), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ERModelMappingTable), _custPaymModeTable, fieldnum(CustPaymModeTable, ERModelMappingTable), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DirectDebit), _custPaymModeTable, fieldnum(CustPaymModeTable, DirectDebit), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, SplitPayment), _custPaymModeTable, fieldnum(CustPaymModeTable, SplitPayment_W), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _custPaymModeTable, _customerPaymentMethodEntity);
+        _custPaymModeTable.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS4(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymFormat _exportFormat, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('Bank')))
+        {
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ExportFormatClassName), _exportFormat, fieldnum(CustPaymFormat, className), 1);
+            
+            this.mapToDataSourceExtensions(_dataSourceCtx, _exportFormat, _customerPaymentMethodEntity);
+            boolean _isAnyFieldSet_ = this.isAnyFieldSet_DS4(_exportFormat, _dataSourceCtx, _entityCtx);
+            if(_isAnyFieldSet_)
+            {
+                _exportFormat.bankFormat = this.string2Enum('Export', 'BankFormat');
+            }
+            _exportFormat.trackFieldExternallySet(false);
+        }
+    }
+    private void mapToDataSource_DS5(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymFormat _importFormat, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('Bank')))
+        {
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ImportFormatClassName), _importFormat, fieldnum(CustPaymFormat, className), 1);
+            
+            this.mapToDataSourceExtensions(_dataSourceCtx, _importFormat, _customerPaymentMethodEntity);
+            boolean _isAnyFieldSet_ = this.isAnyFieldSet_DS5(_importFormat, _dataSourceCtx, _entityCtx);
+            if(_isAnyFieldSet_)
+            {
+                _importFormat.bankFormat = this.string2Enum('Import', 'BankFormat');
+            }
+            _importFormat.trackFieldExternallySet(false);
+        }
+    }
+    private void mapToDataSource_DS6(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymFormat _remittanceFormat, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('Bank')))
+        {
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, RemittanceFormatClassName), _remittanceFormat, fieldnum(CustPaymFormat, className), 1);
+            
+            this.mapToDataSourceExtensions(_dataSourceCtx, _remittanceFormat, _customerPaymentMethodEntity);
+            boolean _isAnyFieldSet_ = this.isAnyFieldSet_DS6(_remittanceFormat, _dataSourceCtx, _entityCtx);
+            if(_isAnyFieldSet_)
+            {
+                _remittanceFormat.bankFormat = this.string2Enum('Remittance', 'BankFormat');
+            }
+            _remittanceFormat.trackFieldExternallySet(false);
+        }
+    }
+    private void mapToDataSource_DS7(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymFormat _returnFormat, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('Bank')))
+        {
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ReturnFormatClassName), _returnFormat, fieldnum(CustPaymFormat, className), 1);
+            
+            this.mapToDataSourceExtensions(_dataSourceCtx, _returnFormat, _customerPaymentMethodEntity);
+            boolean _isAnyFieldSet_ = this.isAnyFieldSet_DS7(_returnFormat, _dataSourceCtx, _entityCtx);
+            if(_isAnyFieldSet_)
+            {
+                _returnFormat.bankFormat = this.string2Enum('ReturnFormat', 'BankFormat');
+            }
+            _returnFormat.trackFieldExternallySet(false);
+        }
+    }
+    private void mapToDataSource_DS8(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, ERFormatMappingTable _eRFormatMappingTable, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ERFormatMapping), _eRFormatMappingTable, fieldnum(ERFormatMappingTable, Name), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _eRFormatMappingTable, _customerPaymentMethodEntity);
+        _eRFormatMappingTable.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS9(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, ERSolutionTable _eRSolutionTable, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ERSolution), _eRSolutionTable, fieldnum(ERSolutionTable, Name), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _eRSolutionTable, _customerPaymentMethodEntity);
+        _eRSolutionTable.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS10(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, ERVendorTable _eRVendorTable, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ERProvider), _eRVendorTable, fieldnum(ERVendorTable, Url), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _eRVendorTable, _customerPaymentMethodEntity);
+        _eRVendorTable.trackFieldExternallySet(false);
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #CustPaymModeTable_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ExportFormat_ID:
+                this.mapToDataSource_DS4(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ImportFormat_ID:
+                this.mapToDataSource_DS5(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #RemittanceFormat_ID:
+                this.mapToDataSource_DS6(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ReturnFormat_ID:
+                this.mapToDataSource_DS7(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ERFormatMappingTable_ID:
+                this.mapToDataSource_DS8(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ERSolutionTable_ID:
+                this.mapToDataSource_DS9(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ERVendorTable_ID:
+                this.mapToDataSource_DS10(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymModeTable _custPaymModeTable, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, AccountType), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, AccountType), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, BankTransType), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, BankTransactionType), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, ClassId), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ExportFormatClassId), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, ClassIdIn), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ImportFormatClassId), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, ClassIdRemittance), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, RemittanceFormatClassId), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, ClassIdReturn), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ReturnFormatClassId), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, DiscGraceDays), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DiscountGracePeriodDays), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, ExportOnInvoice), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ExportBillOfExchangeDuringInvoicePosting), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, FurtherPosting), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, BridgingPostingEnabled), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, InterCompanyLedgerDimension), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, BridgingPostingAccount), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, IsSEPA), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, IsSEPA), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, LastSequenceNumber), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, LastFileNumber), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, LastSequenceNumDate), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, LastFileDate), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, LastSequenceNumToday), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, LastFileNumberToday), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, Name), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, Description), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, PaymentLedgerDimension), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PaymentAccount), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, PaymentType), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PaymentType), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, PaymJournalNameId), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PaymentJournalName), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, PaymMode), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, Name), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, PaymOnInvoice), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, CreateAndDrawBillOfExchangeDuringInvoicePosting), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, PaymStatus), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PaymentStatus), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, PaymSumBy), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, SumByPeriod), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, PDCClearingPosting), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, EnablePostdatedCheckClearingPosting), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, TypeOfDraft), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, BillOfExchangeDraftType), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, UseGERConfiguration), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, UseGERConfiguration), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, PaymentType_MX), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, SATPaymentType), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, DimCtrl), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DimensionControl), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, DimensionAttributeSet), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DimensionAttributeSet), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, DescPrimaryMethod_BR), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DescriptionPrimaryMethodPayment), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, ExportLayoutGroupId_BR), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ExportLayoutGroupId), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, ReturnLayoutGroupId_BR), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ReturnLayoutGroupId), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, PrimaryMethod_BR), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PrimaryMethodPayment), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, ERModelMappingTable), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ERModelMappingTable), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, DirectDebit), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DirectDebit), false);
+        this.mapDataSourceFieldToEntityField(_custPaymModeTable, fieldnum(CustPaymModeTable, SplitPayment_W), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, SplitPayment), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _custPaymModeTable, _customerPaymentMethodEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _customerPaymentMethodEntity.fromViewDataSource(_dataSourceCtx.id(), _custPaymModeTable);
+    }
+    private void mapFromDataSource_DS4(DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymFormat _exportFormat, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_exportFormat, fieldnum(CustPaymFormat, className), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ExportFormatClassName), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _exportFormat, _customerPaymentMethodEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _customerPaymentMethodEntity.fromViewDataSource(_dataSourceCtx.id(), _exportFormat);
+    }
+    private void mapFromDataSource_DS5(DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymFormat _importFormat, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_importFormat, fieldnum(CustPaymFormat, className), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ImportFormatClassName), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _importFormat, _customerPaymentMethodEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _customerPaymentMethodEntity.fromViewDataSource(_dataSourceCtx.id(), _importFormat);
+    }
+    private void mapFromDataSource_DS6(DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymFormat _remittanceFormat, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_remittanceFormat, fieldnum(CustPaymFormat, className), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, RemittanceFormatClassName), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _remittanceFormat, _customerPaymentMethodEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _customerPaymentMethodEntity.fromViewDataSource(_dataSourceCtx.id(), _remittanceFormat);
+    }
+    private void mapFromDataSource_DS7(DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymFormat _returnFormat, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_returnFormat, fieldnum(CustPaymFormat, className), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ReturnFormatClassName), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _returnFormat, _customerPaymentMethodEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _customerPaymentMethodEntity.fromViewDataSource(_dataSourceCtx.id(), _returnFormat);
+    }
+    private void mapFromDataSource_DS8(DataEntityDataSourceRuntimeContext _dataSourceCtx, ERFormatMappingTable _eRFormatMappingTable, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_eRFormatMappingTable, fieldnum(ERFormatMappingTable, Name), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ERFormatMapping), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _eRFormatMappingTable, _customerPaymentMethodEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _customerPaymentMethodEntity.fromViewDataSource(_dataSourceCtx.id(), _eRFormatMappingTable);
+    }
+    private void mapFromDataSource_DS9(DataEntityDataSourceRuntimeContext _dataSourceCtx, ERSolutionTable _eRSolutionTable, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_eRSolutionTable, fieldnum(ERSolutionTable, Name), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ERSolution), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _eRSolutionTable, _customerPaymentMethodEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _customerPaymentMethodEntity.fromViewDataSource(_dataSourceCtx.id(), _eRSolutionTable);
+    }
+    private void mapFromDataSource_DS10(DataEntityDataSourceRuntimeContext _dataSourceCtx, ERVendorTable _eRVendorTable, CustomerPaymentMethodEntity _customerPaymentMethodEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_eRVendorTable, fieldnum(ERVendorTable, Url), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ERProvider), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _eRVendorTable, _customerPaymentMethodEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _customerPaymentMethodEntity.fromViewDataSource(_dataSourceCtx.id(), _eRVendorTable);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #CustPaymModeTable_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ExportFormat_ID:
+                this.mapFromDataSource_DS4(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ImportFormat_ID:
+                this.mapFromDataSource_DS5(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #RemittanceFormat_ID:
+                this.mapFromDataSource_DS6(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ReturnFormat_ID:
+                this.mapFromDataSource_DS7(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ERFormatMappingTable_ID:
+                this.mapFromDataSource_DS8(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ERSolutionTable_ID:
+                this.mapFromDataSource_DS9(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #ERVendorTable_ID:
+                this.mapFromDataSource_DS10(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #CustPaymModeTable_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #ExportFormat_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS4(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #ImportFormat_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS5(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #RemittanceFormat_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS6(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #ReturnFormat_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS7(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #ERFormatMappingTable_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS8(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #ERSolutionTable_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS9(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #ERVendorTable_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS10(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(CustomerPaymentMethodEntity _customerPaymentMethodEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, AccountType)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, BankTransactionType)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, ExportFormatClassId)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, ImportFormatClassId)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, RemittanceFormatClassId)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, ReturnFormatClassId)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, DiscountGracePeriodDays)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, ExportBillOfExchangeDuringInvoicePosting)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, BridgingPostingEnabled)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, BridgingPostingAccount)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, IsSEPA)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, LastFileNumber)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, LastFileDate)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, LastFileNumberToday)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, Description)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, PaymentAccount)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, PaymentType)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, PaymentJournalName)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, Name)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, CreateAndDrawBillOfExchangeDuringInvoicePosting)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, PaymentStatus)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, SumByPeriod)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, EnablePostdatedCheckClearingPosting)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, BillOfExchangeDraftType)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, UseGERConfiguration)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, SATPaymentType)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, DimensionControl)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, DimensionAttributeSet)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, DescriptionPrimaryMethodPayment)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, ExportLayoutGroupId)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, ReturnLayoutGroupId)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, PrimaryMethodPayment)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, ERModelMappingTable)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, DirectDebit)))
+        {
+            return true;
+        }
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, SplitPayment)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_customerPaymentMethodEntity, 'CustPaymModeTable', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS4(CustomerPaymentMethodEntity _customerPaymentMethodEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, ExportFormatClassName)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_customerPaymentMethodEntity, 'ExportFormat', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS5(CustomerPaymentMethodEntity _customerPaymentMethodEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, ImportFormatClassName)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_customerPaymentMethodEntity, 'ImportFormat', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS6(CustomerPaymentMethodEntity _customerPaymentMethodEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, RemittanceFormatClassName)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_customerPaymentMethodEntity, 'RemittanceFormat', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS7(CustomerPaymentMethodEntity _customerPaymentMethodEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, ReturnFormatClassName)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_customerPaymentMethodEntity, 'ReturnFormat', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS8(CustomerPaymentMethodEntity _customerPaymentMethodEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, ERFormatMapping)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_customerPaymentMethodEntity, 'ERFormatMappingTable', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS9(CustomerPaymentMethodEntity _customerPaymentMethodEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, ERSolution)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_customerPaymentMethodEntity, 'ERSolutionTable', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS10(CustomerPaymentMethodEntity _customerPaymentMethodEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_customerPaymentMethodEntity.isFieldSet(fieldnum(CustomerPaymentMethodEntity, ERProvider)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_customerPaymentMethodEntity, 'ERVendorTable', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #CustPaymModeTable_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #ExportFormat_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS4(_entityCtx.getEntityRecord());
+                break;
+            case #ImportFormat_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS5(_entityCtx.getEntityRecord());
+                break;
+            case #RemittanceFormat_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS6(_entityCtx.getEntityRecord());
+                break;
+            case #ReturnFormat_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS7(_entityCtx.getEntityRecord());
+                break;
+            case #ERFormatMappingTable_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS8(_entityCtx.getEntityRecord());
+                break;
+            case #ERSolutionTable_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS9(_entityCtx.getEntityRecord());
+                break;
+            case #ERVendorTable_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS10(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, CustomerPaymentMethodEntity _customerPaymentMethodEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymModeTable _custPaymModeTable)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, AccountType), 'CustomerPaymentMethodEntity.AccountType', _custPaymModeTable, fieldnum(CustPaymModeTable, AccountType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, BankTransactionType), 'CustomerPaymentMethodEntity.BankTransactionType', _custPaymModeTable, fieldnum(CustPaymModeTable, BankTransType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ExportFormatClassId), 'CustomerPaymentMethodEntity.ExportFormatClassId', _custPaymModeTable, fieldnum(CustPaymModeTable, ClassId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ImportFormatClassId), 'CustomerPaymentMethodEntity.ImportFormatClassId', _custPaymModeTable, fieldnum(CustPaymModeTable, ClassIdIn), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, RemittanceFormatClassId), 'CustomerPaymentMethodEntity.RemittanceFormatClassId', _custPaymModeTable, fieldnum(CustPaymModeTable, ClassIdRemittance), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ReturnFormatClassId), 'CustomerPaymentMethodEntity.ReturnFormatClassId', _custPaymModeTable, fieldnum(CustPaymModeTable, ClassIdReturn), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DiscountGracePeriodDays), 'CustomerPaymentMethodEntity.DiscountGracePeriodDays', _custPaymModeTable, fieldnum(CustPaymModeTable, DiscGraceDays), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ExportBillOfExchangeDuringInvoicePosting), 'CustomerPaymentMethodEntity.ExportBillOfExchangeDuringInvoicePosting', _custPaymModeTable, fieldnum(CustPaymModeTable, ExportOnInvoice), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, BridgingPostingEnabled), 'CustomerPaymentMethodEntity.BridgingPostingEnabled', _custPaymModeTable, fieldnum(CustPaymModeTable, FurtherPosting), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, BridgingPostingAccount), 'CustomerPaymentMethodEntity.BridgingPostingAccount', _custPaymModeTable, fieldnum(CustPaymModeTable, InterCompanyLedgerDimension), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, IsSEPA), 'CustomerPaymentMethodEntity.IsSEPA', _custPaymModeTable, fieldnum(CustPaymModeTable, IsSEPA), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, LastFileNumber), 'CustomerPaymentMethodEntity.LastFileNumber', _custPaymModeTable, fieldnum(CustPaymModeTable, LastSequenceNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, LastFileDate), 'CustomerPaymentMethodEntity.LastFileDate', _custPaymModeTable, fieldnum(CustPaymModeTable, LastSequenceNumDate), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, LastFileNumberToday), 'CustomerPaymentMethodEntity.LastFileNumberToday', _custPaymModeTable, fieldnum(CustPaymModeTable, LastSequenceNumToday), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, Description), 'CustomerPaymentMethodEntity.Description', _custPaymModeTable, fieldnum(CustPaymModeTable, Name), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PaymentAccount), 'CustomerPaymentMethodEntity.PaymentAccount', _custPaymModeTable, fieldnum(CustPaymModeTable, PaymentLedgerDimension), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PaymentType), 'CustomerPaymentMethodEntity.PaymentType', _custPaymModeTable, fieldnum(CustPaymModeTable, PaymentType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PaymentJournalName), 'CustomerPaymentMethodEntity.PaymentJournalName', _custPaymModeTable, fieldnum(CustPaymModeTable, PaymJournalNameId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, Name), 'CustomerPaymentMethodEntity.Name', _custPaymModeTable, fieldnum(CustPaymModeTable, PaymMode), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, CreateAndDrawBillOfExchangeDuringInvoicePosting), 'CustomerPaymentMethodEntity.CreateAndDrawBillOfExchangeDuringInvoicePosting', _custPaymModeTable, fieldnum(CustPaymModeTable, PaymOnInvoice), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PaymentStatus), 'CustomerPaymentMethodEntity.PaymentStatus', _custPaymModeTable, fieldnum(CustPaymModeTable, PaymStatus), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, SumByPeriod), 'CustomerPaymentMethodEntity.SumByPeriod', _custPaymModeTable, fieldnum(CustPaymModeTable, PaymSumBy), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, EnablePostdatedCheckClearingPosting), 'CustomerPaymentMethodEntity.EnablePostdatedCheckClearingPosting', _custPaymModeTable, fieldnum(CustPaymModeTable, PDCClearingPosting), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, BillOfExchangeDraftType), 'CustomerPaymentMethodEntity.BillOfExchangeDraftType', _custPaymModeTable, fieldnum(CustPaymModeTable, TypeOfDraft), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, UseGERConfiguration), 'CustomerPaymentMethodEntity.UseGERConfiguration', _custPaymModeTable, fieldnum(CustPaymModeTable, UseGERConfiguration), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['MX'], _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, SATPaymentType), 'CustomerPaymentMethodEntity.SATPaymentType', _custPaymModeTable, fieldnum(CustPaymModeTable, PaymentType_MX), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['NO'], _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DimensionControl), 'CustomerPaymentMethodEntity.DimensionControl', _custPaymModeTable, fieldnum(CustPaymModeTable, DimCtrl), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['NO'], _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DimensionAttributeSet), 'CustomerPaymentMethodEntity.DimensionAttributeSet', _custPaymModeTable, fieldnum(CustPaymModeTable, DimensionAttributeSet), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['BR'], _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DescriptionPrimaryMethodPayment), 'CustomerPaymentMethodEntity.DescriptionPrimaryMethodPayment', _custPaymModeTable, fieldnum(CustPaymModeTable, DescPrimaryMethod_BR), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['BR'], _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ExportLayoutGroupId), 'CustomerPaymentMethodEntity.ExportLayoutGroupId', _custPaymModeTable, fieldnum(CustPaymModeTable, ExportLayoutGroupId_BR), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['BR'], _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ReturnLayoutGroupId), 'CustomerPaymentMethodEntity.ReturnLayoutGroupId', _custPaymModeTable, fieldnum(CustPaymModeTable, ReturnLayoutGroupId_BR), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['BR'], _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, PrimaryMethodPayment), 'CustomerPaymentMethodEntity.PrimaryMethodPayment', _custPaymModeTable, fieldnum(CustPaymModeTable, PrimaryMethod_BR), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, ERModelMappingTable), 'CustomerPaymentMethodEntity.ERModelMappingTable', _custPaymModeTable, fieldnum(CustPaymModeTable, ERModelMappingTable), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, DirectDebit), 'CustomerPaymentMethodEntity.DirectDebit', _custPaymModeTable, fieldnum(CustPaymModeTable, DirectDebit), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['PL'], _customerPaymentMethodEntity, fieldnum(CustomerPaymentMethodEntity, SplitPayment), 'CustomerPaymentMethodEntity.SplitPayment', _custPaymModeTable, fieldnum(CustPaymModeTable, SplitPayment_W), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _customerPaymentMethodEntity, _dataSourceCtx, _custPaymModeTable) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #CustPaymModeTable_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymModeTable _custPaymModeTable, CustPaymModeTable _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, AccountType), _matchingRecord, fieldnum(CustPaymModeTable, AccountType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, BankTransType), _matchingRecord, fieldnum(CustPaymModeTable, BankTransType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, ClassId), _matchingRecord, fieldnum(CustPaymModeTable, ClassId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, ClassIdIn), _matchingRecord, fieldnum(CustPaymModeTable, ClassIdIn), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, ClassIdRemittance), _matchingRecord, fieldnum(CustPaymModeTable, ClassIdRemittance), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, ClassIdReturn), _matchingRecord, fieldnum(CustPaymModeTable, ClassIdReturn), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, DiscGraceDays), _matchingRecord, fieldnum(CustPaymModeTable, DiscGraceDays), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, ExportOnInvoice), _matchingRecord, fieldnum(CustPaymModeTable, ExportOnInvoice), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, FurtherPosting), _matchingRecord, fieldnum(CustPaymModeTable, FurtherPosting), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, InterCompanyLedgerDimension), _matchingRecord, fieldnum(CustPaymModeTable, InterCompanyLedgerDimension), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, IsSEPA), _matchingRecord, fieldnum(CustPaymModeTable, IsSEPA), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, LastSequenceNumber), _matchingRecord, fieldnum(CustPaymModeTable, LastSequenceNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, LastSequenceNumDate), _matchingRecord, fieldnum(CustPaymModeTable, LastSequenceNumDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, LastSequenceNumToday), _matchingRecord, fieldnum(CustPaymModeTable, LastSequenceNumToday), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, Name), _matchingRecord, fieldnum(CustPaymModeTable, Name), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymentLedgerDimension), _matchingRecord, fieldnum(CustPaymModeTable, PaymentLedgerDimension), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymentType), _matchingRecord, fieldnum(CustPaymModeTable, PaymentType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymJournalNameId), _matchingRecord, fieldnum(CustPaymModeTable, PaymJournalNameId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymMode), _matchingRecord, fieldnum(CustPaymModeTable, PaymMode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymOnInvoice), _matchingRecord, fieldnum(CustPaymModeTable, PaymOnInvoice), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymStatus), _matchingRecord, fieldnum(CustPaymModeTable, PaymStatus), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymSumBy), _matchingRecord, fieldnum(CustPaymModeTable, PaymSumBy), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, PDCClearingPosting), _matchingRecord, fieldnum(CustPaymModeTable, PDCClearingPosting), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, TypeOfDraft), _matchingRecord, fieldnum(CustPaymModeTable, TypeOfDraft), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, UseGERConfiguration), _matchingRecord, fieldnum(CustPaymModeTable, UseGERConfiguration), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, PaymentType_MX), _matchingRecord, fieldnum(CustPaymModeTable, PaymentType_MX), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, DimCtrl), _matchingRecord, fieldnum(CustPaymModeTable, DimCtrl), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, DimensionAttributeSet), _matchingRecord, fieldnum(CustPaymModeTable, DimensionAttributeSet), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, DescPrimaryMethod_BR), _matchingRecord, fieldnum(CustPaymModeTable, DescPrimaryMethod_BR), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, ExportLayoutGroupId_BR), _matchingRecord, fieldnum(CustPaymModeTable, ExportLayoutGroupId_BR), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, ReturnLayoutGroupId_BR), _matchingRecord, fieldnum(CustPaymModeTable, ReturnLayoutGroupId_BR), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, PrimaryMethod_BR), _matchingRecord, fieldnum(CustPaymModeTable, PrimaryMethod_BR), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, ERModelMappingTable), _matchingRecord, fieldnum(CustPaymModeTable, ERModelMappingTable), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, DirectDebit), _matchingRecord, fieldnum(CustPaymModeTable, DirectDebit), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, SplitPayment_W), _matchingRecord, fieldnum(CustPaymModeTable, SplitPayment_W), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(CustomerPaymentMethodEntity), _custPaymModeTable, _matchingRecord);
+        // map data changes in unbound FK fields
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPaymModeTable, fieldnum(CustPaymModeTable, ERFormatMappingID), _matchingRecord, fieldnum(CustPaymModeTable, ERFormatMappingID), 1);
+    }
+    private void mapToMatchingRecord_DS4(DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymFormat _exportFormat, CustPaymFormat _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _exportFormat, fieldnum(CustPaymFormat, className), _matchingRecord, fieldnum(CustPaymFormat, className), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(CustomerPaymentMethodEntity), _exportFormat, _matchingRecord);
+        // map data changes in unbound FK fields
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _exportFormat, fieldnum(CustPaymFormat, classId), _matchingRecord, fieldnum(CustPaymFormat, classId), 1);
+    }
+    private void mapToMatchingRecord_DS5(DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymFormat _importFormat, CustPaymFormat _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _importFormat, fieldnum(CustPaymFormat, className), _matchingRecord, fieldnum(CustPaymFormat, className), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(CustomerPaymentMethodEntity), _importFormat, _matchingRecord);
+        // map data changes in unbound FK fields
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _importFormat, fieldnum(CustPaymFormat, classId), _matchingRecord, fieldnum(CustPaymFormat, classId), 1);
+    }
+    private void mapToMatchingRecord_DS6(DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymFormat _remittanceFormat, CustPaymFormat _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _remittanceFormat, fieldnum(CustPaymFormat, className), _matchingRecord, fieldnum(CustPaymFormat, className), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(CustomerPaymentMethodEntity), _remittanceFormat, _matchingRecord);
+        // map data changes in unbound FK fields
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _remittanceFormat, fieldnum(CustPaymFormat, classId), _matchingRecord, fieldnum(CustPaymFormat, classId), 1);
+    }
+    private void mapToMatchingRecord_DS7(DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPaymFormat _returnFormat, CustPaymFormat _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _returnFormat, fieldnum(CustPaymFormat, className), _matchingRecord, fieldnum(CustPaymFormat, className), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(CustomerPaymentMethodEntity), _returnFormat, _matchingRecord);
+        // map data changes in unbound FK fields
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _returnFormat, fieldnum(CustPaymFormat, classId), _matchingRecord, fieldnum(CustPaymFormat, classId), 1);
+    }
+    private void mapToMatchingRecord_DS8(DataEntityDataSourceRuntimeContext _dataSourceCtx, ERFormatMappingTable _eRFormatMappingTable, ERFormatMappingTable _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eRFormatMappingTable, fieldnum(ERFormatMappingTable, Name), _matchingRecord, fieldnum(ERFormatMappingTable, Name), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(CustomerPaymentMethodEntity), _eRFormatMappingTable, _matchingRecord);
+        // map data changes in unbound FK fields
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eRFormatMappingTable, fieldnum(ERFormatMappingTable, Solution), _matchingRecord, fieldnum(ERFormatMappingTable, Solution), 1);
+    }
+    private void mapToMatchingRecord_DS9(DataEntityDataSourceRuntimeContext _dataSourceCtx, ERSolutionTable _eRSolutionTable, ERSolutionTable _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eRSolutionTable, fieldnum(ERSolutionTable, Name), _matchingRecord, fieldnum(ERSolutionTable, Name), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(CustomerPaymentMethodEntity), _eRSolutionTable, _matchingRecord);
+        // map data changes in unbound FK fields
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eRSolutionTable, fieldnum(ERSolutionTable, SolutionVendor), _matchingRecord, fieldnum(ERSolutionTable, SolutionVendor), 1);
+    }
+    private void mapToMatchingRecord_DS10(DataEntityDataSourceRuntimeContext _dataSourceCtx, ERVendorTable _eRVendorTable, ERVendorTable _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eRVendorTable, fieldnum(ERVendorTable, Url), _matchingRecord, fieldnum(ERVendorTable, Url), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(CustomerPaymentMethodEntity), _eRVendorTable, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #CustPaymModeTable_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #ExportFormat_ID:
+                this.mapToMatchingRecord_DS4(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #ImportFormat_ID:
+                this.mapToMatchingRecord_DS5(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #RemittanceFormat_ID:
+                this.mapToMatchingRecord_DS6(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #ReturnFormat_ID:
+                this.mapToMatchingRecord_DS7(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #ERFormatMappingTable_ID:
+                this.mapToMatchingRecord_DS8(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #ERSolutionTable_ID:
+                this.mapToMatchingRecord_DS9(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #ERVendorTable_ID:
+                this.mapToMatchingRecord_DS10(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+        // Ensure that the entity configuration key is enabled
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('LedgerBasic')))
+        {
+            // Entity configuration key is disabled
+            throw error(strfmt("@ApplicationPlatform:DataEntityConfigKeyDisabled",'LedgerBasic'));
+        }
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('Bank')))
+        {
+            if(this.isAnyMappedDataSourceFieldSet_DS4(_entityCtx.getEntityRecord(), 'Bank'))
+            {
+                // Outer joined data source configuration key is disabled and fields mapped to this data source are set
+                throw error(strfmt("@ApplicationPlatform:DataEntityDataSourceConfigKeyDisabled",'ExportFormat','Bank'));
+            }
+        }
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('Bank')))
+        {
+            if(this.isAnyMappedDataSourceFieldSet_DS5(_entityCtx.getEntityRecord(), 'Bank'))
+            {
+                // Outer joined data source configuration key is disabled and fields mapped to this data source are set
+                throw error(strfmt("@ApplicationPlatform:DataEntityDataSourceConfigKeyDisabled",'ImportFormat','Bank'));
+            }
+        }
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('Bank')))
+        {
+            if(this.isAnyMappedDataSourceFieldSet_DS6(_entityCtx.getEntityRecord(), 'Bank'))
+            {
+                // Outer joined data source configuration key is disabled and fields mapped to this data source are set
+                throw error(strfmt("@ApplicationPlatform:DataEntityDataSourceConfigKeyDisabled",'RemittanceFormat','Bank'));
+            }
+        }
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('Bank')))
+        {
+            if(this.isAnyMappedDataSourceFieldSet_DS7(_entityCtx.getEntityRecord(), 'Bank'))
+            {
+                // Outer joined data source configuration key is disabled and fields mapped to this data source are set
+                throw error(strfmt("@ApplicationPlatform:DataEntityDataSourceConfigKeyDisabled",'ReturnFormat','Bank'));
+            }
+        }
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #ERFormatMappingTable_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS8(_originalRecord, _updatedRecord);
+                break;
+            case #ERSolutionTable_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS9(_originalRecord, _updatedRecord);
+                break;
+            case #ERVendorTable_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS10(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'CustPaymModeTable', m_CustPaymModeTable, this.getDataSourceId('CustPaymModeTable'), this.getDataSourceRuntimeId('CustPaymModeTable'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'ExportFormat', m_ExportFormat, this.getDataSourceId('ExportFormat'), this.getDataSourceRuntimeId('ExportFormat'), true/* optional */, true/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'ImportFormat', m_ImportFormat, this.getDataSourceId('ImportFormat'), this.getDataSourceRuntimeId('ImportFormat'), true/* optional */, true/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'RemittanceFormat', m_RemittanceFormat, this.getDataSourceId('RemittanceFormat'), this.getDataSourceRuntimeId('RemittanceFormat'), true/* optional */, true/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'ReturnFormat', m_ReturnFormat, this.getDataSourceId('ReturnFormat'), this.getDataSourceRuntimeId('ReturnFormat'), true/* optional */, true/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'ERFormatMappingTable', m_ERFormatMappingTable, this.getDataSourceId('ERFormatMappingTable'), this.getDataSourceRuntimeId('ERFormatMappingTable'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'ERSolutionTable', m_ERSolutionTable, this.getDataSourceId('ERSolutionTable'), this.getDataSourceRuntimeId('ERSolutionTable'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'ERVendorTable', m_ERVendorTable, this.getDataSourceId('ERVendorTable'), this.getDataSourceRuntimeId('ERVendorTable'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS10(ERVendorTable _originalRecord, ERVendorTable _updatedRecord)
+    {
+        if (_originalRecord.Url != _updatedRecord.Url)
+        {
+            return true;
+        }
+        return false;
+    }
+    private boolean hasDataSourceRecordChanged_DS8(ERFormatMappingTable _originalRecord, ERFormatMappingTable _updatedRecord)
+    {
+        if (_originalRecord.Name != _updatedRecord.Name)
+        {
+            return true;
+        }
+        return false;
+    }
+    private boolean hasDataSourceRecordChanged_DS9(ERSolutionTable _originalRecord, ERSolutionTable _updatedRecord)
+    {
+        if (_originalRecord.Name != _updatedRecord.Name)
+        {
+            return true;
+        }
+        return false;
+    }
+    private CustPaymModeTable LookForUniqueKeyMatch_DS1(CustomerPaymentMethodEntity _customerPaymentMethodEntity, CustPaymModeTable _custPaymModeTable)
+    {
+        CustPaymModeTable custPaymModeTable_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                custPaymModeTable_
+        where
+            custPaymModeTable_.PaymMode == _custPaymModeTable.PaymMode
+        ;
+        
+        if (custPaymModeTable_)
+        {
+            return custPaymModeTable_;
+        }
+        
+        return custPaymModeTable_;
+    }
+    private ERVendorTable LookForUniqueKeyMatch_DS10(CustomerPaymentMethodEntity _customerPaymentMethodEntity, ERVendorTable _eRVendorTable)
+    {
+        ERVendorTable eRVendorTable_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        eRVendorTable_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                Url, RecId
+            from
+                eRVendorTable_
+        where
+            eRVendorTable_.Url == _eRVendorTable.Url
+        ;
+        
+        if (eRVendorTable_)
+        {
+            return eRVendorTable_;
+        }
+        
+        return eRVendorTable_;
+    }
+    private CustPaymFormat LookForUniqueKeyMatch_DS4(CustomerPaymentMethodEntity _customerPaymentMethodEntity, CustPaymFormat _exportFormat)
+    {
+        CustPaymFormat custPaymFormat_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        custPaymFormat_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                className, bankFormat, classId
+            from
+                custPaymFormat_
+        where
+            custPaymFormat_.bankFormat == _exportFormat.bankFormat && custPaymFormat_.classId == _exportFormat.classId
+        ;
+        
+        if (custPaymFormat_)
+        {
+            return custPaymFormat_;
+        }
+        
+        return custPaymFormat_;
+    }
+    private CustPaymFormat LookForUniqueKeyMatch_DS5(CustomerPaymentMethodEntity _customerPaymentMethodEntity, CustPaymFormat _importFormat)
+    {
+        CustPaymFormat custPaymFormat_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        custPaymFormat_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                className, bankFormat, classId
+            from
+                custPaymFormat_
+        where
+            custPaymFormat_.bankFormat == _importFormat.bankFormat && custPaymFormat_.classId == _importFormat.classId
+        ;
+        
+        if (custPaymFormat_)
+        {
+            return custPaymFormat_;
+        }
+        
+        return custPaymFormat_;
+    }
+    private CustPaymFormat LookForUniqueKeyMatch_DS6(CustomerPaymentMethodEntity _customerPaymentMethodEntity, CustPaymFormat _remittanceFormat)
+    {
+        CustPaymFormat custPaymFormat_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        custPaymFormat_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                className, bankFormat, classId
+            from
+                custPaymFormat_
+        where
+            custPaymFormat_.bankFormat == _remittanceFormat.bankFormat && custPaymFormat_.classId == _remittanceFormat.classId
+        ;
+        
+        if (custPaymFormat_)
+        {
+            return custPaymFormat_;
+        }
+        
+        return custPaymFormat_;
+    }
+    private CustPaymFormat LookForUniqueKeyMatch_DS7(CustomerPaymentMethodEntity _customerPaymentMethodEntity, CustPaymFormat _returnFormat)
+    {
+        CustPaymFormat custPaymFormat_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        custPaymFormat_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                className, bankFormat, classId
+            from
+                custPaymFormat_
+        where
+            custPaymFormat_.bankFormat == _returnFormat.bankFormat && custPaymFormat_.classId == _returnFormat.classId
+        ;
+        
+        if (custPaymFormat_)
+        {
+            return custPaymFormat_;
+        }
+        
+        return custPaymFormat_;
+    }
+    private ERFormatMappingTable LookForUniqueKeyMatch_DS8(CustomerPaymentMethodEntity _customerPaymentMethodEntity, ERFormatMappingTable _eRFormatMappingTable)
+    {
+        ERFormatMappingTable eRFormatMappingTable_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        eRFormatMappingTable_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                Name, RecId, Solution
+            from
+                eRFormatMappingTable_
+        where
+            eRFormatMappingTable_.Name == _eRFormatMappingTable.Name && eRFormatMappingTable_.Solution == _eRFormatMappingTable.Solution
+        ;
+        
+        if (eRFormatMappingTable_)
+        {
+            return eRFormatMappingTable_;
+        }
+        
+        return eRFormatMappingTable_;
+    }
+    private ERSolutionTable LookForUniqueKeyMatch_DS9(CustomerPaymentMethodEntity _customerPaymentMethodEntity, ERSolutionTable _eRSolutionTable)
+    {
+        ERSolutionTable eRSolutionTable_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        eRSolutionTable_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                Name, RecId, SolutionVendor, DomainId
+            from
+                eRSolutionTable_
+        where
+            eRSolutionTable_.Name == _eRSolutionTable.Name && eRSolutionTable_.SolutionVendor == _eRSolutionTable.SolutionVendor && eRSolutionTable_.DomainId == _eRSolutionTable.DomainId
+        ;
+        
+        if (eRSolutionTable_)
+        {
+            return eRSolutionTable_;
+        }
+        
+        return eRSolutionTable_;
+    }
+
+}
+

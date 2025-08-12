@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_EFT_APAutoCreate</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// SKS_EFT_APAutoCreate class is used for create and send later batch job
+/// </summary>
+class SKS_EFT_APAutoCreate extends RunBaseBatch
+{
+    #DEFINE.CurrentVersion(1)
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>canGoBatchJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Indicates whether the batch task can be seen in the batch journal.
+    /// </summary>
+    /// <returns>
+    ///    Always returns true.
+    /// </returns>
+    public boolean canGoBatchJournal()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>pack</Name>
+				<Source><![CDATA[
+    public container pack()
+    {
+        return [#CurrentVersion];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    public void run()
+    {
+        Batch bat;
+        SKS_EB_CommProcess locSKS_EB_CommProcess;
+        SKS_EFTAP_File locSKS_EFTAP_File;
+        RefRecId locRefRecID;
+        SKS_EFT_Processing sks_eft_Processing;
+    
+        bat = this.parmCurrentBatch();
+        locRefRecID = bat.RecId;
+        TransDateTime days = DateTimeUtil::getSystemDate(DateTimeUtil::getUserPreferredTimeZone()) - 7;
+        int errorCount =0;
+
+        BatchJobAlerts batchJobAlerts, batchJobAlertsUpdate;
+        select firstonly batchJobAlerts
+            where batchJobAlerts.BatchJobId == bat.BatchJobId
+                    && batchJobAlerts.UserId  == curuserid();
+
+        // to check email id is exists in user options
+        SysUserInfo userInfo;
+        select firstonly userInfo
+            where userInfo.Id == curuserid();
+
+        boolean canShowEmailCheckBox =
+                userInfo.EventEmailAlertsWhen == EventEmailSendDefineMode::DefinedOnRule
+                && userInfo.Email
+                && SysEmailDistributor::validateEmail(userInfo.Email);
+
+        if(!batchJobAlerts.Popup || batchJobAlerts.BatchJobCanceled || batchJobAlerts.BatchJobEnded)
+        {
+            ttsbegin;
+            select firstonly forupdate batchJobAlertsUpdate
+                where batchJobAlertsUpdate.BatchJobId == bat.BatchJobId
+                         && batchJobAlertsUpdate.UserId  == curuserid();
+
+            batchJobAlertsUpdate.Popup = NoYes::Yes;
+            batchJobAlertsUpdate.BatchJobCanceled = NoYes::No;
+            batchJobAlertsUpdate.BatchJobEnded = NoYes::No;
+
+            if(canShowEmailCheckBox)
+            {
+                batchJobAlertsUpdate.Email = NoYes::Yes;
+            }
+
+            batchJobAlertsUpdate.update();
+            ttscommit;
+        }
+
+        while select crossCompany locSKS_EFTAP_File
+            join locSKS_EB_CommProcess
+            where locSKS_EFTAP_File.CommID == locSKS_EB_CommProcess.CommID
+                && locSKS_EFTAP_File.FileStatus == SKS_EFT_FileStatus::NotProcessed
+                && locSKS_EFTAP_File.EFTFileType == SKS_EFT_Module::AP
+                && locSKS_EFTAP_File.PmtCount > 0
+                && locSKS_EFTAP_File.CreatedDateTime > days
+                && locSKS_EB_CommProcess.FileCreateType == SKS_EB_FileCreate::FixedTime 
+                && locSKS_EB_CommProcess.BatchJobId == locRefRecID
+        {
+            changeCompany(locSKS_EFTAP_File.company())
+            {
+                try
+                {
+                    sks_eft_Processing = null;
+                    sks_eft_Processing = new SKS_EFT_Processing();
+                    sks_eft_Processing.APARrocess_EFT(locSKS_EFTAP_File.FileNbr,
+                                                    SKS_PP_NextActionDisplay::CreateSendFile,
+                                                    false,
+                                                    SKS_EFT_Module::AP,
+                                                    locSKS_EB_CommProcess,
+                                                    false,
+                                                    false,
+                                                    false,
+                                                    true);
+
+                    if(sks_eft_Processing.getReturnMsg() != '')
+                    {
+                        throw error(locSKS_EFTAP_File.FileNbr + " - " + sks_eft_Processing.getReturnMsg());
+                    }
+
+                }
+                catch (Exception::Error)
+                {
+                    errorCount++;
+                }
+    
+            }
+        }
+        
+        // If ret is false ,making batch job end with 'Error' status.
+        if(errorCount > 0)
+        {
+            ttsbegin;
+            throw Error(strFmt("@SYS116033", bat.Caption));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>unpack</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Unpacks the values in the <c>Container</c> parameter.
+    /// </summary>
+    /// <param name="_packedClass">
+    /// A <c>container</c> with a packed version of the class.
+    /// </param>
+    /// <returns>
+    /// true if the class was unpacked using the container; otherwise, false.
+    /// </returns>
+    public boolean unpack(container _packedClass)
+    {
+        Integer version = RunBase::getVersion(_packedClass);
+    
+        [version] = _packedClass;
+    
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canRunInNewSession</Name>
+				<Source><![CDATA[
+    protected boolean canRunInNewSession()
+    {
+        boolean ret;
+    
+        ret = super();
+    
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

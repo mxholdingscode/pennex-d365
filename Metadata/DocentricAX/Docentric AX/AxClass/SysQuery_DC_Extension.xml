@@ -1,0 +1,446 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SysQuery_DC_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The class SysQuery_DC_Extension is an extension of class SysQuery.
+/// </summary>
+[ExtensionOf(classStr(SysQuery))]
+public final class SysQuery_DC_Extension
+{
+    private const int DocentricPackVersion1 = DocConstant::DocentricBasePackVersion + 1001;
+
+    private static boolean isDocentricExtensionEnabled_DC = false;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setIsDocentricExtensionEnabled_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Sets the flag indicating whether the Docentric extension is enabled in an instance of the SysQueryRun object.
+    /// </summary>
+    /// <param name = "_isDocentricExtensionEnabled">Is Docentric extension enabled</param>
+    public static void setIsDocentricExtensionEnabled_DC(boolean _isDocentricExtensionEnabled)
+    {
+        isDocentricExtensionEnabled_DC = _isDocentricExtensionEnabled;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>packRangeAndSortorder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Packs the query settings for the specified query (ranges, filters, data sources, groups, orders).
+    /// </summary>
+    /// <param name = "_query">An instance of the Query object</param>
+    /// <param name = "_queryNextUniqueId">Next query build data source Unique ID</param>
+    /// <returns>Container with packed query settings</returns>
+    public static client server container packRangeAndSortorder(Query _query, int _queryNextUniqueId)
+    {
+        container packedRangeAndSortorder = next packRangeAndSortorder(_query, _queryNextUniqueId);
+
+        // Check whether the Docentric extension is enabled
+        if (isDocentricExtensionEnabled_DC)
+        {
+            // Pack the selected fields for the specified query and append the packed content to the packed range and sort order container
+            packedRangeAndSortorder = SysPackExtensions::appendExtension(packedRangeAndSortorder, classStr(SysQuery_DC_Extension), SysQuery::packSelectedFields_DC(_query));
+        }
+
+        return packedRangeAndSortorder;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>packSelectedFields_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Packs the selected fields for the specified query.
+    /// </summary>
+    /// <param name = "_query">An instance of the Query object</param>
+    /// <returns>Container with packed selected fields</returns>
+    private static container packSelectedFields_DC(Query _query)
+    {
+        if (!_query)
+        {
+            return [DocentricPackVersion1, conNull()];
+        }
+
+        // Create a map to store selected fields: Map[Data source Unique ID, [Dynamic field indicator, packed Set[Field ID]]
+        Map selectedFieldMap = new Map(Types::Integer, Types::Container);
+
+        // Loop through all data sources in the specified query and capture the selected fields
+        int dataSourceCnt = _query.dataSourceCount();
+        for (int i = 1; i <= dataSourceCnt; i++)
+        {
+            QueryBuildDataSource qbDataSource = _query.dataSourceNo(i);
+            Object qbDataSourceObject = qbDataSource;
+            if (qbDataSource.enabled())
+            {
+                boolean dynamicFields;
+                Set fieldSet = new Set(Types::Int64);  // Set[Field ID]
+
+                // Get the selected fields for the selected data source
+                QueryBuildFieldList qbFieldList = qbDataSource.fields();
+                if (qbFieldList != null && qbFieldList.fieldCount() > 0)
+                {
+                    dynamicFields = qbFieldList.dynamic();
+                    for (int j = 1; j <= qbFieldList.fieldCount(); j++)
+                    {
+                        SelectionField fieldType = qbFieldList.fieldKind(j);
+                        if (fieldType == SelectionField::Database || fieldType == SelectionField::ComputedColumn)
+                        {
+                            FieldId fieldId = qbFieldList.field(j);
+                            if (qbDataSourceObject.isGroupedByField(fieldId))
+                            {
+                                fieldId = Global::fieldExt2Id(fieldId);
+                            }
+                            fieldSet.add(fieldId);
+                        }
+                    }
+                }
+                selectedFieldMap.insert(qbDataSource.uniqueId(), [dynamicFields, fieldSet.pack()]);
+            }
+        }
+        return [DocentricPackVersion1, selectedFieldMap.pack()];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>unpackRangeAndSortorder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Unpacks the query settings for the specified query (ranges, filters, data sources, groups, orders).
+    /// </summary>
+    /// <param name = "_query">An instance of the Query object</param>
+    /// <param name = "_pack">Container with packed query settings</param>
+    /// <param name = "_queryNextUniqueId">Next query build data source Unique ID</param>
+    /// <param name = "_unpackOnlyOpenRanges">Indicates whether to unpack only open ranges</param>
+    /// <returns>True if unpack was successful; otherwise false</returns>
+    public static client server boolean unpackRangeAndSortorder(Query _query, container _pack, int _queryNextUniqueId, boolean _unpackOnlyOpenRanges)
+    {
+        boolean ok = next unpackRangeAndSortorder(_query, _pack, _queryNextUniqueId, _unpackOnlyOpenRanges);
+
+        // Check whether the Docentric extension is enabled
+        if (ok && isDocentricExtensionEnabled_DC)
+        {
+            // Unpack the selected fields for the specified query
+            SysQuery::unpackSelectedFields_DC(_query, _pack);
+
+            // Update the JoinMode for data sources in the specified query that were added in AOT
+            SysQuery::updateQueryDataSourcesJoinMode_DC(_query, _pack, _queryNextUniqueId);
+        }
+
+        return ok;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>unpackSelectedFields_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Unpacks the selected fields for the specified query.
+    /// </summary>
+    /// <param name = "_query">An instance of the Query object</param>
+    /// <param name = "_pack">Container with packed query settings</param>
+    private static void unpackSelectedFields_DC(Query _query, container _pack)
+    {
+        // Find the packed container with selected fields
+        container packedSelectedFieldsInternal = SysPackExtensions::findExtension(_pack, classStr(SysQuery_DC_Extension));
+        if (packedSelectedFieldsInternal == conNull())
+        {
+            return;
+        }
+
+        // Unpack the container with selected fields to the map: Map[Data source Unique ID, [Dynamic field indicator, Set[Field ID]]
+        Map selectedFieldMap = SysQuery::unpackSelectedFieldsInternal_DC(packedSelectedFieldsInternal);
+        if (selectedFieldMap == null)
+        {
+            return;
+        }
+
+        // Loop through all data sources in the specified query and add selected fields from the map
+        int dataSourceCnt = _query.dataSourceCount();
+        for (int i = 1; i <= dataSourceCnt; i++)
+        {
+            QueryBuildDataSource qbDataSource = _query.dataSourceNo(i);
+            if (qbDataSource.enabled() && selectedFieldMap.exists(qbDataSource.uniqueId()))
+            {
+                QueryBuildFieldList qbFieldList = qbDataSource.fields();
+
+                container fieldSetCnt = selectedFieldMap.lookup(qbDataSource.uniqueId());
+                if (fieldSetCnt == conNull())
+                {
+                    continue;
+                }
+
+                boolean dynamicFields = conPeek(fieldSetCnt, 1);
+                Set fieldSet = Set::create(conPeek(fieldSetCnt, 2));
+
+                // Add aggregate fields to the temporary map before clearing the field list
+                Map aggregateFieldMap = new Map(Types::Int64, Types::Enum);  // Map[Field ID, Field type]
+                for (int j = 1; j <= qbFieldList.fieldCount(); j++)
+                {
+                    SelectionField fieldType = qbFieldList.fieldKind(j);
+                    if (fieldType != SelectionField::Database && fieldType != SelectionField::ComputedColumn)
+                    {
+                        FieldId fieldId = qbFieldList.field(j);
+                        aggregateFieldMap.insert(fieldId, fieldType);
+                    }
+                }
+
+                qbFieldList.dynamic(QueryFieldListDynamic::No);
+                qbFieldList.clearFieldList();
+
+                if (dynamicFields)
+                {
+                    qbFieldList.dynamic(QueryFieldListDynamic::Yes);
+                }
+                else
+                {
+                    qbFieldList.dynamic(QueryFieldListDynamic::No);
+
+                    SetEnumerator fieldSetEnum = fieldSet.getEnumerator();
+                    while (fieldSetEnum.moveNext())
+                    {
+                        FieldId fieldId = fieldSetEnum.current();
+                        qbFieldList.addField(fieldId);
+                    }
+                }
+
+                // Add aggregate fields to the field list from the temporary map
+                MapEnumerator aggregateFieldMapEnum = aggregateFieldMap.getEnumerator();
+                while (aggregateFieldMapEnum.moveNext())
+                {
+                    FieldId fieldId = aggregateFieldMapEnum.currentKey();
+                    SelectionField fieldType = aggregateFieldMapEnum.currentValue();
+
+                    qbFieldList.addField(fieldId, fieldType);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>unpackSelectedFieldsInternal_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Unpacks the selected fields.
+    /// </summary>
+    /// <param name = "_packedSelectedFields">Packed container with selected fields</param>
+    /// <returns>Map with selected fields: Map[Data source Unique ID, [Dynamic field indicator, Set[Field ID]]</returns>
+    private static Map unpackSelectedFieldsInternal_DC(container _packedSelectedFields)
+    {
+        Integer version = RunBase::getVersion(_packedSelectedFields);
+        container packedSelectedFields = conNull();
+
+        switch (version)
+        {
+            case DocentricPackVersion1:
+                [version, packedSelectedFields] = _packedSelectedFields;
+                if (packedSelectedFields != conNull())
+                {
+                    return Map::create(packedSelectedFields);
+                }
+                break;
+        }
+        return null;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateQueryDataSourcesJoinMode_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the JoinMode for data sources in the specified query that were added in AOT.
+    /// </summary>
+    /// <param name = "_query">An instance of the Query object</param>
+    /// <param name = "_pack">Container with packed query settings</param>
+    /// <param name = "_queryNextUniqueId">Next query build data source Unique ID</param>
+    /// <remarks>
+    /// For data sources added to the query in the SysQuery form, the JoinMode is already updated in the base
+    /// method SysQuery::unpackRangeAndSortorder() when the method SysQuery::unpackDataSource() is called.
+    /// </remarks>
+    private static void updateQueryDataSourcesJoinMode_DC(Query _query, container _pack, int _queryNextUniqueId)
+    {
+        #Query
+
+        // We need to extract the JoinMode from the packed query settings for each 
+        // query data source in the specified query in the same way as is done in the
+        // SysQuery::unpackRangeAndSortorder() and SysQuery::unpackDataSource() methods.
+        int queryNextUniqueId = _queryNextUniqueId;
+
+        container pack = SysQuery::updatePackedRangesAndSorting(_pack, queryNextUniqueId);
+        if (pack)
+        {
+            int packVersion = conPeek(pack, 1);
+            container queryPack = conPeek(pack, 2);
+            if (queryPack)
+            {
+                if (!queryNextUniqueId)
+                {
+                    queryNextUniqueId = _query.getNextUniqueId();
+                }
+
+                int dataSourcePackElements = conLen(queryPack);
+                int j = 0;
+
+                for (int i = 1; i <= _query.dataSourceCount(); i++)
+                {
+                    QueryBuildDataSource queryBuildDataSource = _query.dataSourceNo(i);
+
+                    if (dataSourcePackElements > j &&
+                            queryBuildDataSource.enabled() &&
+                            (queryBuildDataSource.uniqueId() < queryNextUniqueId ||
+                             queryBuildDataSource.level() == 1))
+                    {
+                        j++;
+
+                        boolean unpackNames;
+                        if (packVersion >= #packPolymorphicDataSourceVersionNoIDsVersion)
+                        {
+                            unpackNames = true;
+                        }
+
+                        container dataSourcePack = conPeek(queryPack, j);
+                        TableId tableId;
+
+                        #SysTableNameIdConvVersion(conpeek(conpeek(dataSourcePack, #packTableIdPos), 1), tableId, unpackNames)
+
+                        if (tableId == queryBuildDataSource.table())
+                        {
+                            if (packVersion >= #packExtendedDataSourceForDimensionVersion)
+                            {
+                                queryBuildDataSource.joinMode(conPeek(dataSourcePack, #packDataSourceJoinModePos));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>cloneQuery_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Clones the specified query.
+    /// </summary>
+    /// <param name = "_queryOrig">An instance of the query to be cloned</param>
+    /// <param name = "_excludeDisabledDataSources">Should the disabled data sources be excluded</param>
+    /// <returns>An instance of the cloned query</returns>
+    public static Query cloneQuery_DC(Query _queryOrig, boolean _excludeDisabledDataSources = false)
+    {
+        Query queryClone = new Query();
+        Object queryCloneObject = queryClone;
+
+        // Recursively loop through the original query, clone each enabled data source
+        // and add it to the cloned query
+        int childDataSourceCount = _queryOrig.childDataSourceCount();
+        for (int i = 1; i <= childDataSourceCount; i++)
+        {
+            QueryBuildDataSource qbdsChildOrig = _queryOrig.childDataSourceNo(i);
+            // Check if the disabled data source should be excluded
+            if (_excludeDisabledDataSources && !qbdsChildOrig.enabled())
+            {
+                continue;
+            }
+
+            Object qbdsChildOrigObject = qbdsChildOrig;
+            // Clone the data source from the original query
+            QueryBuildDataSource qbdsChildOrigClone = qbdsChildOrigObject.clone(false);
+            // Add the cloned data source from the original query to the cloned query
+            queryCloneObject.insertDataSource(2, qbdsChildOrigClone);
+
+            QueryBuildDataSource qbdsChildClone = queryClone.dataSourceUniqueId(qbdsChildOrigClone.uniqueId());
+            // Check whether the data source in the original query has child data sources
+            if (qbdsChildOrig.childDataSourceCount() > 0)
+            {
+                SysQuery::cloneQueryInternal_DC(qbdsChildOrig, qbdsChildClone, _excludeDisabledDataSources);
+            }
+        }
+
+        // Copy all properties from the original query to the cloned query
+        queryClone.queryType(_queryOrig.queryType());
+        queryClone.name(_queryOrig.name());
+        queryClone.title(_queryOrig.title());
+        queryClone.description(_queryOrig.description());
+        queryClone.form(_queryOrig.form());
+        queryClone.userUpdate(_queryOrig.userUpdate());
+        queryClone.version(_queryOrig.version());
+        queryClone.literals(_queryOrig.literals());
+        queryClone.interactive(_queryOrig.interactive());
+        queryClone.allowCheck(_queryOrig.allowCheck());
+        queryClone.recordLevelSecurity(_queryOrig.recordLevelSecurity());
+        queryClone.searchable(_queryOrig.searchable());
+        queryClone.nextUniqueId(_queryOrig.nextUniqueId());
+        queryClone.createdBy(_queryOrig.createdBy());
+        queryClone.creationDate(_queryOrig.creationDate());
+        queryClone.creationTime(_queryOrig.creationTime());
+        queryClone.changedBy(_queryOrig.changedBy());
+        queryClone.changedDate(_queryOrig.changedDate());
+        queryClone.changedTime(_queryOrig.changedTime());
+        queryClone.origin(_queryOrig.origin());
+        queryClone.allowCrossCompany(_queryOrig.allowCrossCompany());
+
+        return queryClone;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>cloneQueryInternal_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Clones each data source of the original query and adds it to the cloned query.
+    /// </summary>
+    /// <param name = "_qbdsOrig">An instance of the data source from the original query</param>
+    /// <param name = "_qbdsClone">An instance of the data source from the cloned query</param>
+    /// <param name = "_excludeDisabledDataSources">Should the disabled data sources be excluded</param>
+    private static void cloneQueryInternal_DC(QueryBuildDataSource _qbdsOrig, QueryBuildDataSource _qbdsClone, boolean _excludeDisabledDataSources)
+    {
+        Object qbdsCloneObject = _qbdsClone;
+
+        Query queryClone = qbdsCloneObject.query();
+
+        int childDataSourceCount = _qbdsOrig.childDataSourceCount();
+        for (int i = 1; i <= childDataSourceCount; i++)
+        {
+            QueryBuildDataSource qbdsChildOrig = _qbdsOrig.childDataSourceNo(i);
+            // Check if the disabled data source should be excluded
+            if (_excludeDisabledDataSources && !qbdsChildOrig.enabled())
+            {
+                continue;
+            }
+
+            Object qbdsChildOrigObject = qbdsChildOrig;
+            // Clone the data source from the original query
+            QueryBuildDataSource qbdsChildOrigClone = qbdsChildOrigObject.clone(false);
+            // Add the cloned data source from the original query to the cloned query
+            qbdsCloneObject.insertDataSource(2, qbdsChildOrigClone);
+
+            QueryBuildDataSource qbdsChildClone = queryClone.dataSourceUniqueId(qbdsChildOrigClone.uniqueId());
+            // Check whether the data source in the original query has child data sources
+            if (qbdsChildOrig.childDataSourceCount() > 0)
+            {
+                SysQuery::cloneQueryInternal_DC(qbdsChildOrig, qbdsChildClone, _excludeDisabledDataSources);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

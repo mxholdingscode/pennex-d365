@@ -1,0 +1,47 @@
+﻿<!-- Module-AP -->
+<!-- Function-Invoice -->
+<!-- SubFunction-All -->
+<ns0:InboundInvoiceWF ProcessLevel="PreProcess" x:Name="InboundInvoiceWF" KeepGoing="Continue" DisableCopyHeaderCharges="False" DisableCopyLineCharges="False"
+                       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/workflow"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:ns0="clr-namespace:TCLibraryAPWorkFlow.POP;Assembly=TCLibraryAPWorkFlow">
+  <ns0:InboundInvoiceWF.InvoiceProcessor>
+    <ns0:InboundInvoice LockRequestedItemsCallback="{x:Null}" FindPurchaseOrderByVendorPONumberCallBack="{x:Null}" StoppedVendorCallBack="{x:Null}" GetItemBasePriceCallBack="{x:Null}" ItemPriceCallBack="{x:Null}" IsItemSerialControlledCallBack="{x:Null}" GetERPConnectionCallBack="{x:Null}" InboundMailItem="{x:Null}" ErrMsgDictionary="{x:Null}" IsItemLotControlledCallBack="{x:Null}" DuplicateInvoiceNumberCallBack="{x:Null}" ValidErpItemCodeCallBack="{x:Null}" GetPreviouslyInvoicedQtyCallBack="{x:Null}" GetERPUtilityObjectCallBack="{x:Null}" GetPurchaseOrderLineDetailsCallBack="{x:Null}" XOMLWorkflow="{x:Null}">
+      <ns0:InboundInvoice.KeysToProcess>
+				<x:Array Type="{x:Type p7:String}" xmlns:p7="clr-namespace:System;Assembly=mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+      </ns0:InboundInvoice.KeysToProcess>
+    </ns0:InboundInvoice>
+  </ns0:InboundInvoiceWF.InvoiceProcessor>
+  <ns0:InboundInvoiceWF.LocalService>
+    <ns0:InboundInvoiceWFService />
+  </ns0:InboundInvoiceWF.LocalService>
+  <ns0:GetInbInvoiceMsgServiceActivity x:Name="GetMsgService" MessageService="{ActivityBind InboundInvoiceWF,Path=LocalService}" />
+	<CodeActivity x:Name="StartMsg" ExecuteCode="{ActivityBind InboundInvoiceWF,Path=LogStartMessage}" />
+  <ns0:WF1MessageLoopIterationActivity KeepGoing="Continue" EdiMessage="{ActivityBind InboundInvoiceWF,Path=InvoiceProcessor.InboundMailItem.EDI_Message.MessageArray[0]}" x:Name="MessageProcessing" Description="Processes a single Invoice" BaseInvoiceKeepGoing="{ActivityBind InboundInvoiceWF,Path=KeepGoing}" xmlns:ns11="clr-namespace:TCLibraryAPWorkFlow.POP">
+		<SequenceActivity x:Name="PostInvoice">
+			<IfElseActivity x:Name="ifElseActivity1">
+				<IfElseBranchActivity x:Name="ifElseBranchActivity1">
+					<IfElseBranchActivity.Condition>
+						<CodeCondition Condition="{ActivityBind MessageProcessing,Path=ContinueWorkflow}" />
+					</IfElseBranchActivity.Condition>
+					<CodeActivity x:Name="RegisterTransactions" ExecuteCode="{ActivityBind MessageProcessing,Path=RegisterInventoryTransactions}" />
+				</IfElseBranchActivity>
+				<IfElseBranchActivity x:Name="ifElseBranchActivity2" />
+			</IfElseActivity>
+			<IfElseActivity x:Name="ifElseActivity6">
+				<IfElseBranchActivity x:Name="ifElseBranchActivity11">
+					<IfElseBranchActivity.Condition>
+						<CodeCondition Condition="{ActivityBind MessageProcessing,Path=ContinueWorkflow}" />
+					</IfElseBranchActivity.Condition>
+					<CodeActivity x:Name="CreatePurchInvoice" ExecuteCode="{ActivityBind MessageProcessing,Path=DoCreatePurchInvoice}" />
+				</IfElseBranchActivity>
+				<IfElseBranchActivity x:Name="ifElseBranchActivity12" />
+			</IfElseActivity>
+		</SequenceActivity>
+	</ns0:WF1MessageLoopIterationActivity>
+	<FaultHandlersActivity x:Name="faultHandlersActivity1">
+		<FaultHandlerActivity x:Name="faultHandlerActivity1" FaultType="{x:Type p7:Exception}" xmlns:p7="clr-namespace:System;Assembly=mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+			<CodeActivity x:Name="LogException" ExecuteCode="{ActivityBind InboundInvoiceWF,Path=LogWFException}" />
+		</FaultHandlerActivity>
+	</FaultHandlersActivity>
+</ns0:InboundInvoiceWF>

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocReportTemplateTable_DCL_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The class DocReportTemplateTable_DCL_Extension is an extension of the table DocReportTemplate.
+/// </summary>
+[ExtensionOf(tableStr(DocReportTemplate))]
+final class DocReportTemplateTable_DCL_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>modifiedField</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the value of the field is changed.
+    /// </summary>
+    /// <param name = "_fieldId">Field Id</param>
+    public void modifiedField(FieldId _fieldId)
+    {
+        next modifiedField(_fieldId);
+
+        switch (_fieldId)
+        {
+            case fieldNum(DocReportTemplate, LabelLayoutDataSourceId_DCL):
+                // Warn the user that changing the label layout data source may affect the current Docentric 
+                // template design and ask the user whether the change should be saved
+                if (this.LabelLayoutDataSourceId_DCL != this.orig().LabelLayoutDataSourceId_DCL && this.isFileAttached())
+                {
+                    if (FormDataUtil::isFormDataSource(this))
+                    {
+                        if (Box::yesNo("@DocentricAXLicensePlateLabels:WHSLabelLayoutDataSourceIdChanged", DialogButton::No) == DialogButton::No)
+                        {
+                            this.LabelLayoutDataSourceId_DCL = this.orig().LabelLayoutDataSourceId_DCL;
+                        }
+                    }
+                }
+                break;
+        }
+           
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>insert</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the current record is inserted into the  table.
+    /// </summary>
+    public void insert()
+    {
+        next insert();
+
+        this.updateReportTable_DCL();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>update</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the current record is updated in the  table.
+    /// </summary>
+    public void update()
+    {
+        next update();
+
+        this.updateReportTable_DCL();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateReportTable_DCL</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the report table.
+    /// </summary>
+    private void updateReportTable_DCL()
+    {
+        // Set the Include only listed fields and Include all listed methods options to true
+        // if the Label layout data source is defined in the template.
+        if (this.LabelLayoutDataSourceId_DCL)
+        {
+            DocReportTable reportTable = DocReportTable::find(this.Report, true);
+            if (reportTable)
+            {
+                reportTable.IncludeReportDefinedFieldsInDS = true;
+                reportTable.IncludeReportDefinedDispMethodsInDS = true;
+                reportTable.update();
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateTemplateDataSourceType</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the DataSourceType field of the template.
+    /// </summary>
+    /// <param name = "_showError">Should error be shown</param>
+    /// <returns>True if the template's DataSourceType is updated; otherwise false.</returns>
+    public boolean updateTemplateDataSourceType(boolean _showError)
+    {
+        boolean shouldUpdate = next updateTemplateDataSourceType(_showError);
+
+        // Clear the Label layout data source if the template is not SSRS based
+        if (shouldUpdate && this.DataSourceType != DocTemplateDataSourceType::SSRS)
+        {
+            this.LabelLayoutDataSourceId_DCL = '';
+        }
+
+        return shouldUpdate;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

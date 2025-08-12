@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocVendInvoiceDocumentDSP_DR_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of <c>DocVendInvoiceDocumentDSP</c> class.
+/// </summary>
+[ExtensionOf(classStr(DocVendInvoiceDocumentDSP))]
+final class DocVendInvoiceDocumentDSP_DR_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overriding report run settings in case of running CBD replicas to fill the missing custom-placeholders
+    /// </summary>
+    /// <param name="_reportRunContext">Report run context.</param>
+    /// <param name="_replaceStandardPlaceholders">Should be standard placeholders replaced.</param>
+    /// <returns> DocPlaceholderManager instance to enable replacing of custom placeholders, if the method is overridden.</returns>
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders)
+    {
+        if (_reportRunContext.isCbdDataSourceGenMode())
+        {
+            VendInvoiceDocumentTmp vendInvoiceDocumentTmp = this.getReportDataTableContext(tableStr(VendInvoiceDocumentTmp));
+
+            this.headerTableBuffer = vendInvoiceDocumentTmp.data();
+
+            // Store custom placeholders' values.
+            this.placeholder_invoiceNum = vendInvoiceDocumentTmp.InvoiceNum;
+            this.placeholder_invoiceDate = vendInvoiceDocumentTmp.InvoiceDate;
+            this.placeholder_paymentDate = vendInvoiceDocumentTmp.Payment;
+            this.placeholder_purchId = vendInvoiceDocumentTmp.PurchNum;
+            this.placeholder_vendName = vendInvoiceDocumentTmp.VendName;
+
+            this.purchTable = PurchTable::find(this.placeholder_purchId);
+        }
+
+        DocPlaceholderManager placeholderManager = next overrideReportRunSettings(_reportRunContext, _replaceStandardPlaceholders);
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

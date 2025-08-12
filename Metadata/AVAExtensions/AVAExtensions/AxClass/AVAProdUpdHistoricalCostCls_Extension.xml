@@ -1,0 +1,356 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAProdUpdHistoricalCostCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class ProdUpdHistoricalCost
+/// </summary>
+[ExtensionOf(classStr(ProdUpdHistoricalCost))]
+final class AVAProdUpdHistoricalCostCls_Extension
+{
+    public LedgerVoucher                 ledgerVoucherReceipt;
+    public LedgerJournalTable            ledgerJournalTable;
+    public LedgerJournalNameId           ledgerJournalNameId;
+    public LedgerDimensionDefaultAccount scrapAccount;
+    public LedgerDimensionDefaultAccount ledgerDim;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getScrapAccount</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get the scrap account
+    /// </summary>
+    /// <returns>LedgerDimensionDefaultAccount</returns>
+    public LedgerDimensionDefaultAccount getScrapAccount()
+    {
+        ProdParameters                prodParamters = ProdParameters::find();
+        ProdParametersDim             prodParametersDim;
+        LedgerDimensionDefaultAccount scrapAccountLoc;
+        InventDim                     inventDim;
+
+        select firstonly prodParametersDim
+            exists  join inventDim
+             where inventDim.inventDimId == prodParametersDim.InventDimId
+               &&  inventDim.inventDimId != InventDim::inventDimIdBlank();
+
+        if (prodParametersDim)
+        {
+            ledgerJournalNameId = prodParametersDim.AVAJournalName;
+        }
+        
+        if (prodParamters.ProdParamInventDimLookup    == ProdParamInventDimLookup::Site     &&
+            prodParametersDim.CostingScrapMethod      == ProdScrapMethod::ScrapAccount      &&
+            prodParametersDim.LedgerDimension)
+        {
+            scrapAccountLoc = prodParametersDim.LedgerDimension;
+        }
+        else
+        {
+            prodParametersDim = ProdParametersDim::findDefault();
+
+            if (prodParametersDim.CostingScrapMethod      == ProdScrapMethod::ScrapAccount  &&
+                prodParametersDim.LedgerDimension)
+            {
+                scrapAccountLoc = prodParametersDim.LedgerDimension;
+            }
+        }
+
+        if (!ledgerJournalNameId)
+        {
+            ledgerJournalNameId = prodParametersDim.AVAJournalName;
+        }
+        
+        return scrapAccountLoc;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postJournal</Name>
+				<Source><![CDATA[
+    public void postJournal(LedgerJournalTable _ledgerJournalTable)
+    {
+        LedgerJournalCheckPost          ledgerJournalCheckPost;
+
+        ledgerJournalCheckPost = ledgerJournalCheckPost::newLedgerJournalTable(_ledgerJournalTable, NoYes::Yes);
+        
+        ledgerJournalCheckPost.run();
+
+        info (strFmt("@AVAExtensions:GLJournalPosted", ledgerJournalTable.JournalNum));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createJournalHeader</Name>
+				<Source><![CDATA[
+    public LedgerJournalTable createJournalHeader()
+    {
+        LedgerJournalName  ledgerJournalName;
+
+        ttsbegin;
+
+        if (!ledgerJournalNameId)
+        {
+            throw error("@AVAExtensions:SpecifyScrapJournalName");
+        }
+
+        ledgerJournalTable.clear();
+        ledgerJournalName  = LedgerJournalName::find(ledgerJournalNameId); 
+        ledgerJournalTable.initFromLedgerJournalName(ledgerJournalName.Name);
+        ledgerJournalTable.JournalName = ledgerJournalName.JournalName;
+        ledgerJournalTable.JournalType = ledgerJournalName.JournalType;
+        ledgerJournalTable.AVAProdId   = prodTable.ProdId;
+
+        ledgerJournalTable.insert();
+
+        ttscommit;
+
+        return LedgerJournalTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getLedgerDimension</Name>
+				<Source><![CDATA[
+    public LedgerDimensionDefaultAccount getLedgerDimension(InventAccountType _inventAccountType)
+    {
+        InventItemGroupForm                 inventItemGroupForm;
+        InventItemGroup                     inventItemGroupLoc;
+
+        select firstonly inventItemGroupForm
+            exists join inventItemGroupLoc
+             where inventItemGroupLoc.ItemGroupId == inventItemGroupForm.ItemGroupId
+                && inventItemGroupLoc.ItemGroupId == prodTable.inventTable().itemGroupId()
+                && inventItemGroupForm.InventAccountType == _inventAccountType;
+
+        return inventItemGroupForm.LedgerDimension;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createJournalLines</Name>
+				<Source><![CDATA[
+    public void createJournalLines(CostAmount _credAmount)
+    {
+        LedgerJournalTrans                  ledgerJournalTrans;
+        VendTable                           vendTable;
+        RecId                               ledgerJournalTransRecId;
+        int                                 numOfLines;
+        percent                             getPercentage;
+
+        numOfLines          = ledgerJournalTable.numOfLines() + 1;
+        
+        ledgerJournalTrans.clear();
+        ledgerJournalTrans.initValue();
+      
+        ledgerJournalTrans.JournalNum             = ledgerJournalTable.JournalNum;
+        ledgerJournalTrans.TransDate              = systemDateGet();
+        ledgerJournalTrans.DefaultDimension       = prodTable.DefaultDimension;
+        ledgerJournalTrans.AccountType            = LedgerJournalACType::Ledger;
+        ledgerJournalTrans.LedgerDimension        = LedgerDimensionFacade::serviceCreateLedgerDimension(ledgerDim, prodTable.DefaultDimension);; //this.getLedgerDimension(purchParameters.SBSLeadCostExpense);
+        ledgerJournalTrans.OffsetAccountType      = LedgerJournalACType::Ledger;
+        ledgerJournalTrans.OffsetLedgerDimension  = LedgerDimensionFacade::serviceCreateLedgerDimension(scrapAccount, prodTable.DefaultDimension);
+        ledgerJournalTrans.OffsetDefaultDimension = prodTable.DefaultDimension;
+        ledgerJournalTrans.Txt                    = "@AVAExtensions:ErrorQtyVarOffset";
+        ledgerJournalTrans.OffsetTxt              = "@AVAExtensions:ErrorQtyOffset";
+        ledgerJournalTrans.AmountCurCredit        = _credAmount;
+        ledgerJournalTrans.Approver               = HcmWorkerLookup::currentWorker();
+        ledgerJournalTrans.defaultRow();
+        ledgerJournalTrans.insert();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createLedgerDim</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Create ledger dimension 
+    /// </summary>
+    /// <param name = "_ledgerDim">_ledgerDim</param>
+    /// <param name = "_postingType">_postingType</param>
+    /// <param name = "_ledgerVoucher">_ledgerVoucher</param>
+    /// <param name = "_costPrice">_costPrice</param>
+    public void createLedgerDim(LedgerDimensionDefaultAccount _ledgerDim, LedgerPostingType _postingType, LedgerVoucher _ledgerVoucher, CostPrice _costPrice)
+    {
+        LedgerVoucherTransObject ledgerVoucherTransObject;
+
+        CurrencyExchangeHelper exchangeRateHelper = CurrencyExchangeHelper::newExchangeDate(Ledger::primaryLedger(CompanyInfo::findDataArea(curext()).RecId), _ledgerVoucher.findLedgerVoucherObject().parmAccountingDate());
+
+        // Offset Account
+        LedgerVoucher ledgerVoucherScrap = _ledgerVoucher;
+
+        ledgerVoucherTransObject = LedgerVoucherTransObject::newTransactionAmountDefault(
+                                        ledgerVoucherScrap.findLedgerVoucherObject(),
+                                        _postingType,
+                                        _ledgerDim,
+                                        CompanyInfoHelper::standardCurrency(),
+                                        _costPrice,
+                                        exchangeRateHelper);
+        ledgerVoucherTransObject.parmSkipDimensionValidation(true);
+
+        ledgerVoucherScrap.addTrans(ledgerVoucherTransObject);
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateProduction</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Makes the cost accounting for a production order.
+    /// </summary>
+    /// <param name="_ledgerVoucher">
+    ///    The ledger voucher.
+    /// </param>
+    /// <remarks>
+    ///    New transactions for a production order are created in General Ledger and then the total realized cost amount is calculated.
+    /// </remarks>
+    void updateProduction(LedgerVoucher _ledgerVoucher)
+    {
+        using (var context = new AVAErrorQtyProcessingResultContext())
+        {
+            InventItemPrice                 inventItemPrice;
+            BOMCalcTransDetailUnionAll      bomCalcTransLoc;
+            CostAmount                      costPricePerUnitFactor, getConstCost, creditAmt, offsetCreditAmt;
+            BOMCalcCostPricePcs             costPerUnit;
+            ProdTable                       prodTableLoc = ProdTable::find(prodTable.ProdId, true);
+
+            ledgerJournalTable  = null;
+            ledgerJournalNameId = "";
+            scrapAccount        = 0;
+            ledgerDim           = 0;
+            
+            scrapAccount        = this.getScrapAccount();
+            context.errorQty    = prodTableJour.QtyError;
+            
+            next updateProduction(_ledgerVoucher);
+
+            if (context.errorQty)
+            {
+                inventItemPrice = InventItemPrice::stdCostFindDate(prodTable.inventTable(),
+                                                 _ledgerVoucher.lastTransDate(),
+                                                 prodTable.InventDimId);
+
+                select firstonly bomCalcTransLoc
+                    where bomCalcTransLoc.CalcType  == ItemCalcType::Production
+                     && bomCalcTransLoc.PriceCalcId == inventItemPrice.PriceCalcId;
+
+                if (bomCalcTransLoc)
+                {
+                    costPricePerUnitFactor = bomCalcTransLoc.costPricePerUnit();
+                    costPerUnit = bomCalcTransLoc.CostPricePcs();
+
+                    getConstCost = abs(costPricePerUnitFactor - costPerUnit);
+
+                    creditAmt       = getConstCost * prodTableJour.QtyError;
+
+                    offsetCreditAmt = costPricePerUnitFactor * prodTableJour.QtyError;
+
+                    this.createJournalHeader();
+
+                    if (creditAmt)
+                    {
+                        ledgerDim = this.getLedgerDimension(InventAccountType::ProdStdCostLotSizeVariance);
+                        this.createJournalLines(creditAmt);
+                    }
+
+                    if (offsetCreditAmt)
+                    {
+                        ledgerDim = this.getLedgerDimension(InventAccountType::ProdStdCostQuantityVariance);
+                        this.createJournalLines(offsetCreditAmt);
+                    }
+
+                    if (ledgerJournalTable)
+                    {
+                        this.postJournal(ledgerJournalTable);
+                    }
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaFindReportedAsFinishedReceipt</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Find report as finished 
+    /// </summary>
+    /// <param name = "_prodTableJour">_prodTableJour</param>
+    /// <returns></returns>
+    private InventTrans avaFindReportedAsFinishedReceipt(ProdTableJour _prodTableJour)
+    {
+        InventTrans         inventTrans;
+        InventTransOrigin   inventTransOrigin;
+
+        select InventDimId, ItemId from inventTrans
+            order by DatePhysical desc
+            where inventTrans.StatusReceipt == StatusReceipt::Received
+                && inventTrans.StatusIssue  == StatusIssue::None
+            exists join inventTransOrigin
+            where inventTransOrigin.RecId          == inventTrans.InventTransOrigin
+                && inventTransOrigin.InventTransId == _prodTableJour.InventTransId;
+
+        // produced LOT is fully scrapped => take the last reported as finished product or co/by product attributes
+        if (!inventTrans.RecId)
+        {
+            ProdJournalProd prodJournalProd;
+
+            select InventDimId, ItemId from prodJournalProd
+                order by TransDate desc
+                exists join inventTransOrigin
+                where inventTransOrigin.InventTransId  == prodJournalProd.InventTransId
+                    && inventTransOrigin.InventTransId == _prodTableJour.InventTransId;
+
+            inventTrans.ItemId      = prodJournalProd.ItemId;
+            inventTrans.InventDimId = prodJournalProd.InventDimId;
+        }
+
+        return inventTrans;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postScrapForProductionOutput</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Posts the scrap quantity for one of production outputs.
+    /// </summary>
+    /// <param name="_ledgerVoucherReceipt">
+    /// The <c>LedgerVoucher</c> that should be used for posting.
+    /// </param>
+    /// <param name="_inventTable">
+    /// The <c>InventTable</c> record.
+    /// </param>
+    /// <param name="_prodTableJour">
+    /// The <c>ProdTableJour</c> record.
+    /// </param>
+    /// <param name="_inventTransOriginId">
+    /// The <c>InventTransOriginId</c> value.
+    /// </param>
+    protected void postScrapForProductionOutput(LedgerVoucher        _ledgerVoucherReceipt,
+                                                InventTable          _inventTable,
+                                                ProdTableJour        _prodTableJour,
+                                                InventTransOriginId  _inventTransOriginId)
+    {
+        ledgerVoucherReceipt = _ledgerVoucherReceipt;
+
+        next postScrapForProductionOutput(_ledgerVoucherReceipt, _inventTable, _prodTableJour, _inventTransOriginId);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

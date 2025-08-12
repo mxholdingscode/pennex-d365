@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_EventNotificationBatch_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// SKS_EventNotificationBatch_Extension class is used for to send an email if any error occurs during sending the file 
+/// </summary>
+[ExtensionOf(classStr(EventNotificationBatch))]
+public final class SKS_EventNotificationBatch_Extension
+{
+    private const int ImportContainerFirstElement = 1;
+    private const int ImportContainerVersionLength = 1;
+    private const int ImportContainerVersion = 1;
+    private const int ImportContainerEntryType = 1;
+    private const int ImportContainerEntryText = 2;
+    private Notes errorText;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>newInfo</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// new info
+    /// </summary>
+    /// <param name = "_userId">user id</param>
+    /// <param name = "_subject">subject</param>
+    /// <param name = "_menuFunction">menu function</param>
+    /// <param name = "_record">record</param>
+    /// <param name = "_showPopup">show popup</param>
+    /// <param name = "_sendEmail">send email</param>
+    /// <param name = "_emailAddress">email address</param>
+    /// <param name = "_company">company</param>
+    /// <param name = "_alertCreatedDateTime">alert created date time</param>
+    /// <param name = "_message">message</param>
+    /// <param name = "_partitionKey">partitionKey</param>
+    public void newInfo(userId _userId,
+                        EventSubject _subject,
+                        MenuFunction _menuFunction,
+                        Common _record,
+                        NoYes _showPopup,
+                        NoYes _sendEmail,
+                        Email  _emailAddress,
+                        dataAreaId _company,
+                        utcdatetime _alertCreatedDateTime,
+                        EventMessage _message,
+                        PartitionKey _partitionKey
+                    )
+    {
+        next newInfo(_userId,_subject,_menuFunction,_record,_showPopup,_sendEmail,_emailAddress,_company,_alertCreatedDateTime,_message,_partitionKey);
+
+        BatchJobHistory locBatchJobHistory;
+        Batch locBatch;
+        InfologData data;
+        BatchJob    locBatchJob;
+
+        locBatchJobHistory = _record;
+
+        select firstonly locBatchJob
+            where locBatchJob.RecId == locBatchJobHistory.BatchJobId;
+
+        select firstonly locBatch
+            where locBatch.BatchJobId == locBatchJob.RecId &&
+                locBatch.Status == BatchStatus::Error &&
+                locBatch.ClassNumber == className2Id('SKS_EFT_CreateAndSendBatch') || className2Id('SKS_EFT_APAutoCreate');
+
+        if(locBatch)
+        {
+            //  data = EventNotificationBatch::showLog(locBatchJob.RecId);
+            data = BatchJob::showLog(locBatchJob.RecId);
+            int countItems = conlen(data);
+
+            boolean addedLog = false;
+            for(int i = 1; i <= countItems; i += 3)
+            {
+                if (conLen(conPeek(data, i+2)) == 0)
+                {
+                    continue;
+                }
+
+                addedLog = true;
+
+                this.import(conpeek(data, i+2), false);
+            }
+
+            inbox = null;
+            inbox.NotificationSource = EventNotificationSource::Alerts;
+
+            this.parmNotificationType(EventNotificationType::Information);
+
+            this.parmUserId(_userId);
+            this.parmSubject(_subject);
+            this.parmMenuFunction(_menuFunction);
+            this.parmRecord(_record);
+            this.parmShowPopup(_showPopup);
+            this.parmCompany(_company);
+            this.parmAlertCreatedDateTime(_alertCreatedDateTime);
+            this.parmEmail(_emailAddress);
+            this.parmSendEmail(_sendEmail);
+            this.parmPartitionKey(_partitionKey);
+            if (_message)
+            {
+                this.parmMessage(_message + '\r\n' + errorText);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import</Name>
+				<Source><![CDATA[
+    internal boolean import(container _importData, boolean _clearExisting)
+    {
+        if (!this.isImportContainerValid(_importData))
+        {
+            return false;
+        }
+
+        // Save the current number of entries
+        int len = conlen(_importData);
+        int i;
+
+        // append to the info log
+        for (i = 2; i <= len; i++)
+        {
+            container currentEntry = conpeek(_importData, i);
+
+            // Extract the first 2 values in the entry
+            int entryType = conpeek(currentEntry, ImportContainerEntryType);
+            str entryText = conpeek(currentEntry, ImportContainerEntryText);
+
+            if(entryType == 3)
+            {
+                errorText = errorText + '\r\n' + entryText + '\r\n';
+            }
+        }
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isImportContainerValid</Name>
+				<Source><![CDATA[
+    private boolean isImportContainerValid(container _importData)
+    {
+        return this.isImportContainerLengthValid(_importData)
+            && this.isImportContainerStructureValid(_importData);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isImportContainerLengthValid</Name>
+				<Source><![CDATA[
+    private boolean isImportContainerLengthValid(container _importData)
+    {
+        // Must have at least one element
+        return conLen(_importData) != 0;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isImportContainerStructureValid</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Determines if the imported container structure is valid.
+    /// </summary>
+    /// <param name = "_importData">The imported container.</param>
+    /// <returns>true, if the imported container structure is valid; otherwise, false.</returns>
+    private boolean isImportContainerStructureValid(container _importData)
+    {
+        anytype firstElement = conpeek(_importData, ImportContainerFirstElement);
+
+        // first element is a container with one integer element (version)
+        return typeof(firstElement) == Types::Container
+            && conlen(firstElement) == ImportContainerVersionLength;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

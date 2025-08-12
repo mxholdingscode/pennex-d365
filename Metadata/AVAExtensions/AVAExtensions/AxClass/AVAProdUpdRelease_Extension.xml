@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAProdUpdRelease_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class ProdUpdRelease
+/// </summary>
+[ExtensionOf(classStr(ProdUpdRelease))]
+final class AVAProdUpdRelease_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>printout</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Print out 
+    /// </summary>
+    void printout()
+    {
+        WHSWorkTable whsWorkTable;
+
+        next printout();
+
+        if (prodParmRelease.AVAPrintProdJob == NoYes::Yes)
+        {
+            ProdUpd::printoutReportFromMenuItem(menuitemOutputStr(AVAProdReport), this, this.parmParmBuffer());
+        }
+        else
+        {
+            info(strFmt("@AVAExtensions:ProdOrderJobs",prodParmRelease.ProdId));
+        }
+        
+        if (prodParmRelease.AVAPrintWorkJob == NoYes::Yes)
+        {
+            select WorkId from whsWorkTable
+                where whsWorkTable.OrderNum  == prodParmRelease.ProdId
+                 && whsWorkTable.WorkStatus == WHSWorkStatus::Open;
+
+            if (whsWorkTable)
+            {
+                ProdUpd::printoutReportFromMenuItem(menuitemOutputStr(AVAWHSWorkReport), this, this.parmParmBuffer());
+            }
+            else
+            {
+                info(strFmt("@AVAExtensions:WorkOrderJobs",prodParmRelease.ProdId));
+            }
+        }
+        else
+        {
+            info(strFmt("@AVAExtensions:WorkOrderJobs",prodParmRelease.ProdId));
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

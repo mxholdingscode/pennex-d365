@@ -1,0 +1,339 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVATradeAgreementJournalHeaderService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The trade agreement journal header service <c>AVATradeAgreementJournalHeaderService</c>
+/// </summary>
+class AVATradeAgreementJournalHeaderService extends SysOperationServiceBase
+{
+    public AVAFileReaderExcel   fileReader;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getFileStorage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get file storage
+    /// </summary>
+    /// <returns>AVAAzureSMBFileStorageHandler</returns>
+    public AVAAzureSMBFileStorageHandler getFileStorage()
+    {
+        AVAAzureSMBFileStorageHandler      azureFileStorageProcessor;
+        AVACommodityServiceErrorHandler    errorHandler  = new AVACommodityServiceErrorHandler(AVAProcessType::TradeAgreementHeader);
+        AVACommodityPricingSetup			systemParameters = AVACommodityPricingSetup::find();
+
+
+        #OCCRetryCount
+
+        try
+        {
+            azureFileStorageProcessor   = new AVAAzureSMBFileStorageHandler();
+            azureFileStorageProcessor.parmAccountName(systemParameters.AzureStorageAccount);
+            azureFileStorageProcessor.parmAccountKey(systemParameters.AzureAccessKey);
+            azureFileStorageProcessor.parmFileShareName(systemParameters.InboundAgreementFileShareName);
+            azureFileStorageProcessor.parmDestinationFileShareName(systemParameters.InboundAgreementMoveFileShareName);
+            azureFileStorageProcessor.parmErrorFileShareName(systemParameters.InboundAgreementErrorFileShareName);
+            azureFileStorageProcessor.openConnection();
+            azureFileStorageProcessor.resetToRootDirectory();
+            azureFileStorageProcessor.resetToRootDirectoryDest();
+            azureFileStorageProcessor.resetToRootErrorDirectoryDest();
+        }
+        catch (Exception::CLRError)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:TradeAgreementJournalDataHeaderProcessIsCancelled");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+        }
+
+        if (errorHandler.isError())
+        {
+            errorHandler.write();
+        }
+
+        return azureFileStorageProcessor;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateNumberSequence</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Update number sequence table
+    /// </summary>
+    /// <returns></returns>
+    public NumberSequenceTable updateNumberSequence()
+    {
+        NumberSequenceTable     numberSequenceTable;
+        NumberSequenceReference numberSequenceReference;
+        NumberSequenceDatatype  numberSequenceDatatype;
+        ExtendedTypeId          typeId = extendedTypeNum(PriceDiscJournalNum);
+
+        ttsbegin;
+        select forupdate Manual from numberSequenceTable
+            exists join numberSequenceReference
+                where numberSequenceReference.NumberSequenceId == NumberSequenceTable.RecId
+            exists join numberSequenceDatatype
+                where numberSequenceDatatype.RecId == numberSequenceReference.NumberSequenceDatatype
+                   && numberSequenceDatatype.DatatypeId == typeId;
+
+        if (numberSequenceTable)
+        {
+            numberSequenceTable.Manual = NoYes::Yes;
+            numberSequenceTable.update();
+        }
+        ttscommit;
+
+        return numberSequenceTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    public void processOperation()
+    {
+        NumberSequenceTable     numberSequenceTable;
+       AVACommodityServiceErrorHandler    errorHandler  = new AVACommodityServiceErrorHandler(AVAProcessType::TradeAgreementHeader);
+       
+        #OCCRetryCount
+
+        numberSequenceTable = this.updateNumberSequence();
+        this.processFile();
+
+        ttsbegin;
+        if (numberSequenceTable)
+        {
+            numberSequenceTable.reread();
+            numberSequenceTable.Manual = NoYes::No;
+            numberSequenceTable.update();
+        }
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVATradeAgreementJournalHeaderService construct()
+    {
+        return new AVATradeAgreementJournalHeaderService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>importTradeAgreementHeader</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Import trade agreement header 
+    /// </summary>
+    /// <param name = "_tradeAgreementJournalHeaderEntity">_tradeAgreementJournalHeaderEntity</param>
+    /// <param name = "_isUpdate">_isUpdate</param>
+    public void importTradeAgreementHeader(TradeAgreementJournalHeaderEntity _tradeAgreementJournalHeaderEntity, boolean _isUpdate = false, PriceDiscJournalNum _priceDiscJournalNum = "")
+    {
+        TradeAgreementJournalHeaderEntity  tradeAgreementJournalHeaderEntity = _tradeAgreementJournalHeaderEntity;
+
+        #AVATradeAgreementHeader
+
+        if (!_isUpdate)
+        {
+            tradeAgreementJournalHeaderEntity.initValue();
+            tradeAgreementJournalHeaderEntity.defaultRow();
+
+            tradeAgreementJournalHeaderEntity.JournalNumber = _priceDiscJournalNum;
+        }
+
+        
+
+        tradeAgreementJournalHeaderEntity.DefaultTradeAgreementType   = fileReader.getEnumByName(#DEFAULTTRADEAGREEMENTTYPE, enumNum(priceType));
+        tradeAgreementJournalHeaderEntity.IsCurrentPriceExported      = fileReader.getEnumByName(#ISCURRENTPRICEEXPORTED, enumNum(NoYesId));
+        tradeAgreementJournalHeaderEntity.JournalDescription          = fileReader.getStringByName(#JOURNALDESCRIPTION);
+        tradeAgreementJournalHeaderEntity.TradeAgreementJournalNameId = fileReader.getStringByName(#TRADEAGREEMENTJOURNALNAMEID);
+        tradeAgreementJournalHeaderEntity.AVAIsProcessed              = NoYes::Yes;
+
+        if (tradeAgreementJournalHeaderEntity.validateWrite())
+        {
+            if (_isUpdate)
+            {
+                tradeAgreementJournalHeaderEntity.selectForUpdate(true);
+                tradeAgreementJournalHeaderEntity.update();
+            }
+            else
+            {
+                tradeAgreementJournalHeaderEntity.write();
+            }
+        }
+
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process file 
+    /// </summary>
+    public void processFile()
+    {
+        AVAAzureSMBFileStorageHandler      azureFileStorageProcessor;
+        Filename                           fileName;
+        System.IO.MemoryStream             fileStream;
+        NoYesId                            noYesId;
+        TradeAgreementJournalHeaderEntity  tradeAgreementJournalHeaderEntity;
+        PriceType                          priceType;
+        PriceDiscJournalNum                priceDiscJournalNum;
+        PriceDiscAdmTable                  priceDiscAdmTable;
+        System.Uri                         uri;
+        AVACommodityServiceErrorHandler    errorHandler;
+       
+        #OCCRetryCount
+        #AVATradeAgreementHeader
+
+        azureFileStorageProcessor = this.getFileStorage();
+
+        if (azureFileStorageProcessor)
+        {
+
+            List list = azureFileStorageProcessor.getFileList();
+            ListEnumerator listEnumerator;
+
+            listEnumerator = list.getEnumerator();
+
+            while (listEnumerator.moveNext())
+            {
+                try
+                {
+                    ttsbegin;
+                    fileName = listEnumerator.current();
+
+                    fileStream = azureFileStorageProcessor.downloadStream(fileName);
+
+                    fileReader = new AVAFileReaderExcel();
+                    errorHandler  = new AVACommodityServiceErrorHandler(AVAProcessType::TradeAgreementHeader);
+
+                    uri = azureFileStorageProcessor.parmFilePath();
+
+                    errorHandler.parmFilePath(uri.OriginalString);
+                    errorHandler.parmFileName(fileName);
+
+                    fileReader.openFile(fileStream);
+                    fileReader.readHeaderRow();
+            
+                    while (fileReader.readNextRow())
+                    {
+                        tradeAgreementJournalHeaderEntity.clear();
+
+                        priceDiscJournalNum = fileReader.getStringByName(#JOURNALNUMBER);
+
+                        if (priceDiscJournalNum)
+                        {
+                            priceDiscAdmTable = PriceDiscAdmTable::find(priceDiscJournalNum);
+
+                            if (priceDiscAdmTable)
+                            {
+                                throw error(strFmt("@AVAExtensions:JournalNumExists", priceDiscJournalNum));
+                            }
+                            else
+                            {
+                                
+                                this.importTradeAgreementHeader(tradeAgreementJournalHeaderEntity, false, priceDiscJournalNum);
+                            }
+                        }
+                    }
+
+                    azureFileStorageProcessor.moveFile(fileName);
+                    ttscommit;
+                }
+                catch (Exception::CLRError)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    Error("@AVAExtensions:TradeAgreementJournalHeaderDataCancelled");
+                }
+                catch (Exception::PassClrObjectAcrossTiers)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    Error("@AVAExtensions:CLRError");
+                }
+                catch (Exception::UpdateConflict)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    // try to resolve update conflict
+                    if (appl.ttsLevel() == 0)
+                    {
+                        if (xSession::currentRetryCount() >= #RetryNum)
+                        {
+                            throw Exception::UpdateConflictNotRecovered;
+                        }
+                        else
+                        {
+                            retry;
+                        }
+                    }
+                    else
+                    {
+                        throw Exception::UpdateConflict;
+                    }
+                }
+                catch
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                }
+
+                if (errorHandler.isError())
+                {
+                    azureFileStorageProcessor.moveErrorFile(fileName);
+                    errorHandler.write();
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

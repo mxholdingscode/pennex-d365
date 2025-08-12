@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAPmfProdCoByType_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class PmfProdCoByType
+/// </summary>
+[ExtensionOf(classStr(PmfProdCoByType))]
+final class AVAPmfProdCoByType_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setCoByEstimation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Set the calculated and remain values of the Co/By line
+    /// </summary>
+    /// <remarks>
+    /// If the Co/By line has been marked as 'Ended' the quantities
+    /// will not be calculated.
+    /// </remarks>
+    public void setCoByEstimation()
+    {
+        PmfProdCoBy pmfProdCoBy;
+        Qty         coByQty;
+        ProdTable   prodTable;
+        
+        next    setCoByEstimation();
+
+        pmfProdCoBy= prodCoBy;
+        prodTable = ProdTable::find(pmfProdCoBy.ProdId);
+
+        if (prodTable.QtySched)
+        {
+            coByQty = (prodTable.AVAOverproductionLimit *  pmfProdCoBy.QtyCoByCalc) / prodTable.QtySched; 
+
+            pmfProdCoBy.AVAOverproductionLimit = decRound(coByQty, UnitOfMeasure::findBySymbol(pmfProdCoBy.inventTable().inventUnitId()).DecimalPrecision);
+        }
+        prodCoBy =  pmfProdCoBy;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

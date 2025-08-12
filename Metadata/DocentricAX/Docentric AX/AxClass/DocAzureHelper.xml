@@ -1,0 +1,597 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocAzureHelper</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using DU = Docentric.AX.Framework.Utilities;
+using Docentric.AX.Storage.Azure;
+using Docentric.AX.Storage.Azure.Exceptions;
+using Docentric.AX.Storage.Azure.BlobStorage;
+using Microsoft.Dynamics.ApplicationPlatform.Environment;
+
+/// <summary>
+/// Helper class for dealing with Azure.
+/// </summary>
+public class DocAzureHelper
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getStorageAccountConnectionString</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the connection string for the given Azure storage account ID.
+    /// If Azure storage account ID is not provided, the internal Azure storage is used.
+    /// In this case the null connection string is returned.
+    /// </summary>
+    /// <param name = "_azureStorageId">Azure storage account id</param>
+    /// <param name = "_showErrorMsg">Should error be shown</param>
+    /// <param name = "_throwError">Should error be thrown if occurs</param>
+    /// <returns>
+    /// Returns:
+    ///     - connection string, if Azure storage account ID is provided
+    ///     - null, if Azure storage account ID is NOT provided (internal Azure storage is used)
+    ///     - empty string in case of error
+    /// </returns>
+    public static System.String getStorageAccountConnectionString(
+        str _azureStorageId = '',
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        System.String connectionString = null;
+
+        if (_azureStorageId)
+        {
+            connectionString = DocAzureStorageAccount::getConnectionStringByAccountId(_azureStorageId);
+            if (!connectionString)
+            {
+                if (_showErrorMsg)
+                {
+                    DocGlobalHelper::handleError(strFmt("@DocentricAX3:AzureStorageAccountConnectionStringError", _azureStorageId), true, funcName(), _throwError);
+                }
+            }
+        }
+
+        return connectionString;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getStorageAccountInfo</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets storage account information for error messages.
+    /// </summary>
+    /// <param name = "_azureStorageId">Azure storage account id</param>
+    /// <returns>Storage account info</returns>
+    public static str getStorageAccountInfo(str _azureStorageId = '')
+    {
+        return _azureStorageId == '' ? 
+            (' ' + strFmt("@DocentricAX3:AzureStorageAccountGetStorageAccountInfo", "@DocentricAX5:InternalAzureStorageAccount")) :
+            (' ' + strFmt("@DocentricAX3:AzureStorageAccountGetStorageAccountInfo", _azureStorageId));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getStorageAccountInfoExt</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets storage account information for error messages with the instructions to check connection string.
+    /// </summary>
+    /// <param name = "_azureStorageId">Azure storage account id</param>
+    /// <returns>Storage account info</returns>
+    public static str getStorageAccountInfoExt(str _azureStorageId = '')
+    {
+        str azureStorageAccountInfoExtMsg = DocAzureHelper::getStorageAccountInfo(_azureStorageId);
+        if (_azureStorageId && azureStorageAccountInfoExtMsg)
+        {
+            azureStorageAccountInfoExtMsg = azureStorageAccountInfoExtMsg + '. ' + strFmt("@DocentricAX3:CheckAzureStorageConnectionStringAdvice", _azureStorageId);
+        }
+        return azureStorageAccountInfoExtMsg;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>convertToStorageAccessType</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Converts connection string type to Azure storage access type
+    /// </summary>
+    /// <param name = "_connectionStringType">Connection string type.</param>
+    /// <returns>Azure storage access type.</returns>
+    public static DocAzureStorageAccessType convertToStorageAccessType(DocStorageAccountConnectionStringType _connectionStringType)
+    {
+        DocAzureStorageAccessType accessType = DocAzureAccessType::Unknown;
+
+        switch (_connectionStringType)
+        {
+            case DocStorageAccountConnectionStringType::FullAccess:
+            case DocStorageAccountConnectionStringType::Development:
+                accessType = DocAzureAccessType::FullAccess;
+                break;
+
+            case DocStorageAccountConnectionStringType::RoleBasedAccess:
+                accessType = DocAzureAccessType::RoleBasedAccess;
+                break;
+
+            default:
+                accessType = DocAzureAccessType::Unknown;
+                break;
+        }
+
+        return accessType;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>tryGetFullAccessInternalStorageConnectionString</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Attempts to retrieve the internal D365FO Azure Storage connection string with full access.
+    /// </summary>
+    /// <remarks>
+    /// The connection string is obtained from the environment factory (AOS or Batch web.config).
+    /// NOTE: Connection string is valid for 10 minutes to ensure if MS enables Entra ID authentication for D365FO-managed storage.
+    /// </remarks>
+    /// <returns>
+    /// A container where the first element is a boolean indicating success, the second element is the connection string
+    /// and the third element is when the connection string expires (as System.DateTimeOffset).
+    /// </returns>
+    internal static container tryGetFullAccessInternalStorageConnectionString()
+    {
+        str connectionString = '';
+        System.DateTimeOffset connectionStringExpiresOn = System.DateTimeOffset::UtcNow.AddMinutes(10);
+
+        // Get the Azure storage connection string from the environment factory (AOS or Batch web.config)
+        IApplicationEnvironment environmentFactory = EnvironmentFactory::GetApplicationEnvironment();
+        if (!System.String::IsNullOrEmpty(environmentFactory.AzureStorage.StorageConnectionString))
+        {
+            connectionString = environmentFactory.AzureStorage.StorageConnectionString;
+            return [true, connectionString, connectionStringExpiresOn];
+        }
+
+        // Return true if the connection string is not empty
+        return [false, connectionString, connectionStringExpiresOn];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isManagedEntraIdAuthForInternalStorageAccountEnabled</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Returns true if Microsoft Entra ID authentication D365FO-managed for Azure storage is enabled instead of full access with access key.
+    /// </summary>
+    /// <returns>True if Microsoft Entra ID authentication D365FO-managed for Azure storage is enabled, otherwise false.</returns>
+    public static boolean isManagedEntraIdAuthForInternalStorageAccountEnabled()
+    {
+        container result = DocAzureHelper::tryGetManagedEntraIdAuthInternalConnectionString();
+        return conPeek(result, 1);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>tryGetManagedEntraIdAuthInternalConnectionString</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Attempts to retrieve the internal D365FO Azure Storage connection string using Microsoft Entra ID authentication D365FO-managed (e.g., RBAC limited access using JWT token).
+    /// </summary>
+    /// <remarks>
+    /// This method utilizes reflection to dynamically fetch authentication tokens and build a connection string.
+    /// </remarks>
+    /// <returns>
+    /// A container where the first element is a boolean indicating success, the second element is the connection string
+    /// and the third element is when the connection string expires (as System.DateTimeOffset).
+    /// </returns>
+    internal static container tryGetManagedEntraIdAuthInternalConnectionString()
+    {
+        str connectionString = '';
+
+        try
+        {
+            // We need to get the StorageContext and create SharedServiceUnitStorage to initialize the token credentials
+            // This is required to get the JWT token from the AuthorizationTokenHolder class
+            Microsoft.DynamicsOnline.Infrastructure.Components.SharedServiceUnitStorage.StorageContext storageContext = Microsoft.DynamicsOnline.Infrastructure.Components.SharedServiceUnitStorage.SharedServiceUnitStorage::GetDefaultStorageContext();
+            // We only need the SharedServiceUnitStorage object to get the JWT token and do not need the actual instance of the object
+            new Microsoft.DynamicsOnline.Infrastructure.Components.SharedServiceUnitStorage.SharedServiceUnitStorage(storageContext);
+                        
+            // Fully qualified class name for the StorageAccessTokenType class
+            const str storageAccessTokenEnumTypeName = 'Microsoft.Dynamics.Clx.ServicesWrapper.Infrastructure.Interceptor.StorageAccessTokenType, Microsoft.Dynamics.Clx.ServicesWrapper';
+            const str storageAccessTokenEnumBlobServiceAccessTokenName = 'BlobServiceAccessToken'; // Other possible values are: QueueServiceAccessToken, TableServiceAccessToken
+
+            // Fully qualified class name for the AuthorizationTokenHolder class
+            const str authorizationHelperTokenClassName = 'Microsoft.Dynamics.Clx.ServicesWrapper.Infrastructure.Interceptor.AuthorizationTokenHolder, Microsoft.Dynamics.Clx.ServicesWrapper';
+            const str authorizationHelperTokenClassFetchMethodName = 'Fetch';
+
+            System.Enum storageAccessTokenType;
+            // Create an instance of the enum value for StorageAccessTokenType
+            // We need the BlobServiceAccessToken value
+            if (!DU.ReflectionHelper::TryGetEnumValue(byref storageAccessTokenType, storageAccessTokenEnumTypeName, storageAccessTokenEnumBlobServiceAccessTokenName))
+            {
+                return [false, connectionString, System.DateTimeOffset::UtcNow];
+            }
+
+            System.Object[] parameters = [storageAccessTokenType];
+            System.Type[] parameterTypes = new System.Type[1]();
+            parameterTypes.Set(0, storageAccessTokenType.GetType());
+            System.Object storageAccessTokenDetails;
+
+            // Invoke the Fetch method of the AuthorizationTokenHolder class and get the StorageAccessTokenDetails object as result
+            if (!DU.ReflectionHelper::TryInvokeStaticMethod(byref storageAccessTokenDetails, authorizationHelperTokenClassName, authorizationHelperTokenClassFetchMethodName, parameters, parameterTypes))
+            {
+                return [false, connectionString, System.DateTimeOffset::UtcNow];
+            }
+
+            // If the StorageAccessTokenDetails is not available we skip the rest of the code
+            if (!storageAccessTokenDetails)
+            {
+                return [false, connectionString, System.DateTimeOffset::UtcNow];
+            }
+
+            str token = '';
+            str tokenType = '';
+            System.DateTimeOffset tokenExpiresOn;
+            System.Uri tokenScope;
+            boolean tokenValid = false;
+
+            const str storageAccessTokenDetails_TokenKey = 'Token';
+            const str storageAccessTokenDetails_TokenTypeKey = 'TokenType';
+            const str storageAccessTokenDetails_TokenExpiresOnKey = 'TokenExpiresOn';
+            const str storageAccessTokenDetails_TokenScopeKey = 'Scope';
+            const str storageAccessTokenDetails_TokenValidKey = 'TokenValid';
+
+            System.Reflection.PropertyInfo propertyInfo;
+            System.Reflection.BindingFlags bindingAttributes = System.Reflection.BindingFlags::Instance | System.Reflection.BindingFlags::NonPublic;
+            System.Object propertyValue;
+
+            // Read the properties of the StorageAccessTokenDetails object
+            propertyInfo = storageAccessTokenDetails.GetType().GetProperty(storageAccessTokenDetails_TokenKey, bindingAttributes);
+            propertyValue = propertyInfo.GetValue(storageAccessTokenDetails);
+            token = propertyValue;
+            boolean tokenFetched = token != null && !System.String::IsNullOrEmpty(token);
+
+            propertyInfo = storageAccessTokenDetails.GetType().GetProperty(storageAccessTokenDetails_TokenTypeKey, bindingAttributes);
+            propertyValue = propertyInfo.GetValue(storageAccessTokenDetails);
+            tokenType = propertyValue;
+            boolean tokenTypeFetched = tokenType != null && !System.String::IsNullOrEmpty(tokenType);
+
+            propertyInfo = storageAccessTokenDetails.GetType().GetProperty(storageAccessTokenDetails_TokenExpiresOnKey, bindingAttributes);
+            propertyValue = propertyInfo.GetValue(storageAccessTokenDetails);
+            tokenExpiresOn = propertyValue;
+            boolean tokenExpiresOnFetched = propertyValue != null;
+
+            propertyInfo = storageAccessTokenDetails.GetType().GetProperty(storageAccessTokenDetails_TokenScopeKey, bindingAttributes);
+            propertyValue = propertyInfo.GetValue(storageAccessTokenDetails);
+            tokenScope = propertyValue;
+            boolean tokenScopeFetched = propertyValue != null;
+
+            propertyInfo = storageAccessTokenDetails.GetType().GetProperty(storageAccessTokenDetails_TokenValidKey, bindingAttributes);
+            propertyValue = propertyInfo.GetValue(storageAccessTokenDetails);
+            tokenValid = propertyValue;
+            boolean tokenValidFetched = propertyValue != null;
+                        
+            // If all properties are fetched successfully and the token is valid, create the connection string
+            if (tokenFetched && tokenTypeFetched && tokenExpiresOnFetched && tokenScopeFetched && tokenValidFetched)
+            {
+                const str connectionString_JwtTokenKey = 'JwtToken';
+                const str connectionString_JwtTokenType = 'JwtTokenType';
+                const str connectionString_JwtTokenExpiresOn = 'JwtTokenExpiresOn';
+                const str connectionString_JwtTokenScope = 'JwtTokenScope';
+
+                // This is a custom connection string understood by our implementation in .NET
+                connectionString = storageContext.StorageConnectionString.TrimEnd(';') + ';';
+                connectionString = connectionString + strFmt('%1=%2;', connectionString_JwtTokenKey, token);
+                connectionString = connectionString + strFmt('%1=%2;', connectionString_JwtTokenType, 'Blob');
+                // Write the token expires in ISO 8601 format
+                connectionString = connectionString + strFmt('%1=%2;', connectionString_JwtTokenExpiresOn, tokenExpiresOn.ToString('yyyy-MM-ddTHH:mm:sszzz'));
+                connectionString = connectionString + strFmt('%1=%2;', connectionString_JwtTokenScope, tokenScope.ToString());
+                    
+                // Return a valid connection string
+                return [true, connectionString, tokenExpiresOn];
+            }
+
+            return [false, connectionString, System.DateTimeOffset::UtcNow];
+        } 
+        catch
+        {
+            return [false, connectionString, System.DateTimeOffset::UtcNow];
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getInternalAzureStorageConnectionString</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Retrieves the connection string for the internal Azure Storage account used by Dynamics 365 Finance and Operations.
+    /// </summary>
+    /// <returns>A string containing the connection string for the internal Azure Storage account.</returns>
+    /// <remarks>
+    /// This method obtains the Azure Storage connection string from the application environment configuration.
+    /// The connection string is defined in the AOS or Batch server's web.config.
+    /// </remarks>
+    internal static str getInternalAzureStorageConnectionString()
+    {
+        // The owner scope is Docentric
+        GlobalObjectCacheScope scope = 'Docentric';
+        // The cache key is used to store and retrieve the Azure Storage connection string details from the SysGlobalObjectCache
+        // We cache two values: the connection string and the expiration date
+        container cacheKey = ['InternalAzureStorageConnectionStringDetails'];
+        // Get the instance of the SysGlobalObjectCache
+        SysGlobalObjectCache sgoc = new SysGlobalObjectCache();
+
+        str connectionString = '';
+
+        // Get the value of the scoped key-value pair
+        container cacheValue = sgoc.find(scope, cacheKey);
+        if (cacheValue != conNull())
+        {
+            connectionString = conPeek(cacheValue, 1);
+            System.DateTimeOffset expiresOn = conPeek(cacheValue, 2);
+            // Just to be sure, we check if the connection string is not expired.
+            // Because the connection string can have an access token, we make sure we try to renew it 1 minute before it expires.
+            // NOTE: Keep in mind that there can be multiple calls after we return the connection string.
+            System.DateTimeOffset shouldExpireOn = System.DateTimeOffset::UtcNow.AddMinutes(-1);
+
+            // If its valid and not expired, then we return the connection string
+            if (expiresOn && expiresOn.Ticks >= shouldExpireOn.Ticks)
+            {
+                return connectionString;
+            }
+        }
+
+        // Try to get the connection string using the JWT token first
+        container result = DocAzureHelper::tryGetManagedEntraIdAuthInternalConnectionString();
+        boolean isSuccess = conPeek(result, 1);
+        connectionString = conPeek(result, 2);
+        System.DateTimeOffset connectionStringExpiresOn = conPeek(result, 3);
+        if (isSuccess)
+        {
+            // We cache the complete result (e.g., connection string and expiration date)
+            cacheValue = [connectionString, connectionStringExpiresOn];
+            sgoc.insert(scope, cacheKey, cacheValue);
+
+            return connectionString;
+        }
+
+        // If the JWT token is not available, try to get the connection string with full access
+        result = DocAzureHelper::tryGetFullAccessInternalStorageConnectionString();
+        isSuccess = conPeek(result, 1);
+        connectionString = conPeek(result, 2);
+        connectionStringExpiresOn = conPeek(result, 3);
+        if (isSuccess)
+        {
+            // We cache the complete result (e.g., connection string and expiration date)
+            cacheValue = [connectionString, connectionStringExpiresOn];
+            sgoc.insert(scope, cacheKey, cacheValue);
+
+            return connectionString;
+        }
+
+        // If we can't get the connection string, throw an error
+        DocGlobalHelper::handleException(funcName(), "@DocentricAX5:AzureStorageAccountGetInternalConnectionStringFailed");
+
+        return '';
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getStorageAccountAccessType</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Returns Azure storage access type. 
+    /// </summary>
+    /// <param name = "_connectionString">Connection string as string with settings/value pair</param>
+    /// <param name = "_azureStorageId">Azure storage account id</param>
+    /// <param name = "_showErrorMsg">Should error be shown</param>
+    /// <param name = "_throwError">Should error be thrown if occurs</param>
+    /// <returns>Azure storage access type.</returns>
+    public static DocAzureStorageAccessType getStorageAccountAccessType(
+        str _connectionString,
+        str _azureStorageId = '',
+        boolean _showErrorMsg = false,
+        boolean _throwError = false)
+    {
+        DocAzureStorageAccessType accessType = DocAzureAccessType::Unknown;
+        str errorMsg = strFmt("@DocentricAX3:AzureStorageAccountTestConnectionError", _azureStorageId);
+
+        try
+        {
+            accessType = DocAzureHelper::getStorageAccountAccessTypeInternal(_connectionString);
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errorMsg, _throwError);
+            }
+        }
+
+        return accessType;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getStorageAccountAccessTypeInternal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the Azure storage access type from the validated connection string.
+    /// </summary>
+    /// <param name = "_connectionString">Connection string.</param>
+    /// <returns>Storage account access type which is supported by connection string.</returns>
+    /// <exception cref="Docentric.AX.Storage.Azure.Exceptions.AzureStorageInvalidConnectionStringException">Occurs when input connection string is invalid.</exception>
+    /// <exception cref="Docentric.AX.Storage.Azure.Exceptions.FormatException">Occurs when input connection string is int he wrong format.</exception>
+    /// <exception cref="Docentric.AX.Storage.Azure.Exceptions.ArgumentNullException">Occurs when input connection string is null.</exception>
+    private static DocAzureStorageAccessType getStorageAccountAccessTypeInternal(str _connectionString)
+    {
+        DocAzureStorageAccessType accessType = DocAzureAccessType::Unknown;
+
+        DocStorageAccountConnectionStringType connectionStringType = StorageAccountConnectionStringHelper::ValidateConnectionString(_connectionString);
+        accessType = DocAzureHelper::convertToStorageAccessType(connectionStringType);
+
+        return accessType;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>generateStorageAccountConnectionString</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Generates connection string from separated connection string setting
+    /// </summary>
+    /// <param name = "_connectionStringSettings">Connection string settings.</param>
+    /// <param name = "_showErrorMsg">Should error be shown</param>
+    /// <param name = "_throwError">Should error be thrown if occurs</param>
+    /// <returns>Generated connection string for role based access.</returns>
+    public static str generateStorageAccountConnectionString(
+        DocStorageAccountConnectionStringSettings _connectionStringSettings,
+        boolean _showErrorMsg = false,
+        boolean _throwError = false)
+    {
+        str errorMsg = "@DocentricAX5:DocAzureStorageConnectionStringGenerateError";
+        str connectionString = '';
+
+        try
+        {
+            StorageAccountConnectionStringHelper::GetConnectionStringAndType(_connectionStringSettings, byref connectionString);
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errorMsg, _throwError);
+            }
+        }
+
+        return connectionString;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>testAzureStorageAccountConnection</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Test connection and validate connection string for current storage account
+    /// </summary>
+    /// <param name = "_docAzureStorageAccount">The DocaAzureStorageAccount table buffer.</param>
+    /// <param name = "_doUpdate">Should update the fields in the DocaAzureStorageAccount table buffer.</param>
+    public static void testAzureStorageAccountConnection(DocAzureStorageAccount _docAzureStorageAccount, boolean _doUpdate = true)
+    {
+        str statusMsg = '';
+        System.Exception ex;
+
+        try
+        {
+            // Reset the Azure storage account access type
+            _docAzureStorageAccount.AccessType = DocAzureAccessType::Unknown;
+
+            str connectionString = _docAzureStorageAccount.getConnectionString();
+
+            // Set the Azure storage account access type depending on the specified connection string
+            _docAzureStorageAccount.AccessType = DocAzureHelper::getStorageAccountAccessTypeInternal(connectionString);
+
+            // Test the connection using the specified connection string
+            BlobStorageHelper::TestConnection(connectionString);
+
+            // Set the validation status
+            _docAzureStorageAccount.ValidationStatus = DocAzureStorageAccountValidationStatus::Valid;
+        }
+        catch (ex)
+        {
+            statusMsg = DocGlobalHelper::getLastClrExceptionMessage();
+
+            // Set the validation status
+            _docAzureStorageAccount.ValidationStatus = DocAzureStorageAccountValidationStatus::Error;
+        }
+        finally
+        {
+            // Set status message
+            _docAzureStorageAccount.ValidationStatusMessage = statusMsg;
+
+            // Check if the fields in the specified table buffer should be updated
+            if (_doUpdate)
+            {
+                try
+                {
+                    ttsbegin;
+                    // Update azure storage account properties and validation status
+                    _docAzureStorageAccount.selectForUpdate(true);
+                    _docAzureStorageAccount.doUpdate();
+                    ttscommit;
+                }
+                catch
+                {
+                    Global::exceptionTextFallThrough();
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>testAzureStorageAccountsConnections</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Test connection and validate connection string for each azure storage account.
+    /// </summary>
+    /// <param name = "_accountId">Container with Account ID</param>
+    public static void testAzureStorageAccountsConnections(container _accountId = conNull())
+    {
+        DocAzureStorageAccount docAzureStorageAccount;
+        DocAzureStorageAccountId accountId = _accountId == conNull() ? '' : conPeek(_accountId, 1);
+
+        // Loop through the storage accounts
+        while select docAzureStorageAccount
+            where !accountId
+               || docAzureStorageAccount.AccountId == accountId
+        {
+            DocAzureHelper::testAzureStorageAccountConnection(docAzureStorageAccount);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validateAzureStorageAccountInCurrentCompany</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Verifies if selected storage account is valid in current company.
+    /// </summary>
+    /// <param name = "_accountId">An Azure storage account ID</param>
+    /// <returns>True if the azure storage account value is valid, otherwise false.</returns>
+    public static boolean validateAzureStorageAccountInCurrentCompany(DocAzureStorageAccountId _accountId)
+    {
+        boolean ret = true;
+        // Check if an external Azure storage account is selected.
+        if (_accountId != '')
+        {
+            DocAzureStorageAccount docAzureStorageAccount = DocAzureStorageAccount::findByAccountId(_accountId);
+            str currentCompany = strUpr(curExt());
+
+            if (docAzureStorageAccount.CompanyId != currentCompany && docAzureStorageAccount.CompanyId != 'DAT')
+            {
+                DocGlobalHelper::handleWarning(strFmt("@DocentricAX5:AzureStorageAccountIsNotPermitted", _accountId, currentCompany));
+                ret = false;
+            }
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

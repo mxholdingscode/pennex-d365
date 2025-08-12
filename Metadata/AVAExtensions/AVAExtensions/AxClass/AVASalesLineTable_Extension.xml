@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVASalesLineTable_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+[ExtensionOf(tableStr(SalesLine))]
+final class AVASalesLineTable_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>avafindShippingTolerance</Name>
+				<Source><![CDATA[
+    public AVAShippingToleranceTable avafindShippingTolerance()
+    {
+        InventTable inventTable = InventTable::find(this.ItemId);
+
+        //conversion from sales unit to invent unit
+        SalesQty qtyOrdered = this.unitConvertSales2Invent(this.SalesQty);
+
+        //multiply by net weight
+        SalesQty salesQtypounds = qtyOrdered * inventTable.NetWeight;
+
+        return AVAShippingToleranceHelper::getShippingTolerance(this.CustAccount,this.ItemId,this.InventDimId,salesQtypounds,this.ShippingDateRequested);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaFindMaxShipQty</Name>
+				<Source><![CDATA[
+    public display real avaFindMaxShipQty()
+    {
+        return roundDown((this.SalesQty * (this.OverDeliveryPct / 100)) + this.SalesQty,1.00);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaFindMinShipQty</Name>
+				<Source><![CDATA[
+    public display real avaFindMinShipQty()
+    {
+        return roundUp(this.SalesQty - (this.SalesQty * (this.UnderDeliveryPct / 100)),1.00);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initValue</Name>
+				<Source><![CDATA[
+    void  initValue(SalesType _salesType)
+    {
+        next initValue(_salesType);
+        this.AVAOverrideShipTolerance = CustParameters::find().AVAShipToleranceDefault;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

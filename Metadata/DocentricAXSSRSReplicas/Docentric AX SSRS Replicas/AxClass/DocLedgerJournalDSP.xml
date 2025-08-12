@@ -1,0 +1,423 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocLedgerJournalDSP</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The DocLedgerJournalDSP class is a DSP class for the LedgerJournal report.
+/// </summary>
+public class DocLedgerJournalDSP extends DocDataSourceProviderSrsReporting
+{
+    DocTableFieldsMetadata   extensionFieldsMetadata_LedgerJournalTmp = DocTableFieldsMetadata::construct(tableStr(LedgerJournalTmp));
+    LedgerJournalTmp headerTableBuffer;
+
+    // Constants for header/line names
+    const str LedgerJournalHeader = 'LedgerJournalHeader';
+    const str LedgerJournalLine = 'LedgerJournalLine';
+
+    // Variables for placeholder values
+    // Invoice, Journal batch no. and Voucher
+    str placeholderInvoice;
+    str placeholderJournalBatchNo;
+    str placeholderVoucher;
+
+    // Handle multiple placeholder values if necessary
+    boolean invoicePlaceholderHasMultipleValues;
+    boolean journalBatchNoPlaceholderHasMultipleValues;
+    boolean voucherPlaceholderHasMultipleValues;
+
+    // Placeholder id constants
+    #define.Invoice('Invoice')
+    #define.JournalBatchNo('JournalBatchNo')
+    #define.Voucher('Voucher')
+
+    // This field contains generated drill urls for JournalNum and Voucher fields
+    // to avoid unnecessary generation for each line
+    private Map urlMap = new Map(Types::String, Types::String);
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>description</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Returns the DSP class description
+    /// </summary>
+    /// <returns>Description of this DSP class</returns>
+    public ClassDescription description()
+    {
+        return 'Ledger Journal DSP';
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addCustomLabels</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This overridden method adds additional custom labels to the DDSP to use them in template designer.
+    /// Learn more: https://ax.docentric.com/d365-how-to-manuals/d365-miscellaneous/d365-how-to-add-missing-labels-to-multilingual-reports/
+    /// </summary>
+    /// <param name = "_labelMap">Label map</param>
+    protected void addCustomLabels(Map _labelMap)
+    {
+        super(_labelMap);
+
+        _labelMap.insert(literalStr("@SYS5250"), 'Page'); // Pagination.
+        _labelMap.insert(literalStr("@SYS26401"), 'of'); // Pagination.
+        _labelMap.insert(literalStr("@SYS35220"), 'Debit');
+        _labelMap.insert(literalStr("@SYS7084"), 'Credit');
+        _labelMap.insert(literalStr("@SYS69930"), 'Totals for journal batch number');
+        _labelMap.insert(literalStr("@SYS26716"), 'Net difference');
+        _labelMap.insert(literalStr("@SYS5461"), 'Yes');
+        _labelMap.insert(literalStr("@SYS2048"), 'No');
+        _labelMap.insert(literalStr("@SYS58659"), 'Total');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addDataFieldsForRdpTableRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This is an overridden method that enables you to exclude particular fields from the currently
+    /// adding record of the RDP (report data provider) table to the report data source,
+    /// by using the _addingRecord.addAllFieldsExcept() method. You can also add additional data to
+    /// the currently adding record.
+    /// Use the methods: _addingRecord.addField(), _addingRecord.addCalculatedFieldXXX(),
+    /// _addingRecord.addDisplayMethod(), etc.
+    /// </summary>
+    /// <param name = "_addingRecord">Data record in the record tree based on the currently adding RDP record table buffer.</param>
+    /// <param name = "_rdpTableRecord">RDP (report data provider) table record.</param>
+    /// <param name = "_rdpTableName">RDP (report data provider) table name.</param>
+    protected void addDataFieldsForRdpTableRecord(DocXmlRecord _addingRecord, Common _rdpTableRecord, TableName _rdpTableName)
+    {
+        if (_rdpTableName == tableStr(LedgerJournalTmp))
+        {
+            LedgerJournalTmp ledgerJournalTmp = _rdpTableRecord;
+            // Rename the record from 'LedgerJournalTmp' to 'LedgerJournalLines'
+            _addingRecord.setRecordName(LedgerJournalLine);
+            // Change the label of the record
+            _addingRecord.setRecordLabel('Ledger journal lines'); // NOTE: use literalStr("@LabelID") instead.
+
+            // Add 'line' fields.
+            _addingRecord.addAllFieldsExcept([
+                fieldStr(LedgerJournalTmp, Approver),
+                fieldStr(LedgerJournalTmp, JournalName),
+                fieldStr(LedgerJournalTmp, Log),
+                fieldStr(LedgerJournalTmp, Name),
+                fieldStr(LedgerJournalTmp, Posted),
+                fieldStr(LedgerJournalTmp, PostedDateTime),
+                fieldStr(LedgerJournalTmp, RejectedBy),
+                fieldStr(LedgerJournalTmp, ReportCaption),
+                fieldStr(LedgerJournalTmp, ReportedAsReadyBy)]);
+
+            // Add deep link for the Voucher field
+            this.addVoucherUrl(_addingRecord, _rdpTableRecord);
+
+            // Add Extension fields defined on LedgerJournalTmp, if any.
+            // NOTE: Fields will be added to the child record named ExtensionFields. Change the last parameter to false to add
+            // Extension fields on flat. If the result doesn't suit you, add your Extension fields directly using the addField() method.
+            DocExtensionFieldsHelper::tryAddAllExtensionFieldsToDataRecord(ledgerJournalTmp, _addingRecord, true, extensionFieldsMetadata_LedgerJournalTmp);
+        }
+        else
+        {
+            super(_addingRecord, _rdpTableRecord, _rdpTableName);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>generateXmlDataSource</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This is an overridden method that enables you to make structured XML data source
+    /// that is easier to work with when designing templates, or
+    /// when you develop a new custom SSRS report from scratch without using
+    /// temporary tables and the RDP data provider logic to fill them.
+    /// </summary>
+    /// <param name="_recordBuilder">An instance of the record builder</param>
+    protected void generateXmlDataSource(DocXmlRecordBuilder _recordBuilder)
+    {
+        // 1. Add data records with fields representing the lines.
+        super(_recordBuilder);
+
+        // 2. Add all fields that belong to the header only once.
+        DocXmlRecord headerDataRecord = _recordBuilder.addRecord(headerTableBuffer).setSingleRecord(true);
+        // Rename the record from 'LedgerJournalTmp' to 'LedgerJournalHeader'
+        headerDataRecord.setRecordName(LedgerJournalHeader);
+        // Change the label of the record
+        headerDataRecord.setRecordLabel('Ledger journal header'); // NOTE: use literalStr("@LabelID") instead.
+        // Add all 'header' fields
+        headerDataRecord.addFields([
+            fieldStr(LedgerJournalTmp, Approver),
+            fieldStr(LedgerJournalTmp, JournalName),
+            fieldStr(LedgerJournalTmp, JournalNum),
+            fieldStr(LedgerJournalTmp, Log),
+            fieldStr(LedgerJournalTmp, Name),
+            fieldStr(LedgerJournalTmp, Posted),
+            fieldStr(LedgerJournalTmp, PostedDateTime),
+            fieldStr(LedgerJournalTmp, RejectedBy),
+            fieldStr(LedgerJournalTmp, ReportCaption),
+            fieldStr(LedgerJournalTmp, ReportedAsReadyBy)]);
+
+        // Add deep link for the JournalNum field
+        this.addJournalUrl(headerDataRecord);
+
+        // TODO: Add here all your custom (extension) 'header' fields from the LedgerJournalTmp table, if any.
+        // For example:
+        // headerDataRecord.addField(fieldStr(LedgerJournalTmp, YourCustomFieldName));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overrides the report run settings.
+    /// </summary>
+    /// <param name="_reportRunContext">Report run context.</param>
+    /// <param name="_replaceStandardPlaceholders">Should be standard placeholders replaced.</param>
+    /// <returns> DocPlaceholderManager instance to enable replacing of custom placeholders, if the method is overridden.</returns>
+    [DocPlaceholderAttribute(#Invoice, 'LJ - Invoice'),
+    DocPlaceholderAttribute(#JournalBatchNo, 'LJ - Journal Batch Number'),
+    DocPlaceholderAttribute(#Voucher, 'LJ - Voucher')]
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders = true)
+    {
+        DocPlaceholderManager placeholderManager = super(_reportRunContext, _replaceStandardPlaceholders);
+
+        // Replace placeholder values
+        this.setPlaceholderValue(placeholderManager, #Invoice, placeholderInvoice, invoicePlaceholderHasMultipleValues);
+        this.setPlaceholderValue(placeholderManager, #JournalBatchNo, placeholderJournalBatchNo, journalBatchNoPlaceholderHasMultipleValues);
+        this.setPlaceholderValue(placeholderManager, #Voucher, placeholderVoucher, voucherPlaceholderHasMultipleValues);
+
+        // Fill print archive contract
+        if (!journalBatchNoPlaceholderHasMultipleValues)
+        {
+            _reportRunContext.archiveContract().parmDocumentId(placeholderJournalBatchNo);
+        }
+        
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setPlaceholderValue</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A thin wrapper around DocPlaceholderManager.replacePlaceholderInCurrentPrintDest which eliminates 
+    /// tedious checking for multiple values in a placeholder
+    /// </summary>
+    /// <param name = "_placeholderManager">Instance of a DocPlaceholderManager manager</param>
+    /// <param name = "_placeholderIdentifier">Placeholder id constant</param>
+    /// <param name = "_placeholderValue">Current value of a placeholder</param>
+    /// <param name = "_placeholderHasMultipleValues">A boolean marking whether the placeholder has multiple values</param>
+    private void setPlaceholderValue(DocPlaceholderManager _placeholderManager, str _placeholderIdentifier, anytype _placeholderValue, boolean _placeholderHasMultipleValues)
+    {
+        anytype placeholderValue = _placeholderHasMultipleValues ? DocConstantDSP::MULTIPLE : _placeholderValue;
+
+        _placeholderManager.replacePlaceholderInCurrentPrintDest(_placeholderIdentifier, placeholderValue);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>onSelectedRdpTableRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This is an overridden method that enables you to store particular data fields
+    /// from the currently adding record of the RDP (report data provider) table to the class
+    /// global variables. This way you can use them in the this.overrideReportRunSettings() method to
+    /// replace custom placeholders or change the selected print destination settings.
+    /// </summary>
+    /// <param name = "_rdpTableRecord">RDP (report data provider) table record.</param>
+    /// <param name = "_rdpTableName">RDP (report data provider) table name.</param>
+    protected void onSelectedRdpTableRecord(Common _rdpTableRecord, TableName _rdpTableName)
+    {
+        super(_rdpTableRecord, _rdpTableName);
+
+        // line
+        if (_rdpTableName == tableStr(LedgerJournalTmp))
+        {
+            LedgerJournalTmp journal = _rdpTableRecord;
+
+            // Voucher
+            if (!voucherPlaceholderHasMultipleValues)
+            {
+                voucherPlaceholderHasMultipleValues = this.areValuesValidAndDifferent(journal.Voucher, placeholderVoucher);
+            }
+            placeholderVoucher = journal.Voucher;
+            
+            // Invoice
+            if (!invoicePlaceholderHasMultipleValues)
+            {
+                invoicePlaceholderHasMultipleValues = this.areValuesValidAndDifferent(journal.Invoice, placeholderInvoice);
+            }
+            placeholderInvoice = journal.Invoice;
+
+            // JournalBatchNo
+            if (!journalBatchNoPlaceholderHasMultipleValues)
+            {
+                journalBatchNoPlaceholderHasMultipleValues = this.areValuesValidAndDifferent(journal.JournalNum, placeholderJournalBatchNo);
+            }
+            placeholderJournalBatchNo = journal.JournalNum;
+
+            if (headerTableBuffer.RecId == 0)
+            {
+                // Copy all fields from the first selected record since the majority of them
+                // belong to the report header. We will add them as a separate node in the
+                // generateXmlDataSource method.
+                buf2Buf(journal, headerTableBuffer);
+                headerTableBuffer.RecId = journal.RecId;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>areValuesValidAndDifferent</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks if these string values are different by comparing them and by checking 
+    /// if the values are valid (are actual values, not just an empty value).
+    /// </summary>
+    /// <param name = "_currentReportData">Data present in the data item currently being evaluated</param>
+    /// <param name = "_currentPlaceholderValue">Data currently stored as the placeholder value</param>
+    /// <returns>True, if given values indicate multiple possible values for this placeholder</returns>
+    private boolean areValuesValidAndDifferent(str _currentReportData, str _currentPlaceholderValue)
+    {
+        return _currentReportData != _currentPlaceholderValue
+            && strLen(_currentReportData) > 0
+            && strLen(_currentPlaceholderValue) > 0;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addJournalUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds a deep link for the 'JournalNum' field of the header record
+    /// </summary>
+    /// <param name = "_addingRecord">Data record in the record tree based on the currently adding RDP record table buffer</param>
+    protected void addJournalUrl(DocXmlRecord _addingRecord)
+    {
+        // No deep links need to be created for the original SSRS design template unless
+        // the Generate DS print destination is selected or the DDSP file is created along with the report
+        if (this.parmParamsReporting().parmReportRunContext().isPrintingSrsOriginalDesign()
+                    && !this.parmParamsReporting().parmReportRunContext().generateDSPrintDestSettings().parmIsGeneratedAlongsideReport()
+                    && this.parmParamsReporting().parmTargetPrintDestination() != DocPrintDestination::GenerateDataSource)
+        {
+            return;
+        }
+
+        // JournalNum deep link
+        // Add a real url if actual data exists
+        str journalUrl = this.getUrl(
+                headerTableBuffer.JournalNum,
+                fieldStr(LedgerJournalTable, JournalNum),
+                menuItemDisplayStr(LedgerJournalTable),
+                formDataSourceStr(LedgerJournalTable, LedgerJournalTable));
+
+        if (journalUrl != null)
+        {
+            _addingRecord.addCalculatedField('JournalUrl', journalUrl);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addVoucherUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds a deep link for the 'Voucher' field of the line record
+    /// </summary>
+    /// <param name = "_addingRecord">Data record in the record tree based on the currently adding RDP record table buffer</param>
+    /// <param name = "_rdpTableRecord">RDP (report data provider) table record.</param>
+    protected void addVoucherUrl(DocXmlRecord _addingRecord, Common _rdpTableRecord)
+    {
+        // No deep links need to be created for the original SSRS design template unless
+        // the Generate DS print destination is selected or the DDSP file is created along with the report
+        if (this.parmParamsReporting().parmReportRunContext().isPrintingSrsOriginalDesign()
+                    && !this.parmParamsReporting().parmReportRunContext().generateDSPrintDestSettings().parmIsGeneratedAlongsideReport()
+                    && this.parmParamsReporting().parmTargetPrintDestination() != DocPrintDestination::GenerateDataSource)
+        {
+            return;
+        }
+
+        LedgerJournalTmp line = _rdpTableRecord;
+
+        // Add a real url if actual data exists
+        str voucherUrl = this.getUrl(
+                    line.Voucher,
+                    fieldStr(GeneralJournalEntry, SubLedgerVoucher),
+                    menuItemDisplayStr(LedgerTransVoucher),
+                    formDataSourceStr(LedgerTransVoucher, GeneralJournalEntry));
+
+        if (voucherUrl != null)
+        {
+            _addingRecord.addCalculatedField('VoucherUrl', voucherUrl);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Generates an url for deep links according to it's parameters
+    /// </summary>
+    /// <param name = "_fieldValue">Value of a current field</param>
+    /// <param name = "_field">Field name</param>
+    /// <param name = "_menuItemDisplay">Menu item</param>
+    /// <param name = "_datasource">Form's datasource</param>
+    /// <returns>Generated url as a string</returns>
+    private str getUrl(str _fieldValue, str _field, str _menuItemDisplay, str _datasource)
+    {
+        const str DummyUrl = 'http://dummy_url';
+
+        if (!_fieldValue)
+        {
+            if (this.parmParams().parmIsRuntime())
+            {
+                // Runtime with no value
+                return null;
+            }
+
+            // Design time
+            return DummyUrl;
+        }
+
+        str key = strFmt('%1_%2', _field, _fieldValue);
+
+        // Check if url for same key was already created
+        if (urlMap.exists(key))
+        {
+            return urlMap.lookup(key);
+        }
+
+        // Generate it and add it to map
+        Map formFields = new Map(Types::String, Types::String);
+        formFields.insert(_field, _fieldValue);
+        str url = DocGlobalHelper::generateRecordUrl(_menuItemDisplay,
+                        MenuItemType::Display,
+                        _datasource,
+                        formFields);
+        
+        urlMap.insert(key, url);
+
+        return url;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

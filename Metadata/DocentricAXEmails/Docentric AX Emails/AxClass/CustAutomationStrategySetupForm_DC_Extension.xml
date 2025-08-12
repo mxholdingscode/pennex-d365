@@ -1,0 +1,541 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>CustAutomationStrategySetupForm_DC_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The class CustAutomationStrategySetupForm_DC_Extension is an extension of the form CustAutomationStrategySetup.
+/// </summary>
+[ExtensionOf(formStr(CustAutomationStrategySetup))]
+public final class CustAutomationStrategySetupForm_DC_Extension
+{
+    private NoYes isDocentricEmail_DC;
+    private NoYes isEmail_DC;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>CustAutomationStrategyLine_OnInitialized_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the form data source is initialized.
+    /// </summary>
+    /// <param name = "_dataSource">Form data source</param>
+    public void CustAutomationStrategyLine_OnInitialized_DC(FormDataSource _dataSource)
+    {
+        // Override the active event for the CustAutomationStrategyLine data source
+        _dataSource.registerOverrideMethod(identifierStr(active), formMethodStr(CustAutomationStrategySetup, CustAutomationStrategyLine_OnActivated_DC), this);
+
+        // Override the validate event for the BusinessDocument field in the CustAutomationStrategyLine data source
+        _dataSource.object(fieldNum(CustAutomationStrategyLine, BusinessDocument)).registerOverrideMethod(identifierStr(validate), formMethodStr(CustAutomationStrategySetup, CustAutomationStrategyLine_BusinessDocument_OnValidate_DC), this);
+
+        // Override the modified event for the CustAutomationStrategyLine_ActionType combo box control
+        FormComboBoxControl fcbc = this.design().controlName(formControlStr(CustAutomationStrategySetup, CustAutomationStrategyLine_ActionType));
+        fcbc.registerOverrideMethod(methodStr(FormComboBoxControl, modified), formMethodStr(CustAutomationStrategySetup, CustAutomationStrategyLine_ActionType_OnModified_DC), this);
+
+        // Override the modified and lookup event for the CustAutomationStrategyLine_BusinessDocument string control
+        FormStringControl fsc = this.design().controlName(formControlStr(CustAutomationStrategySetup, CustAutomationStrategyLine_BusinessDocument));
+        fsc.registerOverrideMethod(methodStr(FormStringControl, modified), formMethodStr(CustAutomationStrategySetup, CustAutomationStrategyLine_BusinessDocument_OnModified_DC), this);
+        fsc.registerOverrideMethod(methodStr(FormStringControl, lookup), formMethodStr(CustAutomationStrategySetup, CustAutomationStrategyLine_BusinessDocument_OnLookup_DC), this);
+
+        // Override the lookup event for the CustAutomationStrategyLine_BusinessPurposeContact string control
+        fsc = this.design().controlName(formControlStr(CustAutomationStrategySetup, CustAutomationStrategyLine_BusinessPurposeContact));
+        fsc.registerOverrideMethod(methodStr(FormStringControl, lookup), formMethodStr(CustAutomationStrategySetup, CustAutomationStrategyLine_BusinessPurposeContact_OnLookup_DC), this);
+
+        // Override the clicked event for the DocCustAutomationSysEmailSystemTableHelp_DC menu item button
+        FormFunctionButtonControl fmbc = this.design().controlName(formControlStr(CustAutomationStrategySetup, DocCustAutomationSysEmailSystemTableHelp_DC));
+        fmbc.registerOverrideMethod(methodStr(FormFunctionButtonControl, clicked), formMethodStr(CustAutomationStrategySetup, DocCustAutomationSysEmailSystemTableHelp_DC_OnClicked_DC), this);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>CustAutomationStrategyLine_ActionType_OnModified_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the value of the CustAutomationStrategyLine_ActionType combobox control is modified.
+    /// </summary>
+    /// <param name = "_formControl">An instance of the FormComboBoxControl object</param>
+    /// <returns>True/False</returns>
+    public boolean CustAutomationStrategyLine_ActionType_OnModified_DC(FormComboBoxControl _formControl)
+    {
+        // Emulate super() call
+        boolean ret = _formControl.modified();
+
+        this.modifyFormState_DC();
+
+        // Check if the DocentricEmail action type is selected
+        if (isEmail_DC || isDocentricEmail_DC)
+        {
+            // Set the BusinessDocument field
+            SysEmailSystemTable sysEmailSystemTable = this.getFirstSysEmailTemplate_DC();
+            custAutomationStrategyLine.BusinessDocument = sysEmailSystemTable.EmailId != '' ? sysEmailSystemTable.EmailId : '';
+
+            if (isDocentricEmail_DC)
+            {
+                // Set the Recipient field
+                custAutomationStrategyLine.Recipient = CustAutomationRecipient::Customer;
+
+                // Set the BusinessPurposeContact field
+                LogisticsLocationRole logisticsLocationRole;
+                select firstonly RecId, Name from logisticsLocationRole
+                    where LogisticsLocationRole.IsContactInfo == NoYes::Yes;
+
+                custAutomationStrategyLine.BusinessPurposeContact = logisticsLocationRole.RecId ? LogisticsLocationRole.Name : '';
+            }
+
+            custAutomationStrategyLine_ds.research(true);
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>CustAutomationStrategyLine_BusinessDocument_OnModified_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the value of the CustAutomationStrategyLine_BusinessDocument string control is modified.
+    /// </summary>
+    /// <param name = "_formControl">An instance of the FormStringControl object</param>
+    /// <returns>True/False</returns>
+    public boolean CustAutomationStrategyLine_BusinessDocument_OnModified_DC(FormStringControl _formControl)
+    {
+        int infologLine = infologLine();
+
+        // Emulate super() call
+        boolean ret = _formControl.modified();
+
+        // The validateWrite method is called in the base modified method, which returns
+        // false if the Docentric email action type and the Predunning are set. We need
+        // to clear the infolog and validate the record again.
+        if (isDocentricEmail_DC && CustAutomationStrategyLine.Predunning)
+        {
+            if (this.CustAutomationStrategyLine_OnValidatedWrite_DC(CustAutomationStrategyLine_ds, false, infologLine))
+            {
+                CustAutomationStrategyLine.write();
+            }
+        }
+
+        this.modifyFormState_DC();
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>CustAutomationStrategyLine_BusinessDocument_OnValidate_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the value of the CustAutomationStrategyLine_BusinessDocument field is validated.
+    /// </summary>
+    /// <param name = "_field">Field</param>
+    /// <returns>True if the validation is successful; otherwise false</returns>
+    public boolean CustAutomationStrategyLine_BusinessDocument_OnValidate_DC(FormDataObject _field)
+    {   
+        // Emulate super() call
+        boolean ret = _field.validate();
+
+        // We need to validate the BusinessDocument field to prevent the empty value
+        // unless there is no Docentric email template available.
+        if (isDocentricEmail_DC && custAutomationStrategyLine.BusinessDocument == '')
+        {
+            SysEmailSystemTable sysEmailSystemTable = this.getFirstSysEmailTemplate_DC();
+            if (sysEmailSystemTable.RecId)
+            {
+                DocGlobalHelper::handleWarning("@DocentricAX5:CustAutomationStrategySetupInvalidBusinessDocument");
+                ret = false;
+            }
+        }
+
+        // Validate the BusinessDocument field for Email or DocentricEmail action type
+        if ((isEmail_DC || isDocentricEmail_DC) && custAutomationStrategyLine.BusinessDocument != '')
+        {
+            SysEmailSystemTable sysEmailSystemTable = this.getFirstSysEmailTemplate_DC(custAutomationStrategyLine.BusinessDocument);
+            if (sysEmailSystemTable.RecId == 0)
+            {
+                DocGlobalHelper::handleWarning(strFmt("@DocentricAX5:CustAutomationStrategySetupInvalidBusinessDocumentForActionType",
+                    custAutomationStrategyLine.BusinessDocument, fieldStr(CustAutomationStrategyLine, BusinessDocument), custAutomationStrategyLine.ActionType));
+                ret = false;
+            }
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>CustAutomationStrategyLine_BusinessDocument_OnLookup_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the lookup event for the CustAutomationStrategyLine_BusinessDocument string control is fired.
+    /// </summary>
+    /// <param name = "_formControl">An instance of the FormStringControl object</param>
+    public void CustAutomationStrategyLine_BusinessDocument_OnLookup_DC(FormStringControl _formControl)
+    {
+        // Check if the Email or the DocentricEmail action type is selected
+        if (!isDocentricEmail_DC && !isEmail_DC)
+        {
+            // Emulate super() call
+            _formControl.lookup();
+        }
+        else
+        {
+            DocSysTableLookup sysTableLookup = DocSysTableLookup::newParameters(tableNum(SysEmailSystemTable), _formControl);
+
+            Query query = new Query();
+
+            QueryBuildDataSource qbds = query.addDataSource(tablenum(SysEmailSystemTable));
+            if (isDocentricEmail_DC)
+            {
+                qbds.addRange(fieldNum(SysEmailSystemTable, UseDocentricEmailEditor_DC)).value(queryValue(NoYes::Yes));
+            }
+
+            // If the DocetricEmail action type is selected, only the email templates based on the ETH
+            // class that is equal to or extends the DocCollectionAutomationETH class can be selected.
+            // If the Email action type is selected, all email templates can be selected, except those 
+            // based on the ETH class that is equal to or extends the DocCollectionAutomationETH class.
+
+            // Fill the temporary table with the list of ETH classes that are equal to or extend the DocCollectionAutomationETH class
+            DocTmpIdRef ethClassIdRef = DocEmailTemplateHelper::buildEmailTemplateHandlerClassIdRef(classNum(DocCustAutomationETH));
+
+            QueryBuildDataSource qbdsDocTmpIdRef = qbds.addDataSource(tableNum(DocTmpIdRef));
+            qbdsDocTmpIdRef.addLink(fieldNum(SysEmailSystemTable, EmailTemplateHandlerClass_DC), fieldNum(DocTmpIdRef, Name));
+            JoinMode joinMode = isDocentricEmail_DC ? JoinMode::ExistsJoin : JoinMode::NoExistsJoin;
+            qbdsDocTmpIdRef.joinMode(joinMode);
+
+            sysTableLookup.addLookupfield(fieldNum(SysEmailSystemTable, EmailId), true);
+            sysTableLookup.addLookupfield(fieldNum(SysEmailSystemTable, Description));
+
+            sysTableLookup.parmQuery(query);
+            sysTableLookup.performFormLookup();
+
+            sysTableLookup.datasource().queryRun().setCursor(ethClassIdRef);
+            sysTableLookup.datasource().research(false);
+            sysTableLookup.datasource().positionToRecordByValue(fieldNum(SysEmailSystemTable, EmailId), _formControl.valueStr());
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>CustAutomationStrategyLine_Recipient_OnModified_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the value of the CustAutomationStrategyLine_Receipt field is modified.
+    /// </summary>
+    /// <param name = "_field">Field</param>
+    public void CustAutomationStrategyLine_Recipient_OnModified_DC(FormDataObject _field)
+    {
+        if (isDocentricEmail_DC)
+        {
+            custAutomationStrategyLine.BusinessPurposeContact = '';
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>CustAutomationStrategyLine_BusinessPurposeContact_OnLookup_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the lookup event for the CustAutomationStrategyLine_BusinessPurposeContact string control is fired.
+    /// </summary>
+    /// <param name = "_formControl">An instance of the FormStringControl object</param>
+    public void CustAutomationStrategyLine_BusinessPurposeContact_OnLookup_DC(FormStringControl _formControl)
+    {
+        // Check if the DocentricEmail action type is selected
+        if (!isDocentricEmail_DC)
+        {
+            // Emulate super() call
+            _formControl.lookup();
+        }
+        else
+        {
+            // Call the lookup depending on the selected BusinessPurposeContract value
+            SysDictClass custAutomationLookupBusinessPurposeContactDictClass = new SysDictClass(className2Id(identifierStr(CustAutomationLookupBusinessPurposeContact)));
+            if (custAutomationLookupBusinessPurposeContactDictClass != null)
+            {
+                var custAutomationLookupBusinessPurposeContact = custAutomationLookupBusinessPurposeContactDictClass.makeObject();
+                if (custAutomationLookupBusinessPurposeContact != null 
+                        && custAutomationLookupBusinessPurposeContactDictClass.hasObjectMethod(identifierStr(lookupEmail)))
+                {
+                    custAutomationLookupBusinessPurposeContactDictClass.callObject(
+                        identifierStr(lookupEmail), custAutomationLookupBusinessPurposeContact, custAutomationStrategyLine.Recipient, _formControl);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>CustAutomationStrategyLine_OnActivated_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when a record in the CustAutomationStrategyLine data source is active.
+    /// </summary>
+    /// <param name = "_dataSource">Form data source</param>
+    /// <returns>True/False</returns>
+    public int CustAutomationStrategyLine_OnActivated_DC(FormDataSource _dataSource)
+    {
+        // Emulate super() call
+        int ret = _dataSource.active();
+
+        this.modifyFormState_DC();
+        
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>CustAutomationStrategyLine_OnValidatedWrite_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when a record in the CustAutomationStrategyLine data source is validated.
+    /// </summary>
+    /// <param name = "_dataSource">Form data source</param>
+    /// <param name = "_ret">Result of the call of the base ValidateWrite method</param>
+    /// <param name = "_infologLine">Line number of infolog before calling the base ValidateWrite method</param>
+    /// <returns>True if the validation is successful; otherwise false</returns>
+    public boolean CustAutomationStrategyLine_OnValidatedWrite_DC(FormDataSource _dataSource, boolean _ret, int _infologLine)
+    {
+        int infologLine = _infologLine;
+        boolean ret = _ret;
+
+        CustAutomationStrategyLine custAutomationStrategyLine = _dataSource.cursor();
+
+        if (custAutomationStrategyLine.ActionType == CustAutomationActionType::Email && custAutomationStrategyLine.BusinessDocument == '')
+        {
+            // We need to override the default validation because the BussinesDocument field is always
+            // set to the first EmailId from the SysEmailSystemTable table, which is not correct if
+            // the UseDocentricEmailEditor_DC field is set to true.
+            // The validation must be ignored if no system email template is available
+            // so that the user can create the first email template.
+            SysEmailSystemTable sysEmailSystemTable = this.getFirstSysEmailTemplate_DC();
+            ret = sysEmailSystemTable.RecId == 0;
+            if (ret)
+            {
+                // Remove the default validation message from infolog
+                infolog.cut(infologLine + 1);
+            }
+        }
+        else if (custAutomationStrategyLine.ActionType == CustAutomationActionType::DocentricEmail)
+        {
+            if (!ret)
+            {
+                // Remove the default validation messages from infolog
+                infolog.cut(infologLine + 1);
+            }
+
+            ret = this.validateActionTypeDocentricEmail_DC(_dataSource);
+            ret = ret && this.validatePredunning_DC(_dataSource);
+        }
+
+        // Validate the BusinessDocument field for Email or DocentricEmail action type
+        if (custAutomationStrategyLine.ActionType == CustAutomationActionType::Email || custAutomationStrategyLine.ActionType == CustAutomationActionType::DocentricEmail)
+        {
+            if (custAutomationStrategyLine.BusinessDocument != '')
+            {
+                SysEmailSystemTable sysEmailSystemTable = this.getFirstSysEmailTemplate_DC(custAutomationStrategyLine.BusinessDocument);
+                if (sysEmailSystemTable.RecId == 0)
+                {
+                    DocGlobalHelper::handleWarning(strFmt("@DocentricAX5:CustAutomationStrategySetupInvalidBusinessDocumentForActionType", 
+                        custAutomationStrategyLine.BusinessDocument, fieldStr(CustAutomationStrategyLine, BusinessDocument), custAutomationStrategyLine.ActionType));
+                    ret = false;
+                }
+            }
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>DocCustAutomationSysEmailSystemTableHelp_DC_OnClicked_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the DocCustAutomationSysEmailSystemTableHelp_DC menu button is clicked.
+    /// </summary>
+    /// <param name = "_formControl">An instance of the FormFunctionButtonControl object</param>
+    public void DocCustAutomationSysEmailSystemTableHelp_DC_OnClicked_DC(FormFunctionButtonControl _formControl)
+    {
+        DocGlobalHelper::navigateToUrl(DocConstant::CustAutomationEmailTemplateSendingSettingsManualURL, true, false);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validateActionTypeDocentricEmail_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validates the settings depending on the DocentricEmail action type.
+    /// </summary>
+    /// <param name = "_dataSource">Form data source</param>
+    /// <returns>True if the validation is successful; otherwise false</returns>
+    private boolean validateActionTypeDocentricEmail_DC(FormDataSource _dataSource)
+    {
+        CustAutomationStrategyLine custAutomationStrategyLine = _dataSource.cursor();
+
+        // We copied this check from the validateWrite method in the CustAutomationStrategyLine 
+        // table, as we delete this message from the Infolog if this check fails.
+        if (!custAutomationStrategyLine.ParentRecId)
+        {
+            DocGlobalHelper::handleWarning("@SYS342695");
+            return false;
+        }
+
+        // The validation must be ignored if no system email template is available
+        // so that the user can create the first Docentric email template.
+        SysEmailSystemTable sysEmailSystemTable = this.getFirstSysEmailTemplate_DC();
+        if (sysEmailSystemTable.RecId)
+        {
+            if (custAutomationStrategyLine.BusinessDocument == '')
+            {
+                DocGlobalHelper::handleWarning("@DocentricAX5:CustAutomationStrategySetupInvalidBusinessDocument");
+                return false;
+            }
+
+            if (custAutomationStrategyLine.Recipient == CustAutomationRecipient::None)
+            {
+                DocGlobalHelper::handleWarning("@DocentricAX5:CustAutomationStrategySetupMissingRecipient");
+                return false;
+            }
+
+            if (custAutomationStrategyLine.BusinessPurposeContact == '')
+            {
+                DocGlobalHelper::handleWarning("@DocentricAX5:CustAutomationStrategySetupMissingBusinessPurposeContact");
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validatePredunning_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validates the value of the Predunning field.
+    /// </summary>
+    /// <param name = "_dataSource">Form data source</param>
+    /// <returns>True if the validation is successful; otherwise false</returns>
+    private boolean validatePredunning_DC(FormDataSource _dataSource)
+    {
+        CustAutomationStrategyLine custAutomationStrategyLine = _dataSource.cursor();
+
+        if (custAutomationStrategyLine.Predunning == NoYes::No)
+        {
+            return true;
+        }
+
+        CustAutomationStrategyLine otherCustAutomationStrategyLine;
+
+        select firstonly otherCustAutomationStrategyLine
+            where otherCustAutomationStrategyLine.ParentRecId == custAutomationStrategyLine.ParentRecId
+               && otherCustAutomationStrategyLine.Predunning == NoYes::Yes
+               && otherCustAutomationStrategyLine.RecId != custAutomationStrategyLine.RecId;
+
+        if (otherCustAutomationStrategyLine.RecId)
+        {
+            DocGlobalHelper::handleWarning("@CustAutomation:PredunningPerProcessValidation");
+            return false;
+        }
+
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>modifyFormState_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Sets the form controls depending on the selected action type.
+    /// </summary>
+    public void modifyFormState_DC()
+    {
+        isDocentricEmail_DC = custAutomationStrategyLine.ActionType == CustAutomationActionType::DocentricEmail;
+        isEmail_DC = custAutomationStrategyLine.ActionType == CustAutomationActionType::Email;
+
+        DocCustAutomationSysEmailSystemTable_DC.visible(isDocentricEmail_DC);
+        DocCustAutomationSysEmailSystemTableHelp_DC.visible(isDocentricEmail_DC);
+
+        // Check if the DocentricEmail action type is selected
+        if (isDocentricEmail_DC)
+        {
+            EmailBusinessDoc.visible(true);
+            EmailLineView.visible(true);
+
+            sysEmailSystemTable_ds.query().dataSourceTable(tableNum(SysEmailSystemTable)).enabled(true);
+            SysEmailSystemMessage_ds.query().dataSourceTable(tableNum(SysEmailMessageSystemTable)).enabled(true);
+
+            sysEmailSystemTable_ds.research();
+            SysEmailSystemMessage_ds.research();
+        
+            CustAutomationStrategyLine_BusinessPurposeContact.allowEdit(true);
+            CustAutomationStrategyLine_Recipient.allowEdit(true);
+            CustAutomationStrategyLine_BusinessDocument.allowEdit(true);
+
+            EmailBusinessDoc.caption(strFmt("@CustAutomation:StrategySetupChangeTabPage", "@CustAutomation:BusinessDocumentEmail", custAutomationStrategy.StrategyName));
+            EmailLineView.caption(strFmt("@CustAutomation:StrategySetupChangeTabPage", "@CustAutomation:BusinessDocumentEmail", custAutomationStrategy.StrategyName));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getFirstSysEmailTemplate_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the system email template for Email or DocentricEmail action type.
+    /// This method works in two ways:
+    /// - if the _emailId parameter is not passed, the method searches for the first existing system email template depending on the action type
+    /// - if the _emailId parameter is passed, the method searches for the passed system email template depending on the action type
+    /// </summary>
+    /// <param name = "_emailId">Email ID</param>
+    /// <returns>The SysEmailSystemTable table buffer</returns>
+    private SysEmailSystemTable getFirstSysEmailTemplate_DC(SysEmailSystemId _emailId = '')
+    {
+        SysEmailSystemTable sysEmailSystemTable;
+        boolean emailIdPrmIsDefault = prmIsDefault(_emailId);
+
+        // Fill the in-memory table with all ETH classes that are equal to or extend the DocCustAutomationETH class
+        DocTmpIdRef ethClassIdRef = DocEmailTemplateHelper::buildEmailTemplateHandlerClassIdRef(classNum(DocCustAutomationETH));
+
+        // If the DocentricEmail action type is selected, get the first email template based on 
+        // the ETH class contained in the in-memory table.
+        // If the Email action type is selected, get the first email template that is not based on
+        // the ETH class contained in the in-memory table.
+        // We need to do this in two steps because an in-memory table cannot be joined in an X++
+        // SQL statement with regular/TempDB tables.
+        while select sysEmailSystemTable
+            where (sysEmailSystemTable.EmailId == _emailId || emailIdPrmIsDefault)
+        {
+            select firstonly ethClassIdRef where ethClassIdRef.Name == sysEmailSystemTable.EmailTemplateHandlerClass_DC;
+
+            if (isDocentricEmail_DC && sysEmailSystemTable.UseDocentricEmailEditor_DC && ethClassIdRef)  // DocentricEmail action type
+            {
+                return sysEmailSystemTable;
+            }
+            else if (isEmail_DC && !ethClassIdRef)  // Email action type
+            {
+                return sysEmailSystemTable;
+            }
+        }
+        return null;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>CustAutomationSysEmailTemplateNewForm_DC_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The class CustAutomationSysEmailTemplateNewForm_DC_Extension is an extension of the form CustAutomationSysEmailTemplateNew.
+/// </summary>
+[ExtensionOf(formStr(CustAutomationSysEmailTemplateNew))]
+final class CustAutomationSysEmailTemplateNewForm_DC_Extension
+{
+    private CustAutomationStrategyLine custAutomationStrategyLine_DC;
+    private DocTmpIdRef ethClassIdRef_DC;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Runs the form.
+    /// </summary>
+    public void run()
+    {
+        next run();
+
+        custAutomationStrategyLine_DC = this.args().record() as CustAutomationStrategyLine;
+
+        // Check if the DocentricEmail action type is selected
+        if (custAutomationStrategyLine_DC && custAutomationStrategyLine_DC.ActionType == CustAutomationActionType::DocentricEmail)
+        {
+            // Show the Docentric settings group
+            DocentricSettingsGroup_DC.visible(true);
+
+            // Set the default values for the Docentric settings
+            SysEmailSystemTable.UseDocentricEmailEditor_DC = true;
+            SysEmailSystemTable.EmailTemplateHandlerClass_DC = classStr(DocCustAutomationETH);
+        }
+
+        // Set the form controls
+        this.setControls_DC();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>closedOk</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the form is closed with OK button.
+    /// </summary>
+    /// <returns>True if the form is successfully closed; otherwise false</returns>
+    public boolean closedOk()
+    {
+        boolean result = next closedOk();
+
+        if (result && UpdateStrategyLine.value())
+        {
+            // Update the CustAutomationStrategyLine record
+            if (custAutomationStrategyLine_DC && custAutomationStrategyLine_DC.ActionType == CustAutomationActionType::DocentricEmail)
+            {
+                custAutomationStrategyLine_DC.BusinessDocument = SysEmailSystemTable_EmailId.valueStr();
+                custAutomationStrategyLine_DC.write();
+            }
+
+            // Refresh the caller form
+            if (this.args().caller() && this.args().caller() is FormRun && this.args().caller() is IRefreshable)
+            {
+                this.args().caller().refresh();
+            }
+        }
+        return result;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>SysEmailSystemTable_OnQueryExecuted_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the form data source executed the query.
+    /// </summary>
+    public void SysEmailSystemTable_OnQueryExecuted_DC()
+    {
+        // Fill the EmailTemplateHandlerClass_DC combobox
+        ethClassIdRef_DC.clear();
+        ethClassIdRef_DC = DocEmailTemplateHelper::buildEmailTemplateHandlerClassIdRef(classNum(DocCustAutomationETH));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>EmailTemplateHandlerClass_DC_OnLookup_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the lookup event for the EmailTemplateHandlerClass_DC is fired.
+    /// </summary>
+    /// <param name = "_emailTemplateHandlerClass">An instance of the EmailTemplateHandlerClass_DC control</param>
+    public void EmailTemplateHandlerClass_DC_OnLookup_DC(FormStringControl _emailTemplateHandlerClass)
+    {
+        SysEmailSystemTable::lookupEmailTemplateHandlerClass_DC(_emailTemplateHandlerClass, ethClassIdRef_DC);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setControls_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Set the form controls.
+    /// </summary>
+    private void setControls_DC()
+    {
+        SysEmailSystemTable_ds.object(fieldNum(SysEmailSystemTable, EmailTemplateHandlerClass_DC)).allowEdit(SysEmailSystemTable.UseDocentricEmailEditor_DC);
+        SysEmailSystemTable_ds.object(fieldNum(SysEmailSystemTable, EmailTemplateHandlerClass_DC)).mandatory(SysEmailSystemTable.UseDocentricEmailEditor_DC);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

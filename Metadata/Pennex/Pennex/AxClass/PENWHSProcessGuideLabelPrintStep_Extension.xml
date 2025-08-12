@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENWHSProcessGuideLabelPrintStep_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for the <c>WHSProcessGuideLabelPrintStep</c> class.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 51985: EPICS disposition needs to flow from Extrusion to PEP dated 18/11/2024
+/// </remarks>
+[ExtensionOf(classStr(WHSProcessGuideLabelPrintStep))]
+final class PENWHSProcessGuideLabelPrintStep_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>doExecute</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method will update the license plate label with the epics disposition code related to the inevntory batch.
+    /// </summary>
+    protected void doExecute()
+    {
+        WhsrfPassthrough pass = controller.parmSessionState().parmPass();
+        WHSLastPrintedLicensePlate enteredLP = pass.lookupstr(ProcessGuideDataTypeNames::LicensePlateId);
+
+        WHSLicensePlateLabel        licensePlateLabel;
+
+        select firstonly forupdate licensePlateLabel
+            order by licensePlateLabel.PrintedDate desc
+            where licensePlateLabel.LicensePlateId == enteredLP;
+
+        ttsbegin;
+        licensePlateLabel.PENMESEPICSDispositionCode = InventBatch::find(licensePlateLabel.InventBatchId, licensePlateLabel.ItemId).PENMESEPICSDispositionCode;
+        licensePlateLabel.update();
+        ttscommit;
+
+        next doExecute();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

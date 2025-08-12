@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_PP_Format_NRTHRNTRUST_120</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+class SKS_PP_Format_NRTHRNTRUST_120 Extends SKS_PP_Format_BankGroup
+{
+    SKS_PP_Bank mSKS_PP_Bank;
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>txtDetail</Name>
+				<Source><![CDATA[
+    protected str txtDetail()
+    {
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        int Mult;
+        str ItemType;
+        ;
+    
+        //Convert negative void numbers to positives
+        Mult = 1;
+        if(mSKS_PP_FileDetail.ChkType != SKS_PP_ChequeType::Cheque)
+        {
+            ItemType = 'V';
+            if(mSKS_PP_FileDetail.ChkCuryAmt < 0)
+            {
+                Mult = -1;
+            }
+        }
+        else
+        {
+            ItemType = 'R';
+        }
+        if(mSKS_PP_Bank.BankAccountId != mSKS_PP_FileDetail.ChkBankAcct)
+        {
+            mSKS_PP_Bank = SKS_PP_Bank::find(mSKS_PP_FileDetail.ChkBankAcct, mSKS_PP_FileDetail.ChkCpnyId);
+        }
+        sb.Append('C');
+        sb.Append(SKS_PP_StringFormats::strFill(3, mSKS_PP_Bank.PP01, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+        sb.Append(SKS_PP_StringFormats::strFill(2, '', SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+        sb.Append(SKS_PP_StringFormats::strFill(10, mSKS_PP_FileDetail.BnkBankAcct, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+        sb.Append(SKS_PP_StringFormats::strFill(1, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+        sb.Append(ItemType);
+        sb.Append('A');
+        sb.Append(SKS_PP_StringFormats::strFill(1, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+        sb.Append(SKS_PP_StringFormats::strFill(10, mSKS_PP_FileDetail.ChkRefNbr, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+        sb.Append(SKS_PP_StringFormats::strMoney(Mult * mSKS_PP_FileDetail.ChkCuryAmt, 10));
+        sb.Append(SKS_PP_StringFormats::strDateMMDDYY(mSKS_PP_FileDetail.ChkDocDate));
+        sb.Append(SKS_PP_StringFormats::strFill(72, mSKS_PP_FileDetail.VendName, SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+        sb.Append(SKS_PP_StringFormats::strFill(2, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        return sb.ToString();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

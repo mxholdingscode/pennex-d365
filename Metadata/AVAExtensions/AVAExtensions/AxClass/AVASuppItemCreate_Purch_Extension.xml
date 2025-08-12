@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVASuppItemCreate_Purch_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class SuppItemCreate_Purch
+/// </summary>
+[ExtensionOf(classStr(SuppItemCreate_Purch))]
+final class AVASuppItemCreate_Purch_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>iniPurchLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the <c>PurchLine</c> record to be created.
+    /// </summary>
+    /// <param name = "_purchLine">
+    /// The <c>PurchLine</c> record to be initialized.
+    /// </param>
+    /// <param name = "_tmpSuppItem">
+    /// The <c>TmpSuppItem</c> record to initialize from.
+    /// </param>
+    /// <param name = "_basePurchLine">
+    /// The base <c>PurchLine</c> record to initialize from.
+    /// </param>
+    protected void iniPurchLine(PurchLine _purchLine, TmpSuppItem _tmpSuppItem, PurchLine _basePurchLine)
+    {
+        CustVendExternalItem            custVendExternalItem;
+
+        next   iniPurchLine(_purchLine,  _tmpSuppItem,  _basePurchLine);
+        
+        
+        select custVendExternalItem
+                   where custVendExternalItem.ItemId      == _purchLine.ItemId
+            && custVendExternalItem.ModuleType          == ModuleInventPurchSalesVendCustGroup::Vend
+                      && custVendExternalItem.CustVendRelation    == _purchLine.VendAccount;
+        
+        if (custVendExternalItem)
+        {
+            _purchLine.AVADescription     = custVendExternalItem.Description;
+            _purchLine.AVAExternalItemTxt = custVendExternalItem.ExternalItemTxt;
+            _purchLine.AVAExternalItemId  = custVendExternalItem.ExternalItemId;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

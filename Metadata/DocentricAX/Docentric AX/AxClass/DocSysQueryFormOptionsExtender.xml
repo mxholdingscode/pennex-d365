@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocSysQueryFormOptionsExtender</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The DocSysQueryFormOptionsExtender class adds a menu button to applicable forms that
+/// enables users to open the Docentric Query Browser.
+/// </summary>
+public class DocSysQueryFormOptionsExtender
+{
+    private const str SystemDefinedPageOptionsGroup = 'SystemDefinedPageOptionsGroup';
+    private const str DocSysQueryFormButton = 'DocSysQueryForm';
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>SysSystemDefinedButtons_onConstructFormOptionsTab</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds the Docentric Query Browser menu button to the form Options tab.
+    /// </summary>
+    /// <param name="_formRun">The form to which the menu button is added</param>
+    /// <param name="_optionsTab">The Options tab where the menu button will be added</param>
+    [SubscribesTo(classStr(SysSystemDefinedButtons), delegateStr(SysSystemDefinedButtons, onConstructFormOptionsTab))]
+    public static void SysSystemDefinedButtons_onConstructFormOptionsTab(FormRun _formRun, FormActionPaneTabControl _optionsTab)
+    {
+        if (_formRun && _optionsTab && _formRun.design()
+                &&_formRun.design().style() != FormStyle::Workspace 
+                && _formRun.isDataInteractionSupported()
+                && !DocSystemSetting::isDisabledDocSysQueryFormMenuButtonDisplay()
+                && hasMenuItemAccess(menuItemDisplayStr(DocSysQueryForm), MenuItemType::Display)
+                && DocSysQueryFormOptionsExtender::canDisplayDocSysQueryFormMenuButton(_formRun))
+        {
+            DocSysQueryFormOptionsExtender extender = new DocSysQueryFormOptionsExtender();
+            extender.addDocSysQueryFormButton(_formRun, _optionsTab);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canDisplayDocSysQueryFormMenuButton</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Determines whether the menu button Docentric Query Browser can be displayed 
+    /// on the specified form.
+    /// </summary>
+    /// <param name = "_formRun">The form to which the menu button is added</param>
+    /// <returns>True if the menu button can be displayed; otherwise false</returns>
+    /// <remarks>
+    /// Create a method extension of this method to control the visibility of the 
+    /// Docentric Query Browser menu button on the specified form. Return false if
+    /// you would like to prevent the menu button from being displayed.
+    /// </remarks>
+    protected static boolean canDisplayDocSysQueryFormMenuButton(FormRun _formRun)
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addDocSysQueryFormButton</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds the Docentric Query Browser menu button to the form Options tab.
+    /// </summary>
+    /// <param name="_formRun">The form to which the button is added</param>
+    /// <param name="_optionsTab">The Options tab where the button will be added</param>
+    private void addDocSysQueryFormButton(FormRun _formRun, FormActionPaneTabControl _optionsTab)
+    {
+        // Get the system defined Options group control
+        FormButtonGroupControl buttonGroup = this.getSystemDefinedPageOptionsGroup(_optionsTab);
+        if (buttonGroup)
+        {
+            // Check if the form control with the name DocQueryBrowserButton already exists
+            FormControl docSysQueryFormControl = _formRun.design().controlName(DocSysQueryFormButton);
+            if (docSysQueryFormControl)
+            {
+                return;
+            }
+
+            // Add the DocSysQueryForm menu button to the Options group control
+            FormFunctionButtonControl docSysQueryFormMenuButton = buttonGroup.addControl(FormControlType::MenuFunctionButton, DocSysQueryFormButton);
+            docSysQueryFormMenuButton.menuItemName(menuItemDisplayStr(DocSysQueryForm));
+            docSysQueryFormMenuButton.menuItemType(MenuItemType::Display);
+            docSysQueryFormMenuButton.visible(true);
+            docSysQueryFormMenuButton.multiSelect(true);
+            docSysQueryFormMenuButton.registerOverrideMethod(methodstr(FormFunctionButtonControl, clicked), methodStr(DocSysQueryFormOptionsExtender, DocSysQueryForm_OnClicked), this);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getSystemDefinedPageOptionsGroup</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the system defined Options group control.
+    /// </summary>
+    /// <param name = "_optionsTab">The Options tab</param>
+    /// <returns>System defined Options group control.</returns>
+    private FormButtonGroupControl getSystemDefinedPageOptionsGroup(FormActionPaneTabControl _optionsTab)
+    {
+        FormControl retCtrl = null;
+        if (_optionsTab)
+        {
+            for (int i = 1; i <= _optionsTab.controlCount(); i++)
+            {
+                FormControl childControl = _optionsTab.controlNum(i);
+                if (childControl.name() == SystemDefinedPageOptionsGroup)
+                {
+                    retCtrl = childControl;
+                    break;
+                }
+            }
+        }
+        return retCtrl;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>DocSysQueryForm_OnClicked</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the DocSysQueryForm menu button is clicked.
+    /// </summary>
+    /// <param name = "_formControl">An instance of the FormFunctionButtonControl object</param>
+    private void DocSysQueryForm_OnClicked(FormFunctionButtonControl _formControl)
+    {
+        // Get the root form data source
+        FormDataSource fds = _formControl.formRun().dataSource();
+
+        // Create a new instance of the query for the root form data source table
+        Query query = new Query();
+        query.addDataSource(fds.table());
+
+        SysQueryRun queryRun = new SysQueryRun(query);
+        queryRun.title("@DocentricAX5:DocSysQueryForm");
+
+        // Set standard prompt options for the SysQueryFom form
+        queryRun.promptAllowAddDataSource(true);
+        queryRun.promptAllowAddRange(QueryAllowAdd::AllFields);
+        queryRun.promptAllowAddSorting(QueryAllowAdd::AllFields);
+        queryRun.promptAllowSave(true);
+        queryRun.promptSaveQueryPrUser(true);
+        queryRun.promptShowSorting(true);
+        queryRun.promptShowAggregate(true);
+        queryRun.promptAllowQueryFilters(true);
+        queryRun.promptLoadLastUsedQuery(false);
+        queryRun.promptShowCompany(true);
+        queryRun.promptShowQuerySelect(true);
+        queryRun.promptShowReset(true);
+
+        // Set Docentric prompt options for the SysQueryForm form
+        queryRun.parmDocentricExtensionEnabled_DC(true);
+        queryRun.parmTableJoinsParam_DC(DocSysQueryFormTableJoinsParam::CanUpdate);
+        queryRun.parmAllowEditDataSourceNames_DC(false);
+        queryRun.parmTableFieldsParam_DC(DocSysQueryFormTableFieldsParam::CanUpdate);
+        queryRun.parmTableMethodsParam_DC(DocSysQueryFormTableMethodsParam::CanUpdate);
+        queryRun.parmPreview_DC(true);
+        queryRun.parmAllowExportImportQuery_DC(DocSysQueryFormAllowExportImportParam::ExportImport);
+
+        // Open the SysQueryForm form
+        queryRun.prompt();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,597 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENCrossCompanyWHSBillofLadingController</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>PENCrossCompanyWHSBillofLadingController</c> class is used to run print management for <c>PENCrossCompanyWHSBillOfLading</c> report.
+/// </summary>
+class PENCrossCompanyWHSBillofLadingController extends SrsPrintMgmtController implements BatchRetryable
+{
+    private static const str UsePrintManagementParameterName = 'UsePrintManagement';
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>initPrintMgmtReportRun</Name>
+				<Source><![CDATA[
+    /// <summary>Initializes instance of print management report run object.</summary>
+    /// <remarks>
+    /// This method is called by framework from the <c>SrsPrintMgmtController.startOperation</c> method. It
+    /// provides the necessary construction of the <c>PrintMgmtReportRun</c> class.IMPORTANT:
+    /// Implementation class should override this method to create the correct instance AND call super() to
+    /// invoke the base class implementation.This is a framework class. Customizing this class may cause
+    /// problems with future upgrades to the software.
+    /// </remarks>
+    protected void initPrintMgmtReportRun()
+    {
+        printMgmtReportRun = PrintMgmtReportRun::construct(PrintMgmtHierarchyType::WHS, PrintMgmtNodeType::WHS, PrintMgmtDocumentType::PENConsolidatedWHSBOL);
+
+        printMgmtReportRun.parmReportRunController(this);
+
+        //Flights are internal artifacts and this flight is set to enabled by default, so skipping the check and making it direct
+        /*
+        if (WHSBillOfLadingUseReportPrintManagementParamFlightV2::instance().isEnabled())
+        {
+            SRSPrintDestinationSettings printDestinationSettings = this.parmReportContract().parmPrintSettings();
+
+            printMgmtReportRun.parmDefaultOriginalPrintJobSettings(printDestinationSettings);
+            printMgmtReportRun.parmDefaultCopyPrintJobSettings(printDestinationSettings);
+        }
+        else
+        {
+            printMgmtReportRun.parmDefaultOriginalPrintJobSettings(new SRSPrintDestinationSettings(this.getDefaultPrintJobSettings()));
+            printMgmtReportRun.parmDefaultCopyPrintJobSettings(new SRSPrintDestinationSettings(this.getDefaultPrintJobSettings()));
+        }
+        */
+
+        SRSPrintDestinationSettings printDestinationSettings = this.parmReportContract().parmPrintSettings();
+
+        printMgmtReportRun.parmDefaultOriginalPrintJobSettings(printDestinationSettings);
+        printMgmtReportRun.parmDefaultCopyPrintJobSettings(printDestinationSettings);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>loadPrintSettings</Name>
+				<Source><![CDATA[
+    // Commenting as this method not used in <c>initPrintMgmtReportRun</c>
+    /*
+    /// <summary>Gets the default print job settings</summary>
+    /// <returns>A container.</returns>
+    protected container getDefaultPrintJobSettings()
+    {
+        return SysOperationHelper::base64Decode("@CashFlowManagement:EmptyStrValue");
+    }
+    */
+
+    /// <summary>Handles the loading of print settings</summary>
+    /// <param name = "_jourTable">The table used to evaluate conditions for conditional print settings.</param>
+    /// <param name = "_transTable">The table to which print management information has been related.</param>
+    /// <param name = "_languageId">The language ID that should be used to identification text.</param>
+    /// <param name = "_documentKeyValue">A human readable value that uniquely identifies the document to be printed.</param>
+    private void loadPrintSettings(Common _jourTable, Common _transTable, str _languageId, str _documentKeyValue = '')
+    {
+        boolean isValidReference(Common _referencedTableBuffer)
+        {
+            PrintMgmtNodeInstance nodeInstance = new PrintMgmtNodeInstance();
+
+            nodeInstance.parmNodeDefinition(PrintMgmtNode::construct(PrintMgmtNodeType::SalesTable));
+            nodeInstance.parmReferencedTableBuffer(_referencedTableBuffer);
+
+            return nodeInstance.isValidReference();
+        }
+
+        void setSettingDetail(PrintMgmtDocInstanceType _type, SRSPrintDestinationSettings _defaultSettings)
+        {
+            PrintMgmtPrintSettingDetail printSettingDetail = new PrintMgmtPrintSettingDetail();
+
+            PrintMgmtReportFormat       printMgmtReportFormat;
+
+            printMgmtReportFormat = PrintMgmtReportFormat::findSystem(PrintMgmtDocumentType::PENConsolidatedWHSBOL);
+
+            printSettingDetail.parmReportFormatName(printMgmtReportFormat.Name);
+            printSettingDetail.parmSSRS(printMgmtReportFormat.SSRS);
+
+            printSettingDetail.parmType(_type);
+
+            printSettingDetail.parmInstanceName(enum2str(_type));
+
+            // Since this will be reported as default, one copy is the only thing that makes sense
+            printSettingDetail.parmNumberOfCopies(1);
+
+            printSettingDetail.parmPrintJobSettings(_defaultSettings);
+
+            printMgmtReportRun.loadSettingDetail(printSettingDetail, _documentKeyValue);
+        }
+
+        //Flights are internal artifacts and this flight is set to enabled by default, so skipping the check and making it direct
+        /*
+        if (WHSBillOfLadingUseReportPrintManagementParamFlightV2::instance().isEnabled())
+        {
+            SrsReportRdlDataContract rdlContract = this.parmReportContract().parmRdlContract();
+            if (rdlContract.parameterExists(WHSBillofLadingController::UsePrintManagementParameterName))
+            {
+                boolean usePrintManagement = rdlContract.getParameter(WHSBillofLadingController::UsePrintManagementParameterName).getValueTyped();
+                printMgmtReportRun.parmForcePrintJobSettings(!usePrintManagement);
+            }
+        }
+        */
+
+        SrsReportRdlDataContract rdlContract = this.parmReportContract().parmRdlContract();
+        if (rdlContract.parameterExists(PENCrossCompanyWHSBillofLadingController::UsePrintManagementParameterName))
+        {
+            boolean usePrintManagement = rdlContract.getParameter(PENCrossCompanyWHSBillofLadingController::UsePrintManagementParameterName).getValueTyped();
+            printMgmtReportRun.parmForcePrintJobSettings(!usePrintManagement);
+        }
+
+        if (isValidReference(_transTable))
+        {
+            // Load from the print management settings
+            printMgmtReportRun.load(_jourTable, _transTable, _languageId, _documentKeyValue);
+            if (printMgmtReportRun.getPrintSettingsCount() == 0)
+            {
+                // Print with default settings.  We also default to print one original in PDF format when we are trying to
+                // print using Print Mgmt information, but don't have a valid table reference.
+                // This covers the reprint case where the original transaction record may not be present.
+
+                SRSPrintDestinationSettings printDestinationSettings = printMgmtReportRun.parmDefaultOriginalPrintJobSettings();
+                printDestinationSettings.printMediumType(SRSPrintMediumType::File);
+                printDestinationSettings.fileFormat(SRSReportFileFormat::PDF);
+                printDestinationSettings.fileName("@WAX2173");
+
+                setSettingDetail(PrintMgmtDocInstanceType::Original, printDestinationSettings);
+            }
+
+            PENCrossCompanyWHSBillOfLadingPrintMultipleShipmentsContext context = PENCrossCompanyWHSBillOfLadingPrintMultipleShipmentsContext::current();
+            if (context && context.parmPrintBillOfLadingCollectionId())
+            {
+                this.parmFileURLsCollectionId(context.parmPrintBillOfLadingCollectionId());
+            }
+        }
+
+        if (!printMgmtReportRun.more())
+        {
+            checkFailed("@SYS78951");
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>billOfLadingList</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Provides the BOL list for printing by looping the query.
+    /// The query is set in the <c>PENCrossCompanyWHSBillofLadingUIBuilder</c> from the contract parameter dialog control textChange method
+    /// </summary>
+    /// <returns>List of BOL record</returns>
+    private RecordSortedList billOfLadingList()
+    {
+        RecordSortedList    billOfLadingList = new RecordSortedList(tableNum(WHSBillOfLading));
+
+        Query               queryLocal    = this.getFirstQuery();
+        QueryRun            queryRunLocal = new QueryRun(queryLocal);
+
+        billOfLadingList.sortOrder(fieldNum(WHSBillOfLading, BillOfLadingId));
+
+        while (queryRunLocal.next())
+        {
+            if (queryRunLocal.changed(tableNum(WHSBillOfLading)))
+            {
+                WHSBillOfLading whsBillOfLading = queryRunLocal.get(tableNum(WHSBillOfLading));
+
+                billOfLadingList.ins(whsBillOfLading);
+            }
+        }
+
+        return billOfLadingList;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runPrintMgmt</Name>
+				<Source><![CDATA[
+    /// <summary>Implements print management functionality.</summary>
+    /// <remarks>
+    /// Override this method to provide print management-related logic.This method loads the print settings
+    /// for the business object.It then invokes any necessary business logic and then calls the
+    /// <c>outputReports</c> method.
+    /// If the report is running on client tier, every invocation of server method or database operation will cause one RPC call to server.
+    /// In order to reduce RPC calls, repetitive server invocation and database operation need to be isolated from busniness logic and
+    /// implemented in a static Server method, then invoke this static Server method with packed parameters from client instead of
+    /// directly implement them in print management logic.
+    /// </remarks>
+    protected void runPrintMgmt()
+    {
+        RecordSortedList    billOfLadingList = this.billOfLadingList();
+        WHSBillOfLading     whsBillOfLading;
+        LanguageId          languageId = Global::currentUserLanguage();
+
+        while (billOfLadingList.next(whsBillOfLading) && !this.parmCancelRun())
+        {
+            this.loadPrintSettings(whsBillOfLading, this.findRelatedTable(whsBillOfLading), languageId);
+        }
+
+        this.outputReports();
+
+        this.postRunPrintMgmt();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>findRelatedTable</Name>
+				<Source><![CDATA[
+    /// <summary>Finds the related shipment record</summary>
+    /// <param name = "_whsBillOfLading">BOL record</param>
+    /// <returns>related shipment record</returns>
+    protected Common findRelatedTable(WHSBillOfLading _whsBillOfLading)
+    {
+        return WHSShipmentTable::find(_whsBillOfLading.ShipmentId);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the controller, sets the print management, assigns parameter values and runs the report.
+    /// If the report run is added to batch or print not set to screen, then <c>printToScreenRerunningReport</c> will be called 
+    /// to print the report to screen rerunning the report
+    /// </summary>
+    /// <param name="_args">The <c>Args</c> object.</param>
+    public static void main(Args _args)
+    {
+        PENCrossCompanyWHSBillofLadingController srsReportRun = new PENCrossCompanyWHSBillofLadingController();
+        srsReportRun.parmArgs(_args);
+        srsReportRun.parmLoadFromSysLastValue(false);
+        srsReportRun.parmReportName(srsReportRun.reportName());
+        srsReportRun.parmShowDialog(true);//_args.parmEnum());
+                
+        SysOperationStartResult result = srsReportRun.startOperation();
+        
+        if(result == SysOperationStartResult::AddedToBatchQueue)
+        {
+            srsReportRun.printToScreenRerunningReport(srsReportRun.parmReportContract());
+        }
+        else if(result == SysOperationStartResult::Started
+            && srsReportRun.parmReportContract().parmPrintSettings().printMediumType() != SRSPrintMediumType::Screen)
+        {
+            srsReportRun.printToScreenRerunningReport(srsReportRun.parmReportContract());
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>reportName</Name>
+				<Source><![CDATA[
+    /// <summary>Provides the report name</summary>
+    /// <returns>Report name</returns>
+    protected SRSCatalogItemName reportName()
+    {
+        return ssrsReportStr(PENCrossCompanyWHSBillOfLading, Report);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>consolidatedBOLReportFileDocuTypeId</Name>
+				<Source><![CDATA[
+    /// <summary>Provides the document type</summary>
+    /// <returns>Document type id</returns>
+    private static DocuTypeId consolidatedBOLReportFileDocuTypeId()
+    {
+        return DocuType::findByRecId(WHSParameters::find().PENConsolidatedBOLReportFileDocuTypeRecId).TypeId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postRunPrintMgmt</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Handles the post print management logic.
+    /// If PrintCollectionId exists and is found in file cache then the code will create the attachment from the file collection;
+    /// otherwise it'll attach the document re-running the report
+    /// </summary>
+    private void postRunPrintMgmt()
+    {
+        boolean existPrintCollectionIdInFileCache(str _printCollectionId)
+        {
+            SysGlobalObjectCache globalCache = classfactory.globalObjectCache();
+            container collectionIdContainer = [guidFromString(_printCollectionId)];
+            container cacheValueContainer = globalCache.find(classStr(Dynamics.AX.Application.File), collectionIdContainer);
+        
+            if(!cacheValueContainer)
+            {
+                return false;
+            }
+
+            container fileCollectionContainer = conPeek(cacheValueContainer, 1);
+            if(fileCollectionContainer && conLen(fileCollectionContainer) >= 1)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        if (this.parmFileURLsCollectionId() && existPrintCollectionIdInFileCache(this.parmFileURLsCollectionId()))
+        {
+            this.attachFilesFromCollection(this.parmFileURLsCollectionId());
+        }
+        else
+        {
+            this.attachDocumentRerunningReport(this.parmReportContract());
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>attachFilesFromCollection</Name>
+				<Source><![CDATA[
+    /// <summary>Attach report files from collection to a file.</summary>
+    /// <param name = "_printCollectionId">Print collectionId</param>
+    private void attachFilesFromCollection(str _printCollectionId)
+    {
+        System.Exception ex;
+        RecordSortedList billOfLadingList = this.billOfLadingList();
+
+        try
+        {
+            SysGlobalObjectCache globalCache = classfactory.globalObjectCache();
+            container collectionIdContainer = [guidFromString(_printCollectionId)];
+            container cacheValueContainer = globalCache.find(classStr(Dynamics.AX.Application.File), collectionIdContainer);
+            container fileCollectionContainer = conPeek(cacheValueContainer, 1);
+
+            if(fileCollectionContainer)
+            {
+                for(int idx = 1; idx <= conLen(fileCollectionContainer); idx++)
+                {
+                    str                 currentUrl = conPeek(fileCollectionContainer, idx);
+                    System.Uri          fileUri = null;
+                    str                 fileName;
+                    WHSBillOfLading     whsBillOfLading;
+
+                    //Below file name can be used, incase you don't want the default file name
+                    //fileName = strFmt("@BI:WordConcat", "@SYS21714", "@WAX2173" + "@ElectronicReporting:PDFFileExtension");
+
+                    if(System.Uri::TryCreate(currentUrl, System.UriKind::Absolute, byref fileUri))
+                    {
+                        fileName = System.IO.Path::GetFileName(fileUri.LocalPath);
+                    }
+
+                    using(System.IO.MemoryStream reportFile = Dynamics.AX.Application.File::UseFileFromURL(currentUrl))
+                    {
+                        while (billOfLadingList.next(whsBillOfLading) && !this.parmCancelRun())
+                        {
+                            reportFile.Position = 0;
+
+                            DocumentManagement::attachFile(
+                            tableNum(WHSBillOfLading),
+                            whsBillOfLading.RecId,
+                            whsBillOfLading.DataAreaId,
+                            PENCrossCompanyWHSBillofLadingController::consolidatedBOLReportFileDocuTypeId(),
+                            reportFile,
+                            System.IO.Path::GetFileName(fileName),
+                            System.Web.MimeMapping::GetMimeMapping(fileName),
+                            System.IO.Path::GetFileNameWithoutExtension(fileName));
+                        }
+                    }
+                }
+                globalCache.remove(classStr(Dynamics.AX.Application.File), collectionIdContainer);
+            }
+            else
+            {
+                throw Error(strfmt("@BI:ReportFileCollectionIdNotFound", _printCollectionId));
+            }
+        }
+        catch(ex)
+        {
+            throw Error(ex.Message);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>attachDocumentRerunningReport</Name>
+				<Source><![CDATA[
+    /// <summary>Attach the SSRS report re-running the report from original contract</summary>
+    /// <param name = "_contract">Report original contract object</param>
+    private void attachDocumentRerunningReport(SrsReportDataContract _contract)
+    {
+        Microsoft.Dynamics.AX.Framework.Reporting.Shared.ReportingService.ParameterValue[] parameterValueArray;
+        Map reportParametersMap;
+        str base64Report, fileName;
+        SRSReportExecutionInfo executionInfo;
+        System.Exception ex;
+        System.Guid reportExecutionId = newGuid();
+        RecordSortedList billOfLadingList = this.billOfLadingList();
+        
+        void attachDocumentFromString(str _inputStr, FileName _fileName)
+        {
+            WHSBillOfLading     whsBillOfLading;
+
+            using (System.IO.MemoryStream memoryStream = new System.IO.MemoryStream(System.Convert::FromBase64String(_inputStr)))
+            {
+                while (billOfLadingList.next(whsBillOfLading) && !this.parmCancelRun())
+                {
+                    memoryStream.Position = 0;
+
+                    DocumentManagement::attachFile(
+                    tableNum(WHSBillOfLading),
+                    whsBillOfLading.RecId,
+                    whsBillOfLading.DataAreaId,
+                    PENCrossCompanyWHSBillofLadingController::consolidatedBOLReportFileDocuTypeId(),
+                    memoryStream,
+                    System.IO.Path::GetFileName(_fileName),
+                    System.Web.MimeMapping::GetMimeMapping(_fileName),
+                    System.IO.Path::GetFileNameWithoutExtension(_fileName));
+                }
+            }
+        }
+
+        try
+        {
+            // Look up the report catelog item name from report name.
+            SrsReportRunController controller = new SrsReportRunController();
+            controller.parmReportName(ssrsReportStr(PENCrossCompanyWHSBillOfLading, Report));
+            controller.parmShowDialog(false);
+ 
+            // Initialize report data contract from request.
+            SrsReportDataContract newContract = controller.parmReportContract();
+            newContract.parmQueryContracts(_contract.parmQueryContracts());
+            newContract.parmRdlContract(_contract.parmRdlContract());
+            newContract.parmRdpContract(_contract.parmRdpContract());
+
+            SrsReportRunImpl reportRunRunImpl = controller.parmReportRun() as SrsReportRunImpl;
+        
+            // Pre-run the report if necessary.
+            executionInfo = new SRSReportExecutionInfo();
+            executionInfo.parmReportRunId(reportExecutionId);
+            newContract.parmReportExecutionInfo(executionInfo);
+            reportRunRunImpl.preRunReport();
+ 
+            // Set print medium type and report parameter values.
+            newContract.parmPrintSettings().printMediumType(SRSPrintMediumType::File);
+            newContract.parmPrintSettings().fileFormat(SRSReportFileFormat::PDF);
+
+            //fileName = newContract.parmReportCaption() ? newContract.parmReportCaption() + "@ElectronicReporting:PDFFileExtension" : newContract.parmReportName() + "@ElectronicReporting:PDFFileExtension";
+            fileName = strFmt("@BI:WordConcat", "@SYS21714", "@WAX2173" + "@ElectronicReporting:PDFFileExtension");
+
+            newContract.parmPrintSettings().fileName(fileName);
+ 
+            reportParametersMap = reportRunRunImpl.parmReportRunService().createParamMapFromContract(newContract);
+            parameterValueArray = SrsReportRunUtil::getParameterValueArray(reportParametersMap);
+            SrsReportRunPrinter reportRunPrinter = new SrsReportRunPrinter(newContract, parameterValueArray);
+ 
+            // Run the report to PDF file (base64).
+            str deviceInfo = newContract.parmPrintSettings().deviceInfo();
+            System.Byte[] reportBytes = reportRunPrinter.parmSrsProxy().renderReportToByteArray(newContract.parmReportPath(), parameterValueArray, SRSReportFileFormat::PDF, deviceInfo);
+            base64Report = System.Convert::ToBase64String(reportBytes);
+
+            attachDocumentFromString(base64Report, fileName);
+        }
+        catch(ex)
+        {
+            throw Error(ex.Message);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>printToScreenRerunningReport</Name>
+				<Source><![CDATA[
+    /// <summary>Prints the SSRS report re-running the report from original contract</summary>
+    /// <param name = "_contract">Report original contract object</param>
+    private void printToScreenRerunningReport(SrsReportDataContract _contract)
+    {
+        System.Exception ex;
+        
+        try
+        {
+            // Look up the report catelog item name from report name.
+            SrsReportRunController controller = new SrsReportRunController();
+            controller.parmReportName(ssrsReportStr(PENCrossCompanyWHSBillOfLading, Report));
+            controller.parmShowDialog(false);
+ 
+            // Initialize report data contract from request.
+            SrsReportDataContract newContract = controller.parmReportContract();
+            newContract.parmQueryContracts(_contract.parmQueryContracts());
+            newContract.parmRdlContract(_contract.parmRdlContract());
+            newContract.parmRdpContract(_contract.parmRdpContract());
+
+            // Set print medium type and report parameter values.
+            newContract.parmPrintSettings().printAllPages(true);
+            newContract.parmPrintSettings().printMediumType(SRSPrintMediumType::Screen);
+            newContract.parmPrintSettings().printLandscape(false);
+ 
+            controller.startOperation();
+        }
+        catch(ex)
+        {
+            throw Error(ex.Message);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>prePromptModifyContract</Name>
+				<Source><![CDATA[
+    /// <summary>Provides the opportunity to modify the contract before the dialog is shown to the user.</summary>
+    /// <remarks>
+    /// This method is invoked for interactive scenarios.
+    /// This method is not invoked for batch scenarios. This means any member variables
+    /// instantiated in this method will not be available for the lifetime of the controller in batch scenarios
+    /// </remarks>
+    protected void prePromptModifyContract()
+    {
+        Query firstQuery = this.getFirstQuery();
+
+        firstQuery.clearCompanyRange();
+
+        WHSParameters parameters;
+
+        while select crosscompany DataAreaId from parameters
+            where parameters.PENIsEnabledForConsolidatedBOLReport == NoYes::Yes
+        {
+            firstQuery.addCompanyRange(parameters.DataAreaId);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>showQuerySelectButton</Name>
+				<Source><![CDATA[
+    /// <summary>Determines whether a Select button will be added to the dialog box.</summary>
+    /// <param name="parameterName">The name of the query parameter in the data contract.</param>
+    /// <returns>Always returns false.</returns>
+    /// <remarks>This method is used by the query UI builder.</remarks>
+    public boolean showQuerySelectButton(str parameterName)
+    {
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>showQueryValues</Name>
+				<Source><![CDATA[
+    /// <summary>Determines whether the query values will be added to the dialog box.</summary>
+    /// <param name="parameterName">The name of the query parameter in the data contract.</param>
+    /// <returns>Always returns true.</returns>
+    /// <remarks>Used by the query ui builder.</remarks>
+    public boolean showQueryValues(str parameterName)
+    {
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isRetryable</Name>
+				<Source><![CDATA[
+    /// <summary>Specifies if the batch task is retryable for transient exceptions or not.</summary>
+    /// <returns>If true is returned, the batch task is retryable, otherwise it is not.</returns>
+    [Hookable(false)]
+    final boolean isRetryable() 
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

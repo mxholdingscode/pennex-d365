@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAPurchPurchaseOrderControllerCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class PurchPurchaseOrderController
+/// </summary>
+[ExtensionOf(classStr(PurchPurchaseOrderController))]
+final class AVAPurchPurchaseOrderControllerCls_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>parmReportName</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the report name
+    /// </summary>
+    /// <param name = "_reportName">_reportName</param>
+    /// <returns>It returns the report name</returns>
+    public SRSCatalogItemName parmReportName(SRSCatalogItemName _reportName) 
+    {
+        SRSCatalogItemName reportName;
+        
+        reportName = next parmReportName(ssrsReportStr(AVAPurchPurchaseOrder, Report));
+
+        return reportName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>outputReport</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the output report method
+    /// </summary>
+    protected void outputReport()
+    {
+        SRSCatalogItemName      reportDesign;
+        PrintMgmtDocInstance    printMgmtDocInstance;
+        PrintMgmtSettings       printMgmtSettings;
+        PrintMgmtReportFormat   printMgmtReportFormat;
+
+        reportDesign = ssrsReportStr(AVAPurchPurchaseOrder, Report);
+        this.parmReportName(reportDesign);
+        this.parmReportContract().parmReportName(reportDesign);
+
+        select firstonly printMgmtReportFormat
+                exists join printMgmtSettings
+                where printMgmtReportFormat.RecId == printMgmtSettings.ReportFormat
+                exists join printMgmtDocInstance
+                where printMgmtSettings.ParentId == printMgmtDocInstance.RecId
+            && printMgmtDocInstance.DocumentType == PrintMgmtDocumentType::PurchaseOrderRequisition;
+
+        if (printMgmtReportFormat && printMgmtReportFormat.Name)
+        {
+            formletterReport.parmReportRun().settingDetail().parmReportFormatName(printMgmtReportFormat.Name);
+        }
+        else
+        {
+            formletterReport.parmReportRun().settingDetail().parmReportFormatName(reportDesign);
+        }
+
+        next outputReport();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

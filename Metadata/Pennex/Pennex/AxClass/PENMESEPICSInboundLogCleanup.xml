@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENMESEPICSInboundLogCleanup</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Deletes all records from staging log based on days setup in production parameters.
+/// </summary>
+/// <remarks>
+/// N Developed by Developed by Deepika for Task 45711 dated 07/06/2024
+/// </remarks>
+public class PENMESEPICSInboundLogCleanup extends SysOperationServiceBase
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>cleanupStagingLog</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Deletes all records from staging log based on days setup in production parameters.
+    /// </summary>
+    public void cleanupStagingLog()
+    {
+        PENMESEPICSIntegrationInbound   integrationInbound;
+        int                             cleanupDays     = ProdParameters::find().PENMESEPICSCleanupDays;
+        CreatedDateTime                 transactionDate = DateTimeUtil::addDays(DateTimeUtil::utcNow(), -cleanupDays);
+        
+        if (cleanupDays)
+        {
+            //skip methods to perform set based delete.
+            integrationInbound.skipDataMethods(true);
+
+            delete_from integrationInbound
+                where integrationInbound.CreatedDateTime < transactionDate;
+
+            Info("@SYS9265");
+        }
+        else
+        {
+            throw error ("@PEN:CleanupError");
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

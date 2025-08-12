@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAEngChgProductVersionDbt_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+[ExtensionOf(tableStr(EngChgProductVersion))]
+public final class AVAEngChgProductVersionDbt_Extension
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>delete</Name>
+				<Source><![CDATA[
+    public void delete()
+    {
+        #OCCRetryCount
+        #define.Delete('Delete')
+        try
+        {
+            ttsbegin;
+            if (BusinessEventsConfigurationReader::isBusinessEventEnabled(classStr(AVAItemBusinessEvent)))
+            {
+                AVAWhsItemBusinessEventHelper::callBusinessEventsVersion(this, #Delete);
+            }
+           
+            next delete();
+
+            ttscommit;
+        }
+        catch (Exception::Deadlock)
+        {
+            if (xSession::currentRetryCount() >= #RetryNum)
+            {
+                throw Exception::Deadlock;
+            }
+            else
+            {
+                retry;
+            }
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch (Exception::DuplicateKeyException)
+        {
+            error("@AVAExtensions:ADuplicateKepErrorFound");
+            ttsabort;
+        }
+        catch (Exception::Error)
+        {
+            ttsabort;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

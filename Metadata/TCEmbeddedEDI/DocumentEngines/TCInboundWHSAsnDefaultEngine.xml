@@ -1,0 +1,908 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>TCInboundWHSAsnDefaultEngine</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The Default WHS ASN import engine
+/// </summary>
+[System.ComponentModel.Composition.ExportMetadataAttribute("TCInboundWHSAsnEngine", "Default"),
+System.ComponentModel.Composition.ExportAttribute("Dynamics.AX.Application.TCInboundWHSAsnEngineBase")]
+class TCInboundWHSAsnDefaultEngine extends TCInboundWHSAsnEngineBase
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Class contructor
+    /// </summary>
+    /// <returns>a new TCInboundWHSAsnDefaultEngine</returns>
+    public static TCInboundWHSAsnDefaultEngine construct()
+    {
+        TCInboundWHSAsnDefaultEngine engine = new TCInboundWHSAsnDefaultEngine();
+        return engine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createDocument</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates a new WHS ASN document
+    /// </summary>
+    /// <param name = "inboundXML">The XML used to create the docuemnt</param>
+    /// <returns>The WHS ASN ID of the created document</returns>
+    public str createDocument(str inboundXML)
+    {
+        str tmpXML;
+        str LastFieldName;
+        System.Xml.XmlReader reader = System.Xml.XmlReader::Create(new System.IO.StringReader(inboundXML));
+        TCWHSInboundLoadHeaderEntity tmpWHSASNLoadHeader;
+        DictDataEntity tmpWHSASNLoadHeaderEntity = new DictDataEntity(tableNum(TCWHSInboundLoadHeaderEntity));
+
+        TCWHSInboundShipmentHeaderEntity tmpWHSASNShipmentHeader;
+        DictDataEntity tmpWHSASNShipmentHeaderEntity = new DictDataEntity(tableNum(TCWHSInboundShipmentHeaderEntity));
+
+        TCWHSInboundLoadPackingStructureEntity tmpWHSPalletBaseContainer;
+        DictDataEntity tmpWHSPalletBaseContainerEntity = new DictDataEntity(tableNum(TCWHSInboundLoadPackingStructureEntity));
+
+        TCWHSInboundLoadPackingStructureCaseEntity tmpWHSPalletizedContainer;
+        DictDataEntity tmpWHSPalletizedContainerEntity = new DictDataEntity(tableNum(TCWHSInboundLoadPackingStructureCaseEntity));
+
+        TCWHSInboundLoadPackingStructureLineV3Entity tmpWHSPalletBaseContainerItem;
+        DictDataEntity tmpWHSPalletBaseContainerItemEntity = new DictDataEntity(tableNum(TCWHSInboundLoadPackingStructureLineV3Entity));
+
+        TCWHSInboundLoadPackingStructureCaseLineV3Entity tmpWHSPalletizedContainerItem;
+        DictDataEntity tmpWHSPalletizedContainerItemEntity = new DictDataEntity(tableNum(TCWHSInboundLoadPackingStructureCaseLineV3Entity));
+
+
+
+
+        str curLevel;
+        ttsbegin;
+        while(reader.Read())
+        {
+            switch(reader.NodeType)
+            {
+                case System.Xml.XmlNodeType::Element:
+                    switch(reader.Name)
+                    {
+                        case 'TCWHSASNLoad':
+                            tmpWHSASNLoadHeader.clear();
+                            tmpWHSASNLoadHeader.initValue();
+                            curLevel = 'TCWHSASNLoad';
+                            break;
+                        case 'TCWHSASNShipment':
+                            if (tmpWHSASNLoadHeader.HdrRecId == 0)
+                            {
+                                tmpWHSASNLoadHeader.defaultRow();
+                                tmpWHSASNLoadHeader.validateWrite();
+                                tmpWHSASNLoadHeader.write();
+                                //                                tmpOrderHeader.insert();
+                                tmpXML = tmpWHSASNLoadHeader.LoadId;
+                            }
+                            if (tmpWHSASNShipmentHeader.HdrRecId == 0 && tmpWHSASNShipmentHeader.InboundLoadId)
+                            {
+                                tmpWHSASNShipmentHeader.defaultRow();
+                                tmpWHSASNShipmentHeader.validateWrite();
+                                tmpWHSASNShipmentHeader.write();
+                                //                                tmpOrderLine.insert();
+                            }
+                            curLevel = 'TCWHSASNShipment';
+                            tmpWHSASNShipmentHeader.clear();
+                            tmpWHSASNShipmentHeader.initValue();
+                            tmpWHSASNShipmentHeader.InboundLoadId = tmpWHSASNLoadHeader.LoadId;
+                            break;
+                        case 'TCBaseContainer':
+                            if (tmpWHSASNShipmentHeader.HdrRecId == 0 && tmpWHSASNShipmentHeader.InboundLoadId)
+                            {
+                                tmpWHSASNShipmentHeader.defaultRow();
+                                tmpWHSASNShipmentHeader.validateWrite();
+                                tmpWHSASNShipmentHeader.write();
+                                //                                tmpOrderHeader.insert();
+                            }
+                            if (tmpWHSPalletBaseContainer.PackRecId == 0 && tmpWHSPalletBaseContainer.InboundShipmentId)
+                            {
+                                tmpWHSPalletBaseContainer.defaultRow();
+                                tmpWHSPalletBaseContainer.validateWrite();
+                                tmpWHSPalletBaseContainer.write();
+                                //                                tmpOrderLine.insert();
+                            }
+                            curLevel = 'TCBaseContainer';
+                            tmpWHSPalletBaseContainer.clear();
+                            tmpWHSPalletBaseContainer.initValue();
+                            tmpWHSPalletBaseContainer.InboundShipmentId = tmpWHSASNShipmentHeader.ShipmentId;
+                            break;
+                        case 'TCPalletizedContainer':
+                            if (tmpWHSPalletBaseContainer.PackRecId == 0 && tmpWHSPalletBaseContainer.InboundShipmentId)
+                            {
+                                tmpWHSPalletBaseContainer.defaultRow();
+                                tmpWHSPalletBaseContainer.validateWrite();
+                                tmpWHSPalletBaseContainer.write();
+                                //                                tmpOrderLine.insert();
+                            }
+                            if (tmpWHSPalletizedContainer.PackRecId == 0 && tmpWHSPalletizedContainer.InboundShipmentId)
+                            {
+                                tmpWHSPalletizedContainer.defaultRow();
+                                tmpWHSPalletizedContainer.validateWrite();
+                                tmpWHSPalletizedContainer.write();
+                                //                                tmpOrderLine.insert();
+                            }
+                            curLevel = 'TCPalletizedContainer';
+                            tmpWHSPalletizedContainer.clear();
+                            tmpWHSPalletizedContainer.initValue();
+                            tmpWHSPalletizedContainer.InboundShipmentId = tmpWHSASNShipmentHeader.ShipmentId;
+                            tmpWHSPalletizedContainer.ParentPackingStructureLicensePlateNumber = tmpWHSPalletBaseContainer.LicensePlateNumber;
+                            break;
+                        case 'TCBaseContainerItem':
+                            if (tmpWHSPalletBaseContainer.PackRecId == 0 && tmpWHSPalletBaseContainer.InboundShipmentId)
+                            {
+                                tmpWHSPalletBaseContainer.defaultRow();
+                                tmpWHSPalletBaseContainer.validateWrite();
+                                tmpWHSPalletBaseContainer.write();
+                                //                                tmpOrderHeader.insert();
+                            }
+                            if (tmpWHSPalletBaseContainerItem.PackItemRecId == 0 && tmpWHSPalletBaseContainerItem.InboundShipmentId)
+                            {
+                                tmpWHSPalletBaseContainerItem.defaultRow();
+                                tmpWHSPalletBaseContainerItem.validateWrite();
+                                tmpWHSPalletBaseContainerItem.write();
+                                //                                tmpOrderLine.insert();
+                            }
+                            curLevel = 'TCBaseContainerItem';
+                            tmpWHSPalletBaseContainerItem.clear();
+                            tmpWHSPalletBaseContainerItem.initValue();
+                            tmpWHSPalletBaseContainerItem.InboundShipmentId = tmpWHSPalletBaseContainer.InboundShipmentId;
+                            tmpWHSPalletBaseContainerItem.PackingStructureLicensePlateNumber = tmpWHSPalletBaseContainer.LicensePlateNumber;
+                            break;
+                        case 'TCPalletizedContainerItem':
+                            if (tmpWHSPalletizedContainer.PackRecId == 0 && tmpWHSPalletizedContainer.InboundShipmentId)
+                            {
+                                tmpWHSPalletizedContainer.defaultRow();
+                                tmpWHSPalletizedContainer.validateWrite();
+                                tmpWHSPalletizedContainer.write();
+                                //                                tmpOrderHeader.insert();
+                            }
+                            if (tmpWHSPalletizedContainerItem.PackItemRecId == 0 && tmpWHSPalletizedContainerItem.InboundShipmentId)
+                            {
+                                tmpWHSPalletizedContainerItem.defaultRow();
+                                tmpWHSPalletizedContainerItem.validateWrite();
+                                tmpWHSPalletizedContainerItem.write();
+                                //                                tmpOrderLine.insert();
+                            }
+                            curLevel = 'TCPalletizedContainerItem';
+                            tmpWHSPalletizedContainerItem.clear();
+                            tmpWHSPalletizedContainerItem.initValue();
+                            tmpWHSPalletizedContainerItem.InboundShipmentId = tmpWHSPalletizedContainer.InboundShipmentId;
+                            tmpWHSPalletizedContainerItem.PackingStructureLicensePlateNumber = tmpWHSPalletizedContainer.LicensePlateNumber;
+                            break;
+                        default:
+                            LastFieldName = reader.Name;
+ 
+
+                    }
+                    break;
+                case System.Xml.XmlNodeType::Text:
+                    if (reader.Name == '')
+                    {
+                        Types tmpType;
+                        Common tmpRowRecord;
+                        FieldId tmpCurFieldId;
+                        boolean bWasEnum = false;
+                        DictField curDictField;
+                        switch(curLevel)
+                        {
+                            case 'TCWHSASNLoad':
+                                curDictField = new DictField(tmpWHSASNLoadHeaderEntity.id(), tmpWHSASNLoadHeaderEntity.fieldName2Id(LastFieldName));
+                                if (curDictField == null)
+                                {
+                                    throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                }
+                                if (curDictField.enumId())
+                                {
+                                    tmpType = Types::Enum;
+                                }
+                                else
+                                {
+                                    DictType dictType = new DictType(curDictField.typeId());
+                                    if (dictType)
+                                    {
+                                        tmpType = dictType.baseType();
+                                    }
+                                    else
+                                    {
+                                        tmpType = curDictField.type();
+                                    }
+
+                                }
+
+                                //                                tmpType = tmpWHSASNLoadHeader.GetFieldType(LastFieldName);
+                                if (tmpType == Types::Enum)
+                                {
+                                    bWasEnum = true;
+                                    DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                    anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                    tmpWHSASNLoadHeader.setFieldValue(LastFieldName, fieldValue);
+                                    tmpWHSASNLoadHeader.validateField(curDictField.id());
+
+                                    //                                    tmpWHSASNLoadHeader.setEnumValue(LastFieldName, reader.Value);
+                                }
+                                else
+                                {
+                                    tmpRowRecord = tmpWHSASNLoadHeader;
+                                    tmpCurFieldId = curDictField.id();
+                                }
+                                break;
+
+                            case 'TCWHSASNShipment':
+                                FieldId tmpFieldId = tmpWHSASNShipmentHeaderEntity.fieldName2Id(LastFieldName);
+                                curDictField = new DictField(tmpWHSASNShipmentHeaderEntity.id(), tmpWHSASNShipmentHeaderEntity.fieldName2Id(LastFieldName));
+                                if (curDictField == null)
+                                {
+                                    throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                }
+                                if (curDictField.enumId())
+                                {
+                                    tmpType = Types::Enum;
+                                }
+                                else
+                                {
+                                    ExtendedTypeId tmpTypeId = curDictField.typeId();
+                                    DictType dictType = new DictType(curDictField.typeId());
+                                    if (dictType)
+                                    {
+                                        tmpType = dictType.baseType();
+                                    }
+                                    else
+                                    {
+                                        tmpType = curDictField.type();
+                                    }
+
+                                }
+//                                tmpType = tmpOrderLine.GetFieldType(LastFieldName);
+                                if (tmpType == Types::Enum)
+                                {
+                                    bWasEnum = true;
+                                    DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                    anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                    tmpWHSASNShipmentHeader.setFieldValue(LastFieldName, fieldValue);
+//                                    tmpOrderLine.setEnumValue(LastFieldName, reader.Value);
+                                }
+                                else
+                                {
+                                    tmpRowRecord = tmpWHSASNShipmentHeader;
+                                    tmpCurFieldId = tmpFieldId;
+                                }
+                                break;
+
+                            case 'TCBaseContainer':
+                                tmpFieldId = tmpWHSPalletBaseContainerEntity.fieldName2Id(LastFieldName);
+                                curDictField = new DictField(tmpWHSPalletBaseContainerEntity.id(), tmpWHSPalletBaseContainerEntity.fieldName2Id(LastFieldName));
+                                if (curDictField == null)
+                                {
+                                    throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                }
+                                if (curDictField.enumId())
+                                {
+                                    tmpType = Types::Enum;
+                                }
+                                else
+                                {
+                                    ExtendedTypeId tmpTypeId = curDictField.typeId();
+                                    DictType dictType = new DictType(curDictField.typeId());
+                                    if (dictType)
+                                    {
+                                        tmpType = dictType.baseType();
+                                    }
+                                    else
+                                    {
+                                        tmpType = curDictField.type();
+                                    }
+
+                                }
+                                //                                tmpType = tmpOrderLine.GetFieldType(LastFieldName);
+                                if (tmpType == Types::Enum)
+                                {
+                                    bWasEnum = true;
+                                    DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                    anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                    tmpWHSPalletBaseContainer.setFieldValue(LastFieldName, fieldValue);
+                                    //                                    tmpOrderLine.setEnumValue(LastFieldName, reader.Value);
+                                }
+                                else
+                                {
+                                    tmpRowRecord = tmpWHSPalletBaseContainer;
+                                    tmpCurFieldId = tmpFieldId;
+                                }
+                                break;
+                            case 'TCPalletizedContainer':
+                                tmpFieldId = tmpWHSPalletizedContainerEntity.fieldName2Id(LastFieldName);
+                                curDictField = new DictField(tmpWHSPalletizedContainerEntity.id(), tmpWHSPalletizedContainerEntity.fieldName2Id(LastFieldName));
+                                if (curDictField == null)
+                                {
+                                    throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                }
+                                if (curDictField.enumId())
+                                {
+                                    tmpType = Types::Enum;
+                                }
+                                else
+                                {
+                                    ExtendedTypeId tmpTypeId = curDictField.typeId();
+                                    DictType dictType = new DictType(curDictField.typeId());
+                                    if (dictType)
+                                    {
+                                        tmpType = dictType.baseType();
+                                    }
+                                    else
+                                    {
+                                        tmpType = curDictField.type();
+                                    }
+
+                                }
+                                //                                tmpType = tmpOrderLine.GetFieldType(LastFieldName);
+                                if (tmpType == Types::Enum)
+                                {
+                                    bWasEnum = true;
+                                    DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                    anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                    tmpWHSPalletizedContainer.setFieldValue(LastFieldName, fieldValue);
+                                    //                                    tmpOrderLine.setEnumValue(LastFieldName, reader.Value);
+                                }
+                                else
+                                {
+                                    tmpRowRecord = tmpWHSPalletizedContainer;
+                                    tmpCurFieldId = tmpFieldId;
+                                }
+                                break;
+                            case 'TCBaseContainerItem':
+                                tmpFieldId = tmpWHSPalletBaseContainerItemEntity.fieldName2Id(LastFieldName);
+                                curDictField = new DictField(tmpWHSPalletBaseContainerItemEntity.id(), tmpWHSPalletBaseContainerItemEntity.fieldName2Id(LastFieldName));
+                                if (curDictField == null)
+                                {
+                                    throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                }
+                                if (curDictField.enumId())
+                                {
+                                    tmpType = Types::Enum;
+                                }
+                                else
+                                {
+                                    ExtendedTypeId tmpTypeId = curDictField.typeId();
+                                    DictType dictType = new DictType(curDictField.typeId());
+                                    if (dictType)
+                                    {
+                                        tmpType = dictType.baseType();
+                                    }
+                                    else
+                                    {
+                                        tmpType = curDictField.type();
+                                    }
+
+                                }
+                                //                                tmpType = tmpOrderLine.GetFieldType(LastFieldName);
+                                if (tmpType == Types::Enum)
+                                {
+                                    bWasEnum = true;
+                                    DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                    anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                    tmpWHSPalletBaseContainerItem.setFieldValue(LastFieldName, fieldValue);
+                                    //                                    tmpOrderLine.setEnumValue(LastFieldName, reader.Value);
+                                }
+                                else
+                                {
+                                    tmpRowRecord = tmpWHSPalletBaseContainerItem;
+                                    tmpCurFieldId = tmpFieldId;
+                                }
+                                break;
+                            case 'TCPalletizedContainerItem':
+                                tmpFieldId = tmpWHSPalletizedContainerItemEntity.fieldName2Id(LastFieldName);
+                                curDictField = new DictField(tmpWHSPalletizedContainerItemEntity.id(), tmpWHSPalletizedContainerItemEntity.fieldName2Id(LastFieldName));
+                                if (curDictField == null)
+                                {
+                                    throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                }
+                                if (curDictField.enumId())
+                                {
+                                    tmpType = Types::Enum;
+                                }
+                                else
+                                {
+                                    ExtendedTypeId tmpTypeId = curDictField.typeId();
+                                    DictType dictType = new DictType(curDictField.typeId());
+                                    if (dictType)
+                                    {
+                                        tmpType = dictType.baseType();
+                                    }
+                                    else
+                                    {
+                                        tmpType = curDictField.type();
+                                    }
+
+                                }
+                                //                                tmpType = tmpOrderLine.GetFieldType(LastFieldName);
+                                if (tmpType == Types::Enum)
+                                {
+                                    bWasEnum = true;
+                                    DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                    anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                    tmpWHSPalletizedContainerItem.setFieldValue(LastFieldName, fieldValue);
+                                    //                                    tmpOrderLine.setEnumValue(LastFieldName, reader.Value);
+                                }
+                                else
+                                {
+                                    tmpRowRecord = tmpWHSPalletizedContainerItem;
+                                    tmpCurFieldId = tmpFieldId;
+                                }
+                                break;
+
+
+                        }
+                        if (!bWasEnum)
+                        {
+                            switch(tmpType)
+                            {
+                                case Types::VarString:
+                                case Types::String:
+                                    tmpRowRecord.setFieldValue(LastFieldName, reader.Value);
+                                    tmpRowRecord.validateField(tmpCurFieldId);
+                                    break;
+                                case Types::Integer:
+                                    tmpRowRecord.setFieldValue(LastFieldName, str2Int(reader.Value));
+                                    tmpRowRecord.validateField(tmpCurFieldId);
+                                    break;
+                                case Types::Real:
+                                    tmpRowRecord.setFieldValue(LastFieldName, str2Num(reader.Value));
+                                    tmpRowRecord.validateField(tmpCurFieldId);
+                                    break;
+                                case Types::Int64:
+                                    tmpRowRecord.setFieldValue(LastFieldName, str2Int64(reader.Value));
+                                    tmpRowRecord.validateField(tmpCurFieldId);
+                                    break;
+                                case Types::Date:
+                                    tmpRowRecord.setFieldValue(LastFieldName, str2Date(reader.Value,321));
+                                    tmpRowRecord.validateField(tmpCurFieldId);
+                                    break;
+                                case Types::UtcDateTime:
+                                    tmpRowRecord.setFieldValue(LastFieldName, str2Datetime(reader.Value,321));
+                                    tmpRowRecord.validateField(tmpCurFieldId);
+                                    break;
+                            }
+                        }
+
+                    }
+                    else
+                    {
+                        Types tmpType;
+                        Common tmpRowRecord;
+                        FieldId tmpCurFieldId;
+                        boolean bWasEnum = false;
+                        DictField curDictField;
+                        switch(curLevel)
+                        {
+                            case 'TCWHSASNLoad':
+                                curDictField = new DictField(tmpWHSASNLoadHeaderEntity.id(), tmpWHSASNLoadHeaderEntity.fieldName2Id(LastFieldName));
+                                if (curDictField == null)
+                                {
+                                    throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                }
+                                if (curDictField.enumId())
+                                {
+                                    tmpType = Types::Enum;
+                                }
+                                else
+                                {
+                                    DictType dictType = new DictType(curDictField.typeId());
+                                    if (dictType)
+                                    {
+                                        tmpType = dictType.baseType();
+                                    }
+                                    else
+                                    {
+                                        tmpType = curDictField.type();
+                                    }
+
+                                }
+                                //                                tmpType = tmpWHSASNLoadHeader.GetFieldType(LastFieldName);
+                                if (tmpType == Types::Enum)
+                                {
+                                    bWasEnum = true;
+                                    DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                    anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                    tmpWHSASNLoadHeader.setFieldValue(LastFieldName, fieldValue);
+                                    //                                    tmpWHSASNLoadHeader.setEnumValue(LastFieldName, reader.Value);
+                                }
+                                else
+                                {
+                                    tmpRowRecord = tmpWHSASNLoadHeader;
+                                    tmpCurFieldId = curDictField.id();
+                                }
+                                switch(tmpType)
+                                {
+                                    case Types::VarString:
+                                    case Types::String:
+                                        tmpRowRecord.setFieldValue(reader.Name, reader.Value);
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::Integer:
+                                        tmpRowRecord.setFieldValue(reader.Name, str2Int(reader.Value));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::Real:
+                                        tmpRowRecord.setFieldValue(reader.Name, str2Num(reader.Value));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::Int64:
+                                        tmpRowRecord.setFieldValue(reader.Name, str2Int64(reader.Value));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::Date:
+                                        tmpRowRecord.setFieldValue(reader.Name, str2Date(reader.Value,321));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::UtcDateTime:
+                                        tmpRowRecord.setFieldValue(reader.Name, str2Datetime(reader.Value,321));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                }
+                                break;
+                            case 'TCWHSASNShipment':
+                                curDictField = new DictField(tmpWHSASNShipmentHeaderEntity.id(), tmpWHSASNShipmentHeaderEntity.fieldName2Id(LastFieldName));
+                                if (curDictField == null)
+                                {
+                                    throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                }
+                                if (curDictField.enumId())
+                                {
+                                    tmpType = Types::Enum;
+                                }
+                                else
+                                {
+                                    DictType dictType = new DictType(curDictField.typeId());
+                                    if (dictType)
+                                    {
+                                        tmpType = dictType.baseType();
+                                    }
+                                    else
+                                    {
+                                        tmpType = curDictField.type();
+                                    }
+
+                                }
+
+//                                tmpType = tmpOrderLine.GetFieldType(LastFieldName);
+                                if (tmpType == Types::Enum)
+                                {
+                                    bWasEnum = true;
+                                    DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                    anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                    tmpWHSASNShipmentHeader.setFieldValue(LastFieldName, fieldValue);
+
+//                                    tmpOrderLine.setEnumValue(LastFieldName, reader.Value);
+                                }
+                                else
+                                {
+                                    tmpRowRecord = tmpWHSASNShipmentHeader;
+                                    tmpCurFieldId = curDictField.id();
+                                }
+                                break;
+                            case 'TCBaseContainer':
+                                curDictField = new DictField(tmpWHSPalletBaseContainerEntity.id(), tmpWHSPalletBaseContainerEntity.fieldName2Id(LastFieldName));
+                                if (curDictField == null)
+                                {
+                                    throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                }
+                                if (curDictField.enumId())
+                                {
+                                    tmpType = Types::Enum;
+                                }
+                                else
+                                {
+                                    DictType dictType = new DictType(curDictField.typeId());
+                                    if (dictType)
+                                    {
+                                        tmpType = dictType.baseType();
+                                    }
+                                    else
+                                    {
+                                        tmpType = curDictField.type();
+                                    }
+
+                                }
+
+                                //                                tmpType = tmpOrderLine.GetFieldType(LastFieldName);
+                                if (tmpType == Types::Enum)
+                                {
+                                    bWasEnum = true;
+                                    DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                    anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                    tmpWHSPalletBaseContainer.setFieldValue(LastFieldName, fieldValue);
+
+                                    //                                    tmpOrderLine.setEnumValue(LastFieldName, reader.Value);
+                                }
+                                else
+                                {
+                                    tmpRowRecord = tmpWHSPalletBaseContainer;
+                                    tmpCurFieldId = curDictField.id();
+                                }
+                                break;
+                            case 'TCPalletizedContainer':
+                                curDictField = new DictField(tmpWHSPalletizedContainerEntity.id(), tmpWHSPalletizedContainerEntity.fieldName2Id(LastFieldName));
+                                if (curDictField == null)
+                                {
+                                    throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                }
+                                if (curDictField.enumId())
+                                {
+                                    tmpType = Types::Enum;
+                                }
+                                else
+                                {
+                                    DictType dictType = new DictType(curDictField.typeId());
+                                    if (dictType)
+                                    {
+                                        tmpType = dictType.baseType();
+                                    }
+                                    else
+                                    {
+                                        tmpType = curDictField.type();
+                                    }
+
+                                }
+
+                                //                                tmpType = tmpOrderLine.GetFieldType(LastFieldName);
+                                if (tmpType == Types::Enum)
+                                {
+                                    bWasEnum = true;
+                                    DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                    anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                    tmpWHSPalletizedContainer.setFieldValue(LastFieldName, fieldValue);
+
+                                    //                                    tmpOrderLine.setEnumValue(LastFieldName, reader.Value);
+                                }
+                                else
+                                {
+                                    tmpRowRecord = tmpWHSPalletizedContainer;
+                                    tmpCurFieldId = curDictField.id();
+                                }
+                                break;
+                            case 'TCBaseContainerItem':
+                                curDictField = new DictField(tmpWHSPalletBaseContainerItemEntity.id(), tmpWHSPalletBaseContainerItemEntity.fieldName2Id(LastFieldName));
+                                if (curDictField == null)
+                                {
+                                    throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                }
+                                if (curDictField.enumId())
+                                {
+                                    tmpType = Types::Enum;
+                                }
+                                else
+                                {
+                                    DictType dictType = new DictType(curDictField.typeId());
+                                    if (dictType)
+                                    {
+                                        tmpType = dictType.baseType();
+                                    }
+                                    else
+                                    {
+                                        tmpType = curDictField.type();
+                                    }
+
+                                }
+
+                                //                                tmpType = tmpOrderLine.GetFieldType(LastFieldName);
+                                if (tmpType == Types::Enum)
+                                {
+                                    bWasEnum = true;
+                                    DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                    anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                    tmpWHSPalletBaseContainerItem.setFieldValue(LastFieldName, fieldValue);
+
+                                    //                                    tmpOrderLine.setEnumValue(LastFieldName, reader.Value);
+                                }
+                                else
+                                {
+                                    tmpRowRecord = tmpWHSPalletBaseContainerItem;
+                                    tmpCurFieldId = curDictField.id();
+                                }
+                                break;
+                            case 'TCPalletizedContainerItem':
+                                curDictField = new DictField(tmpWHSPalletizedContainerItemEntity.id(), tmpWHSPalletizedContainerItemEntity.fieldName2Id(LastFieldName));
+                                if (curDictField == null)
+                                {
+                                    throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                }
+                                if (curDictField.enumId())
+                                {
+                                    tmpType = Types::Enum;
+                                }
+                                else
+                                {
+                                    DictType dictType = new DictType(curDictField.typeId());
+                                    if (dictType)
+                                    {
+                                        tmpType = dictType.baseType();
+                                    }
+                                    else
+                                    {
+                                        tmpType = curDictField.type();
+                                    }
+
+                                }
+
+                                //                                tmpType = tmpOrderLine.GetFieldType(LastFieldName);
+                                if (tmpType == Types::Enum)
+                                {
+                                    bWasEnum = true;
+                                    DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                    anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                    tmpWHSPalletizedContainerItem.setFieldValue(LastFieldName, fieldValue);
+
+                                    //                                    tmpOrderLine.setEnumValue(LastFieldName, reader.Value);
+                                }
+                                else
+                                {
+                                    tmpRowRecord = tmpWHSPalletizedContainerItem;
+                                    tmpCurFieldId = curDictField.id();
+                                }
+                                break;
+
+
+                        }
+                        if (!bWasEnum)
+                        {
+                            switch(tmpType)
+                            {
+                                case Types::VarString:
+                                case Types::String:
+                                    tmpRowRecord.setFieldValue(LastFieldName, reader.Value);
+                                    tmpRowRecord.validateField(tmpCurFieldId);
+                                    break;
+                                case Types::Integer:
+                                    tmpRowRecord.setFieldValue(LastFieldName, str2Int(reader.Value));
+                                    tmpRowRecord.validateField(tmpCurFieldId);
+                                    break;
+                                case Types::Real:
+                                    tmpRowRecord.setFieldValue(LastFieldName, str2Num(reader.Value));
+                                    tmpRowRecord.validateField(tmpCurFieldId);
+                                    break;
+                                case Types::Int64:
+                                    tmpRowRecord.setFieldValue(LastFieldName, str2Int64(reader.Value));
+                                    tmpRowRecord.validateField(tmpCurFieldId);
+                                    break;
+                                case Types::Date:
+                                    tmpRowRecord.setFieldValue(LastFieldName, str2Date(reader.Value,321));
+                                    tmpRowRecord.validateField(tmpCurFieldId);
+                                    break;
+                                case Types::UtcDateTime:
+                                    tmpRowRecord.setFieldValue(LastFieldName, str2Datetime(reader.Value,321));
+                                    tmpRowRecord.validateField(tmpCurFieldId);
+                                    break;
+                            }
+                        }
+                    }
+                    break;
+                case System.Xml.XmlNodeType::EndElement:
+                    switch(reader.Name)
+                    {
+                        case 'TCWHSASNLoad':
+                            curLevel = '';
+                            break;
+                        case 'TCWHSASNShipment':
+                            if (tmpWHSASNShipmentHeader.HdrRecId == 0 && tmpWHSASNShipmentHeader.InboundLoadId)
+                            {
+                                tmpWHSASNShipmentHeader.defaultRow();
+                                tmpWHSASNShipmentHeader.validateWrite();
+                                tmpWHSASNShipmentHeader.write();
+                                //                                tmpOrderLine.insert();
+                            }
+                            curLevel = 'TCWHSASNLoad';
+                            break;
+                        case 'TCBaseContainer':
+                            if (tmpWHSPalletBaseContainer.PackRecId == 0 && tmpWHSPalletBaseContainer.InboundShipmentId)
+                            {
+                                tmpWHSPalletBaseContainer.defaultRow();
+                                tmpWHSPalletBaseContainer.validateWrite();
+                                tmpWHSPalletBaseContainer.write();
+                                //                                tmpOrderLine.insert();
+                            }
+                            curLevel = 'TCWHSASNShipment';
+                            break;
+                        case 'TCPalletizedContainer':
+                            if (tmpWHSPalletizedContainer.PackRecId == 0 && tmpWHSPalletizedContainer.InboundShipmentId)
+                            {
+                                tmpWHSPalletizedContainer.defaultRow();
+                                tmpWHSPalletizedContainer.validateWrite();
+                                tmpWHSPalletizedContainer.write();
+                                //                                tmpOrderLine.insert();
+                            }
+                            curLevel = 'TCWHSASNShipment';
+                            break;
+                        case 'TCBaseContainerItem':
+                            if (tmpWHSPalletBaseContainerItem.PackItemRecId == 0 && tmpWHSPalletBaseContainerItem.InboundShipmentId)
+                            {
+                                tmpWHSPalletBaseContainerItem.defaultRow();
+                                tmpWHSPalletBaseContainerItem.validateWrite();
+                                tmpWHSPalletBaseContainerItem.write();
+                                //                                tmpOrderLine.insert();
+                            }
+                            curLevel = 'TCBaseContainer';
+                            break;
+                        case 'TCPalletizedContainerItem':
+                            if (tmpWHSPalletizedContainerItem.PackItemRecId == 0 && tmpWHSPalletizedContainerItem.InboundShipmentId)
+                            {
+                                tmpWHSPalletizedContainerItem.defaultRow();
+                                tmpWHSPalletizedContainerItem.validateWrite();
+                                tmpWHSPalletizedContainerItem.write();
+                                //                                tmpOrderLine.insert();
+                            }
+                            curLevel = 'TCPalletizedContainer';
+                            break;
+                        default:
+                            LastFieldName = '';
+
+                    }
+                    break;
+            }
+        }
+        if (tmpWHSASNShipmentHeader.HdrRecId == 0 && tmpWHSASNShipmentHeader.InboundLoadId)
+        {
+            tmpWHSASNShipmentHeader.defaultRow();
+            tmpWHSASNShipmentHeader.validateWrite();
+            tmpWHSASNShipmentHeader.write();
+        }
+        if (tmpWHSPalletBaseContainer.PackRecId == 0 && tmpWHSPalletBaseContainer.InboundShipmentId)
+        {
+            tmpWHSPalletBaseContainer.defaultRow();
+            tmpWHSPalletBaseContainer.validateWrite();
+            tmpWHSPalletBaseContainer.write();
+        }
+        if (tmpWHSPalletizedContainer.PackRecId == 0 && tmpWHSPalletizedContainer.InboundShipmentId)
+        {
+            tmpWHSPalletizedContainer.defaultRow();
+            tmpWHSPalletizedContainer.validateWrite();
+            tmpWHSPalletizedContainer.write();
+        }
+        if (tmpWHSPalletBaseContainerItem.PackItemRecId == 0 && tmpWHSPalletBaseContainerItem.InboundShipmentId)
+        {
+            tmpWHSPalletBaseContainerItem.defaultRow();
+            tmpWHSPalletBaseContainerItem.validateWrite();
+            tmpWHSPalletBaseContainerItem.write();
+        }
+        if (tmpWHSPalletizedContainerItem.PackItemRecId == 0 && tmpWHSPalletizedContainerItem.InboundShipmentId)
+        {
+            tmpWHSPalletizedContainerItem.defaultRow();
+            tmpWHSPalletizedContainerItem.validateWrite();
+            tmpWHSPalletizedContainerItem.write();
+        }
+
+        ttscommit;
+        return tmpXML;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>readDocument</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Reads a specific sales order document
+    /// </summary>
+    /// <param name = "whsASNID">The loaid id of the document to read</param>
+    /// <returns>An XML representation of the documnet</returns>
+    public str readDocument(str whsASNID)
+    {
+        str returnXML;
+        returnXML = '';
+        return returnXML;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

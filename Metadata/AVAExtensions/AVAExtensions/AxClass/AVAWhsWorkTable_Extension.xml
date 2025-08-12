@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAWhsWorkTable_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+[ExtensionOf(tableStr(WHSWorkTable))]
+final class AVAWhsWorkTable_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>updateWorkStatusFromWorkLines</Name>
+				<Source><![CDATA[
+    public static void updateWorkStatusFromWorkLines(WHSWorkId _workId, WHSUserId _userId)
+    {
+        next updateWorkStatusFromWorkLines(_workId,_userId);
+
+        WHSWorkTable workTable = WHSWorkTable::find(_workId);
+        WHSWorkLine workLine;
+        WHSWorkTemplateTable templateTable;
+
+        if(workTable.WorkStatus == WHSWorkStatus::Closed && workTable.TargetLicensePlateId)
+        {
+            select AVAUpdFGLoc from templateTable where
+                templateTable.WorkTemplateCode == workTable.WorkTemplateCode &&
+                templateTable.WorkTransType == workTable.WorkTransType;
+
+            if(templateTable.AVAUpdFGLoc)
+            {
+
+                InventNonConformanceTable ncTable;
+                InventDim inventDim;
+
+                //find put line
+                select workLine where 
+                    workLine.WorkId == _workId &&
+                    workLine.WorkType == WHSWorkType::Put &&
+                    workLine.WorkStatus == WHSWorkStatus::Closed;
+
+                InventDim workLineinventDim;
+                    
+                select InventSiteId, InventLocationId from workLineinventDim
+                        where workLineinventDim.inventDimId == workLine.InventDimId;
+
+                while select ncTable 
+                    join inventDim
+                    where ncTable.Closed == NoYes::No &&
+                    ncTable.InventDimId == inventDim.inventDimId &&
+                    inventDim.LicensePlateId == workTable.TargetLicensePlateId &&
+                    inventDim.wMSLocationId != workLine.WMSLocationId
+                {
+                   
+                    InventDim toInventDim;
+                    toInventDim.data(inventDim);
+                    toInventdim.InventSiteId = workLineinventDim.InventSiteId;
+                    toInventDim.InventLocationId = workLineinventDim.InventLocationId;
+                    toInventDim.wMSLocationId = workLine.wMSLocationId;
+                    toInventDim.InventStatusId = workLineinventDim.InventStatusId;
+                    toInventDim = InventDim::findOrCreate(toInventDim);
+
+                    if(toInventDim.inventDimId)
+                    {
+                        ttsbegin;
+                        ncTable.selectForUpdate(true);
+                        ncTable.InventDimId = toInventDim.inventDimId;
+                        ncTable.update();
+                        ttscommit;
+                    }
+                    
+                }
+          
+            }
+           
+        }
+
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

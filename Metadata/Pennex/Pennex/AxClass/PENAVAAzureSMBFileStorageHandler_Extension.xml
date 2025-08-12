@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENAVAAzureSMBFileStorageHandler_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using Microsoft.WindowsAzure.Storage.File;
+
+/// <summary>
+/// The class <c>PENAVAAzureSMBFileStorageHandler_Extension</c> holds the Pennex specific business logic for the <c>AVAAzureSMBFileStorageHandler</c> class.
+/// </summary>
+/// <remarks>
+/// AzureSMBFileStorageHandler
+/// </remarks>
+[ExtensionOf(classStr(AVAAzureSMBFileStorageHandler))]
+internal final class PENAVAAzureSMBFileStorageHandler_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>moveFile</Name>
+				<Source><![CDATA[
+    /// <summary>This method moves and deletes file from azure file storage.</summary>
+    /// <param name="_remoteFileName">Name of the file on Azure storage server.</param>
+    /// <returns>Boolean; true if file deleted successfully else false.</returns>
+    /// <remarks>
+    /// We are using the 'StartCopy' instead of the 'UploadText','DownloadText' method in our extension to leverages server-side operation to copy the file directly within Azure Storage without the need to download and upload the entire file content and saving the file from being corrupted.
+    /// </remarks>
+    public boolean moveFile(Filename  _remoteFileName)
+    {
+        System.Boolean  retValNet;
+        boolean         retVal;
+
+        if (!currentFileDir)
+        {
+            return false;
+        }
+        CloudFile file = currentFileDir.GetFileReference(_remotefileName);
+        CloudFile destFile = currentFileDirDest.GetFileReference(_remoteFileName);
+
+        destFile.StartCopy(file,null,null,null,null);
+        destFile = null;
+
+        retValNet   = file.DeleteIfExists(null, null, null);
+        retVal      = retValNet;
+        file        = null;
+
+        return retVal;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>moveErrorFile</Name>
+				<Source><![CDATA[
+    /// <summary>Move error file</summary>
+    /// <param name = "_remoteFileName">Name of the file on Azure storage server.</param>
+    /// <returns>Boolean; true if file deleted successfully else false.</returns>
+    /// <remarks>
+    /// We are using the 'StartCopy' instead of the 'UploadText','DownloadText' method in our extension to leverages server-side operation to copy the file directly within Azure Storage without the need to download and upload the entire file content and saving the file from being corrupted.
+    /// </remarks>
+    public boolean moveErrorFile(Filename  _remoteFileName)
+    {
+        System.Boolean  retValNet;
+        boolean         retVal;
+
+        if (!currentFileDir)
+        {
+            return false;
+        }
+        CloudFile file = currentFileDir.GetFileReference(_remotefileName);
+        CloudFile destFile = currentFileDirError.GetFileReference(_remoteFileName);
+        
+        destFile.StartCopy(file,null,null,null,null);
+        destFile = null;
+
+        retValNet   = file.DeleteIfExists(null, null, null);
+        retVal      = retValNet;
+        file        = null;
+
+        return retVal;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAInventTableDbt_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of table InventTable
+/// </summary>
+[ExtensionOf(tableStr(InventTable))]
+public final class AVAInventTableDbt_Extension
+{      
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>insert</Name>
+				<Source><![CDATA[
+    public void insert(boolean _doInsert)
+    {
+        #OCCRetryCount
+        #define.Insert('Insert')
+
+        next insert(_doInsert);
+
+        try
+        {
+            ttsbegin;
+            if (BusinessEventsConfigurationReader::isBusinessEventEnabled(classStr(AVAItemBusinessEvent)))
+            {
+                AVAWhsItemBusinessEventHelper::callBusinessEvents(this.ItemId, #Insert);
+            }
+            ttscommit;
+        }
+        catch (Exception::Deadlock)
+        {
+            if (xSession::currentRetryCount() >= #RetryNum)
+            {
+                throw Exception::Deadlock;
+            }
+            else
+            {
+                retry;
+            }
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch (Exception::DuplicateKeyException)
+        {
+            error("@AVAExtensions:ADuplicateKepErrorFound");
+            ttsabort;
+        }
+        catch (Exception::Error)
+        {
+            ttsabort;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>delete</Name>
+				<Source><![CDATA[
+    public void delete()
+    {
+        #OCCRetryCount
+        #define.Delete('Delete')
+        try
+        {
+            ttsbegin;
+            if (BusinessEventsConfigurationReader::isBusinessEventEnabled(classStr(AVAItemBusinessEvent)))
+            {
+                AVAWhsItemBusinessEventHelper::callBusinessEvents(this.ItemId, #Delete);
+            }
+
+            next delete();
+
+            ttscommit;
+        }
+        catch (Exception::Deadlock)
+        {
+            if (xSession::currentRetryCount() >= #RetryNum)
+            {
+                throw Exception::Deadlock;
+            }
+            else
+            {
+                retry;
+            }
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch (Exception::DuplicateKeyException)
+        {
+            error("@AVAExtensions:ADuplicateKepErrorFound");
+            ttsabort;
+        }
+        catch (Exception::Error)
+        {
+            ttsabort;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENSalesLine_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// COC of table <c> SalesLine. </c>
+/// </summary>
+/// <remarks>
+/// N Developed by Shrunitha for CR 52555: Add conversion to pcs field to Open Sales Order Lines formn dated 3/02/2025
+/// </remarks>
+[ExtensionOf(tableStr(SalesLine))]
+internal final class PENSalesLine_Extension
+{
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>insert</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Inserts the sales line to the database.
+    /// </summary>
+    /// <param name="_dropInvent">
+    /// A Boolean value indicating whether inventory processing of the sales line should be skipped.
+    /// </param>
+    /// <param name="_findMarkup">
+    /// A Boolean value indicating whether charges should be automatically created.
+    /// </param>
+    /// <param name="_childBuffer">
+    /// A child buffer for the inventory movement object.
+    /// </param>
+    /// <param name="_skipCreditLimitCheck">
+    /// A Boolean value indicating whether the credit limit check should be skipped.
+    /// </param>
+    /// <param name="_skipWHSProcesses">
+    /// A Boolean value indicating whether the WHS processes should be skipped.
+    /// </param>
+    /// <param name="_interCompanyInventTransId">
+    /// An intercompany inventory transaction Id.
+    /// </param>
+    public void  insert(boolean     _dropInvent,
+                        boolean     _findMarkup,
+                        Common      _childBuffer,
+                        boolean     _skipCreditLimitCheck,
+                        boolean     _skipWHSProcesses,
+                        InventRefTransId _interCompanyInventTransId)
+    {
+        this.PENunitOfMeasureConvert();
+        next insert(_dropInvent, _findMarkup, _childBuffer, _skipCreditLimitCheck, _skipWHSProcesses, _interCompanyInventTransId);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>update</Name>
+				<Source><![CDATA[
+    public void  update(boolean  _dropInvent,
+                        Common   _childBuffer,
+                        boolean  _updateOrderLineOfDeliverySchedule,
+                        boolean  _mcrAutoallocate,
+                        boolean  _cameFromCreate,
+                        boolean  _promptSuppItem
+                        )
+    {
+        if (this.fieldChanged(fieldNum(SalesLine, SalesQty)) || this.fieldChanged(fieldNum(SalesLine, SalesUnit)) || this.fieldChanged(fieldNum(SalesLine, ItemId)))
+        {
+            this.PENunitOfMeasureConvert();
+        }
+        next update(_dropInvent, _childBuffer, _updateOrderLineOfDeliverySchedule, _mcrAutoallocate, _cameFromCreate, _promptSuppItem);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENUnitOfMeasureConvert</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Convert sales qty to Inventory unit from sales order line unit and to weight from sales unit
+    /// </summary>
+    public void PENUnitOfMeasureConvert()
+    {
+          
+        UnitOfMeasureConverter_Product  unitConverter   = UnitOfMeasureConverter_Product::construct(); 
+        UnitOfMeasureSymbol weightSymbol = SalesParameters::find().PENUnitOfMeasureSymbol;
+        if (!weightSymbol)
+        {
+            warning("@PEN:WeightUnitNotMentioned");
+        }
+        UnitOfMeasureSymbol itemUnit = InventTableModule::find(this.ItemId, ModuleInventPurchSales::Invent).UnitId;
+        this.PENInventoryUnit = itemUnit;
+
+        UnitOfMeasure itemUnitOfMeasure = UnitOfMeasure::findBySymbol(itemUnit);
+        UnitOfMeasure weightUnitOfMeasure = UnitOfMeasure::findBySymbol(weightSymbol);
+
+        UnitOfMeasureRecId InventoryUnitOfMeasureRecId = itemUnitOfMeasure.RecId;
+        UnitOfMeasureRecId weightUnitOfMeasureRecId = weightUnitOfMeasure.RecId;
+
+        EcoResProductRecId productRecId = InventTable::find(this.ItemId).Product;
+                
+        if (this.SalesUnit == weightSymbol)
+        {
+            this.PENWeight = this.SalesQty;
+        }
+        else if (this.RemainInventPhysical != 0 && weightSymbol && itemUnitOfMeasure.UnitOfMeasureClass != weightUnitOfMeasure.UnitOfMeasureClass)
+        {
+            UnitOfMeasureConversion unitOfMeasureConversion = UnitOfMeasureConversion::findByConversion(InventoryUnitOfMeasureRecId, weightUnitOfMeasureRecId, productRecId);
+            if (unitOfMeasureConversion.RecId)
+            {
+                unitConverter.parmProduct(productRecId);
+                unitConverter.parmFromUnitOfMeasure(InventoryUnitOfMeasureRecId);
+                unitConverter.parmToUnitOfMeasure(weightUnitOfMeasureRecId);
+                unitConverter.parmRoundAbsoluteValue(NoYes::Yes);
+                unitConverter.parmApplyRounding(NoYes::Yes);
+
+                this.PENWeight = unitConverter.convertValue(this.RemainInventPhysical);
+            }
+            else
+            {
+                UnitOfMeasureConversion unitOfMeasureConversionWeight = UnitOfMeasureConversion::findByConversion(weightUnitOfMeasureRecId, InventoryUnitOfMeasureRecId, productRecId);
+
+                if (unitOfMeasureConversionWeight.RecId && unitOfMeasureConversionWeight.Factor != 0)
+                {
+                    this.PENWeight = this.RemainInventPhysical / unitOfMeasureConversionWeight.Factor;
+                }
+                else
+                {
+                    this.PENWeight = 0;
+                }
+            }
+        }
+        else
+        {
+            this.PENWeight = 0;
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initCPEToggleFromPurchLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the <c>SalesLine</c> record with commodityPricing for inter company purchase order
+    /// </summary>
+    /// <param name = "_commodityPricing">commodityPricing</param>
+    /// Developed by Shruntha for Bug 52670 dated 26/02/2025
+    void initCPEToggleFromPurchLine(NoYes _commodityPricing = NoYes::No)
+    {
+        this.AVACommodityPricing = _commodityPricing;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

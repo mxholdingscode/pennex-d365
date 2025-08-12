@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAPackingSlipService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The sales order packing slip data export <c>AVAPackingSlipService</c>
+/// </summary>
+class AVAPackingSlipService extends SysOperationServiceBase
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    public void processOperation()
+    {
+        CustPackingSlipJour     custPackingSlipJour;
+        CustPackingSlipTrans    custPackingSlipTrans;    
+
+        #OCCRetryCount
+
+        try
+        {
+            select firstonly custPackingSlipJour
+                where custPackingSlipJour.AVAIsProcessed == NoYes::No;
+
+            if (custPackingSlipJour)
+            {
+                this.exportSalesPackingSlipFile();
+
+                update_recordset custPackingSlipJour setting AVAIsProcessed = NoYes::Yes
+                    where custPackingSlipJour.AVAIsProcessed == NoYes::No;
+                
+                update_recordset custPackingSlipTrans setting AVAIsProcessed = NoYes::Yes
+                    where custPackingSlipTrans.AVAIsProcessed == NoYes::No;
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            Error("@AVAExtensions:SOPackingSlipDataCancelled");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVAPackingSlipService construct()
+    {
+        return new AVAPackingSlipService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>exportSalesPackingSlipFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Export packing slip file 
+    /// </summary>
+    public void exportSalesPackingSlipFile()
+    {
+        #DMF
+        Query query;
+        DMFEntityName entityName = "@AVAExtensions:SOPackingSlipData";
+        SharedServiceUnitFileID fileId;
+        List xsltFileList = new List(Types::String);
+        boolean isGenerated = false;
+        AVAAzureSMBFileStorageHandler azureFileStorageProcessor;
+        CustParameters			      custParameters = CustParameters::find();
+       
+
+        // Update query
+        query = new query(dmfutil::getDefaultQueryForEntityV3(entityname));
+      //  querybuilddatasource qbds = query.datasourcetable(tablenum(CustCustomerV3Entity));
+
+        // Export file
+
+        // Definition group will be created if it is not existed
+        DMFDefinitionGroupName definitionGroupName = '@AVAExtensions:SOPackingSlipDefinitionGroup';
+        
+        try
+        {
+            DMFEntityExporter exporter = new DMFEntityExporter();
+
+            //There are optional parameters also added
+            fileId = exporter.exportToFile(
+            entityName,//Entity label
+            definitionGroupName,//Definition group to reuse
+            '',//ExecutionId group to reuse,
+            'CSV',//Source format to export in
+            '@AVAExtensions:SOFieldGroup',//#FieldGroupName_AllFields,//Specify the field group fields to include in export.
+            query.pack(),//Query criteria to export records
+            curExt(),//Default curExt()
+            null,//List of XSLT files
+            true,//showErrorMessages
+            false);//showSuccessMessages
+
+            if (fileId != '')
+            {
+                //Get Azure blob url from guid
+                str downloadUrl = DMFDataPopulation::getAzureBlobReadUrl(str2Guid(fileId));
+
+                System.Uri uri = new System.Uri(downloadUrl);
+                str fileExt;
+                //Get file extension
+                if (uri != null)
+                {
+                    fileExt = System.IO.Path::GetExtension(uri.LocalPath);
+                }
+
+                Filename filename = strFmt('@AVAExtensions:SOPackingSlipFileName',fileExt, date2Str(systemDateGet(), 213,1,3,1,3,1), strRem(time2Str(timeNow(), 2, 2), ''));
+               // Filename filename = "SOPackingSLip.CSV";
+
+                System.IO.Stream stream = File::UseFileFromURL(downloadUrl);
+
+                DMFDefinitionGroup::find(definitionGroupName, true).delete();
+
+                isGenerated = true;
+
+                azureFileStorageProcessor   = new AVAAzureSMBFileStorageHandler();
+                azureFileStorageProcessor.parmAccountName(custParameters.AVAAzureStorageAccount);
+                azureFileStorageProcessor.parmAccountKey(custParameters.AVAAzureAccessKey);
+                azureFileStorageProcessor.parmFileShareName(custParameters.AVAOutBoundFileShareName);
+                azureFileStorageProcessor.openConnection();
+                azureFileStorageProcessor.resetToRootDirectory();
+                
+                azureFileStorageProcessor.uploadFromStream(stream, filename);
+                info(strFmt("@AVAExtensions:FileMovedToAzure", filename));
+            }
+            else
+            {
+                throw error("@AVAExtensions:FileGeneratedSuccessfully");
+            }
+        }
+        catch
+        {
+            
+            throw error("@AVAExtensions:DataExportFailed");
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

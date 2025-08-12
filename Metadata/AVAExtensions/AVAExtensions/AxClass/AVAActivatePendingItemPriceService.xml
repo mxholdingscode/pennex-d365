@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAActivatePendingItemPriceService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>AVAActivatePendingItemPriceService</c> is for activating pending item prices
+/// </summary>
+class AVAActivatePendingItemPriceService extends SysOperationServiceBase
+{
+    public AVAFileReaderExcel   fileReader;
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    public void processOperation()
+    {
+        #OCCRetryCount
+
+        try
+        {
+            ttsbegin;
+            this.processFile();
+            ttscommit;
+        }
+        catch (Exception::CLRError)
+        {
+            Error("@AVAExtensions:ActivatePendingItemPriceProcessCancelled");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch
+        {
+            ttsabort;
+            Error("@AVAExtensions:ExceptionCaught");
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVAActivatePendingItemPriceService construct()
+    {
+        return new AVAActivatePendingItemPriceService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>activatePendingItemPrices</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Activate pending item prices
+    /// </summary>
+    public void activatePendingItemPrices()
+    {
+        InventItemPriceActivationJob    inventItemPriceActivationJob;
+        InventItemPriceSim              inventItemPriceSim;
+        CostSheet                       costSheet;
+        boolean                         activateItemYesToAll;
+        boolean                         activateItemNoToAll;
+        boolean                         activateItemCancel;
+        boolean                         noneDimensionDefaultingSourceYesToAll;
+        boolean                         noneDimensionDefaultingSourceNoToAll;
+        boolean                         noActivePrice;
+
+        boolean activateItem()
+        {
+            InventItemPrice currentInventItemPrice;
+            boolean         doActivate                = true;
+            DialogButton    userResponse;
+
+            if (! noActivePrice)
+            {
+                if (activateItemNoToAll)
+                {
+                    doActivate = false;
+                }
+                else
+                {
+                    currentInventItemPrice = InventItemPrice::findCurrent(inventItemPriceSim.ItemId,
+                                                                            inventItemPriceSim.PriceType,
+                                                                            inventItemPriceSim.InventDimId);
+                    userResponse = Box::yesAllNoAllCancel(strFmt("@SYS106972",currentInventItemPrice.ItemId,
+                                    currentInventItemPrice.VersionId,
+                                    currentInventItemPrice.ActivationDate,
+                                    date2StrUsr(inventItemPriceSim.FromDate, DateFlags::FormatAll)), DialogButton::No);
+
+                    if (userResponse == DialogButton::No || userResponse == DialogButton::NoToAll || userResponse == DialogButton::Cancel)
+                    {
+                        doActivate = false;
+                    }
+
+                    activateItemCancel = userResponse == DialogButton::Cancel;
+                    activateItemNoToAll = userResponse == DialogButton::NoToAll;
+                    activateItemYesToAll = userResponse == DialogButton::YesToAll;
+                }
+            }
+
+            if (InventCostDimensionDefaultingSourceFeature::instance().isEnabled() && doActivate)
+            {
+                CostParameters costParameters = CostParameters::find();
+                if (costParameters.DimensionDefaultingSource == DimensionDefaultingSource::None)
+                {
+                    if (noneDimensionDefaultingSourceNoToAll)
+                    {
+                        doActivate = false;
+                    }
+                    else
+                    {
+                        boolean isStandardCostItem = InventTable::find(inventItemPriceSim.ItemId).modelGroup().inventModelType().stdCostBased();
+
+                        if (!noActivePrice && isStandardCostItem)
+                        {
+                            userResponse = Box::yesAllNoAllCancel("@SCM:InventItemPriceActivationWithoutFinancialDimension", DialogButton::No);
+                            if (userResponse == DialogButton::No || userResponse == DialogButton::NoToAll || userResponse == DialogButton::Cancel)
+                            {
+                                doActivate = false;
+                            }
+
+                            activateItemCancel = userResponse == DialogButton::Cancel;
+                            noneDimensionDefaultingSourceNoToAll = userResponse == DialogButton::NoToAll;
+                            noneDimensionDefaultingSourceYesToAll = userResponse == DialogButton::YesToAll;
+                        }
+                    }
+                }
+                else
+                {
+                    noneDimensionDefaultingSourceYesToAll = true;
+                }
+            }
+            else
+            {
+                noneDimensionDefaultingSourceYesToAll = true;
+            }
+
+            return doActivate;
+        }
+
+
+        while select inventItemPriceSim
+        {
+            noActivePrice = inventItemPriceSim.checkNoActivePrice(false);
+                        
+            if (inventItemPriceSim.allowActivation(false) && ((activateItemYesToAll && noneDimensionDefaultingSourceYesToAll) || activateItem()))
+            {
+                inventItemPriceActivationJob  = InventItemPriceActivationJob::construct();
+                inventItemPriceActivationJob.activateOneInventItemPriceSim(inventItemPriceSim);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process file 
+    /// </summary>
+    public void processFile()
+    {
+        this.activatePendingItemPrices();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

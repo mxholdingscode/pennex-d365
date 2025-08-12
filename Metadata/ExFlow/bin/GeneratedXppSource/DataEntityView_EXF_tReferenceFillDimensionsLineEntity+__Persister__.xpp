@@ -1,0 +1,550 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.EXF_tReferenceFillDimensionsLine_ID(1)
+    #define.EXF_tReferenceFillDimensionsTable_ID(2)
+    #define.LedgerDimensionDAVC_ID(3)
+    
+    // Data source buffers
+    EXF_tReferenceFillDimensionsLine m_EXF_tReferenceFillDimensionsLine;
+    EXF_tReferenceFillDimensionsTable m_EXF_tReferenceFillDimensionsTable;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('EXF_tReferenceFillDimensionsLine'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('EXF_tReferenceFillDimensionsTable'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(EXF_tReferenceFillDimensionsTable _eXF_tReferenceFillDimensionsTable, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_eXF_tReferenceFillDimensionsTable.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsTable,Reference)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsTable.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsTable,VendAccount)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _eXF_tReferenceFillDimensionsTable) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, EXF_tReferenceFillDimensionsLine _eXF_tReferenceFillDimensionsLine)
+    {
+        EXF_tReferenceFillDimensionsTable eXF_tReferenceFillDimensionsTable_ = _entityCtx.getRuntimeContextByName('EXF_tReferenceFillDimensionsTable').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('EXF_tReferenceFillDimensionsTable').conflictDetectionInvoked() || eXF_tReferenceFillDimensionsTable_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_eXF_tReferenceFillDimensionsLine.RefRecId != eXF_tReferenceFillDimensionsTable_.RecId)
+            {
+                _eXF_tReferenceFillDimensionsLine.RefRecId = eXF_tReferenceFillDimensionsTable_.RecId;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('EXF_tReferenceFillDimensionsLine').getDatabaseOperation();
+        EXF_tReferenceFillDimensionsLineEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(EXF_tReferenceFillDimensionsLineEntity, RefRecId)))
+        {
+            if(!this.validateDataSourceField(dataSourceDBOperation, 'EXF_tReferenceFillDimensionsLine.RefRecId', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, RefRecId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [EXF_tReferenceFillDimensionsLine].
+            {
+                // handle datasources which are part of extensions and need to be saved before [EXF_tReferenceFillDimensionsTable]
+                if(!this.preSaveDataSource(_entityCtx, 'EXF_tReferenceFillDimensionsTable'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tReferenceFillDimensionsTable');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    EXF_tReferenceFillDimensionsTable resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        EXF_tReferenceFillDimensionsTable eXF_tReferenceFillDimensionsTable_ = _dataSourceCtx.getBuffer();
+                        if((eXF_tReferenceFillDimensionsTable_.Reference || eXF_tReferenceFillDimensionsTable_.VendAccount) || (eXF_tReferenceFillDimensionsTable_.ReferenceFillId))
+                        {
+                            container dataSourceKeys = ["Reference", "VendAccount", "ReferenceFillId"];
+                            container resolvedRecordValues = [resolvedRecord.Reference, resolvedRecord.VendAccount, resolvedRecord.ReferenceFillId];
+                            container dataSourceConflictingValues = [eXF_tReferenceFillDimensionsTable_.Reference, eXF_tReferenceFillDimensionsTable_.VendAccount, eXF_tReferenceFillDimensionsTable_.ReferenceFillId];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [EXF_tReferenceFillDimensionsTable].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [EXF_tReferenceFillDimensionsLine]
+            if(!this.preSaveDataSource(_entityCtx, 'EXF_tReferenceFillDimensionsLine'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tReferenceFillDimensionsLine');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [EXF_tReferenceFillDimensionsLine].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [EXF_tReferenceFillDimensionsLine]
+            if(!this.preSaveDataSource(_entityCtx, 'EXF_tReferenceFillDimensionsLine'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tReferenceFillDimensionsLine');
+            // deletes data source [EXF_tReferenceFillDimensionsLine].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [EXF_tReferenceFillDimensionsLine].
+            {
+                // handle datasources which are part of extensions and need to be saved before [EXF_tReferenceFillDimensionsTable]
+                if(!this.preSaveDataSource(_entityCtx, 'EXF_tReferenceFillDimensionsTable'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tReferenceFillDimensionsTable');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [EXF_tReferenceFillDimensionsTable].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tReferenceFillDimensionsLine _eXF_tReferenceFillDimensionsLine, EXF_tReferenceFillDimensionsLineEntity _eXF_tReferenceFillDimensionsLineEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, AccrualStartDate), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, AccrualStartDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, AssetId), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, AssetId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, Company), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, Company), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, FixWeigth), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, FixWeigth), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, LedgerAccrualId), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, LedgerAccrualId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, LedgerDimension), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, LedgerDimension), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, ProjCategoryCostId), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, ProjCategoryCostId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, ProjId), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, ProjId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, RefRecId), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, RefRecId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, LineNo), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, LineNo), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, AccountType), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, AccountType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, TaxGroup), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, TaxGroup), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, TaxItemGroup), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, TaxItemGroup), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, TransactionText), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, TransactionText), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _eXF_tReferenceFillDimensionsLine, _eXF_tReferenceFillDimensionsLineEntity);
+        _eXF_tReferenceFillDimensionsLine.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tReferenceFillDimensionsTable _eXF_tReferenceFillDimensionsTable, EXF_tReferenceFillDimensionsLineEntity _eXF_tReferenceFillDimensionsLineEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, EXF_tReferenceFillDimensionsTable_Reference), _eXF_tReferenceFillDimensionsTable, fieldnum(EXF_tReferenceFillDimensionsTable, Reference), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, EXF_tReferenceFillDimensionsTable_VendAccount), _eXF_tReferenceFillDimensionsTable, fieldnum(EXF_tReferenceFillDimensionsTable, VendAccount), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _eXF_tReferenceFillDimensionsTable, _eXF_tReferenceFillDimensionsLineEntity);
+        _eXF_tReferenceFillDimensionsTable.trackFieldExternallySet(false);
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tReferenceFillDimensionsLine_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #EXF_tReferenceFillDimensionsTable_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tReferenceFillDimensionsLine _eXF_tReferenceFillDimensionsLine, EXF_tReferenceFillDimensionsLineEntity _eXF_tReferenceFillDimensionsLineEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, AccrualStartDate), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, AccrualStartDate), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, AssetId), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, AssetId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, Company), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, Company), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, FixWeigth), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, FixWeigth), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, LedgerAccrualId), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, LedgerAccrualId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, LedgerDimension), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, LedgerDimension), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, ProjCategoryCostId), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, ProjCategoryCostId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, ProjId), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, ProjId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, RefRecId), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, RefRecId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, LineNo), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, LineNo), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, AccountType), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, AccountType), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, TaxGroup), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, TaxGroup), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, TaxItemGroup), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, TaxItemGroup), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, TransactionText), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, TransactionText), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _eXF_tReferenceFillDimensionsLine, _eXF_tReferenceFillDimensionsLineEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _eXF_tReferenceFillDimensionsLineEntity.fromViewDataSource(_dataSourceCtx.id(), _eXF_tReferenceFillDimensionsLine);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tReferenceFillDimensionsTable _eXF_tReferenceFillDimensionsTable, EXF_tReferenceFillDimensionsLineEntity _eXF_tReferenceFillDimensionsLineEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsTable, fieldnum(EXF_tReferenceFillDimensionsTable, Reference), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, EXF_tReferenceFillDimensionsTable_Reference), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tReferenceFillDimensionsTable, fieldnum(EXF_tReferenceFillDimensionsTable, VendAccount), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, EXF_tReferenceFillDimensionsTable_VendAccount), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _eXF_tReferenceFillDimensionsTable, _eXF_tReferenceFillDimensionsLineEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _eXF_tReferenceFillDimensionsLineEntity.fromViewDataSource(_dataSourceCtx.id(), _eXF_tReferenceFillDimensionsTable);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tReferenceFillDimensionsLine_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #EXF_tReferenceFillDimensionsTable_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tReferenceFillDimensionsLine_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #EXF_tReferenceFillDimensionsTable_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(EXF_tReferenceFillDimensionsLineEntity _eXF_tReferenceFillDimensionsLineEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, AccrualStartDate)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, AssetId)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, Company)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, FixWeigth)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, LedgerAccrualId)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, LedgerDimension)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, ProjCategoryCostId)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, ProjId)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, RefRecId)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, LineNo)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, AccountType)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, TaxGroup)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, TaxItemGroup)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, TransactionText)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_eXF_tReferenceFillDimensionsLineEntity, 'EXF_tReferenceFillDimensionsLine', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(EXF_tReferenceFillDimensionsLineEntity _eXF_tReferenceFillDimensionsLineEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, EXF_tReferenceFillDimensionsTable_Reference)))
+        {
+            return true;
+        }
+        if(_eXF_tReferenceFillDimensionsLineEntity.isFieldSet(fieldnum(EXF_tReferenceFillDimensionsLineEntity, EXF_tReferenceFillDimensionsTable_VendAccount)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_eXF_tReferenceFillDimensionsLineEntity, 'EXF_tReferenceFillDimensionsTable', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tReferenceFillDimensionsLine_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #EXF_tReferenceFillDimensionsTable_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, EXF_tReferenceFillDimensionsLineEntity _eXF_tReferenceFillDimensionsLineEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tReferenceFillDimensionsLine _eXF_tReferenceFillDimensionsLine)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, AccrualStartDate), 'EXF_tReferenceFillDimensionsLineEntity.AccrualStartDate', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, AccrualStartDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, AssetId), 'EXF_tReferenceFillDimensionsLineEntity.AssetId', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, AssetId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, Company), 'EXF_tReferenceFillDimensionsLineEntity.Company', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, Company), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, FixWeigth), 'EXF_tReferenceFillDimensionsLineEntity.FixWeigth', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, FixWeigth), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, LedgerAccrualId), 'EXF_tReferenceFillDimensionsLineEntity.LedgerAccrualId', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, LedgerAccrualId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, LedgerDimension), 'EXF_tReferenceFillDimensionsLineEntity.LedgerDimension', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, LedgerDimension), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, ProjCategoryCostId), 'EXF_tReferenceFillDimensionsLineEntity.ProjCategoryCostId', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, ProjCategoryCostId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, ProjId), 'EXF_tReferenceFillDimensionsLineEntity.ProjId', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, ProjId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, LineNo), 'EXF_tReferenceFillDimensionsLineEntity.LineNo', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, LineNo), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, AccountType), 'EXF_tReferenceFillDimensionsLineEntity.AccountType', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, AccountType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, TaxGroup), 'EXF_tReferenceFillDimensionsLineEntity.TaxGroup', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, TaxGroup), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, TaxItemGroup), 'EXF_tReferenceFillDimensionsLineEntity.TaxItemGroup', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, TaxItemGroup), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tReferenceFillDimensionsLineEntity, fieldnum(EXF_tReferenceFillDimensionsLineEntity, TransactionText), 'EXF_tReferenceFillDimensionsLineEntity.TransactionText', _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, TransactionText), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _eXF_tReferenceFillDimensionsLineEntity, _dataSourceCtx, _eXF_tReferenceFillDimensionsLine) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tReferenceFillDimensionsLine_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tReferenceFillDimensionsLine _eXF_tReferenceFillDimensionsLine, EXF_tReferenceFillDimensionsLine _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, AccrualStartDate), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, AccrualStartDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, AssetId), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, AssetId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, Company), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, Company), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, FixWeigth), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, FixWeigth), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, LedgerAccrualId), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, LedgerAccrualId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, LedgerDimension), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, LedgerDimension), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, ProjCategoryCostId), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, ProjCategoryCostId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, ProjId), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, ProjId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, RefRecId), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, RefRecId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, LineNo), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, LineNo), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, AccountType), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, AccountType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, TaxGroup), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, TaxGroup), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, TaxItemGroup), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, TaxItemGroup), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsLine, fieldnum(EXF_tReferenceFillDimensionsLine, TransactionText), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsLine, TransactionText), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(EXF_tReferenceFillDimensionsLineEntity), _eXF_tReferenceFillDimensionsLine, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tReferenceFillDimensionsTable _eXF_tReferenceFillDimensionsTable, EXF_tReferenceFillDimensionsTable _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsTable, fieldnum(EXF_tReferenceFillDimensionsTable, Reference), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsTable, Reference), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tReferenceFillDimensionsTable, fieldnum(EXF_tReferenceFillDimensionsTable, VendAccount), _matchingRecord, fieldnum(EXF_tReferenceFillDimensionsTable, VendAccount), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(EXF_tReferenceFillDimensionsLineEntity), _eXF_tReferenceFillDimensionsTable, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tReferenceFillDimensionsLine_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #EXF_tReferenceFillDimensionsTable_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #EXF_tReferenceFillDimensionsTable_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS2(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'EXF_tReferenceFillDimensionsLine', m_EXF_tReferenceFillDimensionsLine, this.getDataSourceId('EXF_tReferenceFillDimensionsLine'), this.getDataSourceRuntimeId('EXF_tReferenceFillDimensionsLine'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'EXF_tReferenceFillDimensionsTable', m_EXF_tReferenceFillDimensionsTable, this.getDataSourceId('EXF_tReferenceFillDimensionsTable'), this.getDataSourceRuntimeId('EXF_tReferenceFillDimensionsTable'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS2(EXF_tReferenceFillDimensionsTable _originalRecord, EXF_tReferenceFillDimensionsTable _updatedRecord)
+    {
+        if (_originalRecord.Reference != _updatedRecord.Reference)
+        {
+            return true;
+        }
+        if (_originalRecord.VendAccount != _updatedRecord.VendAccount)
+        {
+            return true;
+        }
+        return false;
+    }
+    private EXF_tReferenceFillDimensionsLine LookForUniqueKeyMatch_DS1(EXF_tReferenceFillDimensionsLineEntity _eXF_tReferenceFillDimensionsLineEntity, EXF_tReferenceFillDimensionsLine _eXF_tReferenceFillDimensionsLine)
+    {
+        EXF_tReferenceFillDimensionsLine eXF_tReferenceFillDimensionsLine_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                eXF_tReferenceFillDimensionsLine_
+        where
+            eXF_tReferenceFillDimensionsLine_.LineNo == _eXF_tReferenceFillDimensionsLine.LineNo && eXF_tReferenceFillDimensionsLine_.RefRecId == _eXF_tReferenceFillDimensionsLine.RefRecId
+        ;
+        
+        if (eXF_tReferenceFillDimensionsLine_)
+        {
+            return eXF_tReferenceFillDimensionsLine_;
+        }
+        
+        select
+            forUpdate
+            firstOnly
+                eXF_tReferenceFillDimensionsLine_
+        where
+            eXF_tReferenceFillDimensionsLine_.RecId == _eXF_tReferenceFillDimensionsLine.RecId
+        ;
+        
+        if (eXF_tReferenceFillDimensionsLine_)
+        {
+            return eXF_tReferenceFillDimensionsLine_;
+        }
+        
+        return eXF_tReferenceFillDimensionsLine_;
+    }
+    private EXF_tReferenceFillDimensionsTable LookForUniqueKeyMatch_DS2(EXF_tReferenceFillDimensionsLineEntity _eXF_tReferenceFillDimensionsLineEntity, EXF_tReferenceFillDimensionsTable _eXF_tReferenceFillDimensionsTable)
+    {
+        EXF_tReferenceFillDimensionsTable eXF_tReferenceFillDimensionsTable_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        eXF_tReferenceFillDimensionsTable_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                Reference, VendAccount, RecId
+            from
+                eXF_tReferenceFillDimensionsTable_
+        where
+            eXF_tReferenceFillDimensionsTable_.Reference == _eXF_tReferenceFillDimensionsTable.Reference && eXF_tReferenceFillDimensionsTable_.VendAccount == _eXF_tReferenceFillDimensionsTable.VendAccount
+        ;
+        
+        if (eXF_tReferenceFillDimensionsTable_)
+        {
+            return eXF_tReferenceFillDimensionsTable_;
+        }
+        
+        return eXF_tReferenceFillDimensionsTable_;
+    }
+
+}
+

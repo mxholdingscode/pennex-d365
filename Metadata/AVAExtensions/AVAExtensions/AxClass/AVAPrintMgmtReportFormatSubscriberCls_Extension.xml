@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAPrintMgmtReportFormatSubscriberCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Subcriber class to print the report
+/// </summary>
+[Extensionof(classstr(PrintMgmtReportFormatSubscriber))]
+final class AVAPrintMgmtReportFormatSubscriberCls_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>populate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adding new report and design to the print management.
+    /// </summary>
+    public server static void populate()
+    {
+        int added   = 0;
+        int reports = 0;
+        #PrintMgmtSetup
+
+        next populate();
+
+        added += PrintMgmtReportFormatSubscriber::addNew(PrintMgmtDocumentType::PurchaseOrderRequisition, ssrsReportStr(AVAPurchPurchaseOrder, Report), ssrsReportStr(AVAPurchPurchaseOrder, Report), #NoCountryRegionId, true) ? 1 : 0;
+        reports++;
+
+        added += PrintMgmtReportFormatSubscriber::addNew(PrintMgmtDocumentType::WHSLoadList, ssrsReportStr(AVAWHSLoadList, Report), ssrsReportStr(AVAWHSLoadList, Report), #NoCountryRegionId, true) ? 1 : 0;
+        reports++;
+
+        added += PrintMgmtReportFormatSubscriber::addNew(PrintMgmtDocumentType::SalesOrderInvoice, ssrsReportStr(AVASalesInvoice, Report), ssrsReportStr(AVASalesInvoice, Report), #NoCountryRegionId, true) ? 1 : 0;
+        reports++;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addNew</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adding new report and design to the print management.
+    /// </summary>
+    /// <param name = "_type">_type</param>
+    /// <param name = "_name">_name</param>
+    /// <param name = "_description">_description</param>
+    /// <param name = "_countryRegionId">_countryRegionId</param>
+    /// <param name = "_system">_system</param>
+    /// <returns> It returns boolean value</returns>
+    public static boolean addNew(PrintMgmtDocumentType _type,
+        PrintMgmtReportFormatName _name,
+        PrintMgmtReportFormatDescription _description,
+        PrintMgmtReportFormatCountryRegionId _countryRegionId,
+        PrintMgmtReportFormatSystem _system)
+    {
+        PrintMgmtReportFormat   printMgmtReportFormat;
+        boolean                 isDuplicateFound;
+        boolean                 isSystemFormatWithDifferentDescriptionFound;
+        #PrintMgmtSetup
+
+        isSystemFormatWithDifferentDescriptionFound = _system && (select firstOnly RecId from printMgmtReportFormat
+                                                                    where printMgmtReportFormat.DocumentType    == _type
+                                                                       && printMgmtReportFormat.Description     != _description
+                                                                       && printMgmtReportFormat.System          ==  true).RecId != 0;
+
+        // If the format no longer matches up with the existing system formats, change them all to
+        // non-system formats. This ensure existing links / setup will not be broken, but also provides
+        // a way for the user to fix the formats.
+        if (isSystemFormatWithDifferentDescriptionFound)
+        {
+            update_recordSet printMgmtReportFormat
+            setting System = false
+                where printMgmtReportFormat.DocumentType    == _type
+                   && printMgmtReportFormat.Description     != _description
+                   && printMgmtReportFormat.System          == true;
+        }
+
+        isDuplicateFound = (select RecId from printMgmtReportFormat
+                                where printMgmtReportFormat.DocumentType == _type
+                                    && printMgmtReportFormat.Description == _description
+                                    && printMgmtReportFormat.CountryRegionId == _countryRegionId).RecId != 0;
+
+        if (isDuplicateFound)
+        {
+            if (isSystemFormatWithDifferentDescriptionFound)
+            {
+                // We must ensure that the system report always matches the country context
+                // of the company. If the the country context has been chagned multiple times
+                // such that the report format already exists, we must change it back to system.
+                update_recordSet printMgmtReportFormat
+                setting System = true
+                where printMgmtReportFormat.DocumentType == _type
+                    && printMgmtReportFormat.Description == _description
+                    && printMgmtReportFormat.CountryRegionId == _countryRegionId;
+            }
+            else
+            {
+                return false;
+            }
+        }
+        else
+        {
+            // Add the new format
+            printMgmtReportFormat.clear();
+            printMgmtReportFormat.DocumentType      = _type;
+            printMgmtReportFormat.Name              = _name;
+            printMgmtReportFormat.Description       = _description;
+            printMgmtReportFormat.CountryRegionId   = _countryRegionId;
+            printMgmtReportFormat.System            = _system;
+            printMgmtReportFormat.insert();
+        }
+
+        return true;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENAVACalculateRollCostsService_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// CoC for the <c>AVACalculateRollCostsService</c> is for fixing Bug 45724
+/// </summary>
+[ExtensionOf(classStr(AVACalculateRollCostsService))]
+final class PENAVACalculateRollCostsService_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    /// <remarks>
+    /// Resolution for bug 45724
+    /// </remarks>
+    public void processOperation()
+    {
+        this.calculateRollCost();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>calculateRollCost</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calculate roll costs
+    /// </summary>
+    public void calculateRollCost()
+    {
+        #OCCRetryCount
+
+        CostingVersion  costingVersion;
+
+        while select costingVersion
+            where costingVersion.AVAIsCommodityPricing == NoYes::Yes
+        {
+            try
+            {
+                this.calculateVersionRollCost(costingVersion.VersionId);
+            }
+            catch (Exception::CLRError)
+            {
+                infolog.add(Exception::Error, "@AVAExtensions:CLRError");
+            }
+            catch (Exception::PassClrObjectAcrossTiers)
+            {
+                infolog.add(Exception::Error, "@AVAExtensions:CLRError");
+            }
+            catch (Exception::UpdateConflict)
+            {
+                if (appl.ttsLevel() == 0)
+                {
+                    if (xSession::currentRetryCount() >= #RetryNum)
+                    {
+                        throw Exception::UpdateConflictNotRecovered;
+                    }
+                    else
+                    {
+                        retry;
+                    }
+                }
+                else
+                {
+                    throw Exception::UpdateConflict;
+                }
+            }
+            catch (Exception::DuplicateKeyException)
+            {
+                if (appl.ttsLevel() == 0)
+                {
+                    if (xSession::currentRetryCount() >= #RetryNum)
+                    {
+                        throw Exception::DuplicateKeyExceptionNotRecovered;
+                    }
+                    else
+                    {
+                        retry;
+                    }
+                }
+                else
+                {
+                    throw Exception::DuplicateKeyException;
+                }
+            }
+            catch (Exception::Deadlock)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::Deadlock;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            catch
+            {
+                infolog.add(Exception::Error, "@AVAExtensions:ExceptionCaught");
+                continue;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>calculateVersionRollCost</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calculate roll cost for a specific costing version, item and inventory dimension
+    /// </summary>
+    /// <param name = "_versionId">Costing version id</param>
+    private void calculateVersionRollCost(CostingVersionId _versionId)
+    {
+        CostingVersion  costingVersion  = CostingVersion::find(_versionId);
+        InventDim       inventDim;
+
+        if (costingVersion)
+        {
+            BOMCalcJob_All bomCalc = BOMCalcJob::newAll(costingVersion);
+
+            QueryRun queryRun = bomCalc.queryRun();
+            QueryBuildDataSource dataSourceInventTable = queryRun.query().dataSourceTable(tableNum(InventTable), 1);
+            dataSourceInventTable.addRange(fieldNum(InventTable, AVACommodityPricing)).value(queryValue(NoYes::Yes));
+
+            QueryBuildDataSource dataSourceInventItemSetupSupplyType = dataSourceInventTable.addDataSource(tableNum(InventItemSetupSupplyType));
+            dataSourceInventItemSetupSupplyType.joinMode(JoinMode::ExistsJoin);
+            dataSourceInventItemSetupSupplyType.relations(true);
+            dataSourceInventItemSetupSupplyType.addRange(fieldNum(InventItemSetupSupplyType, DefaultOrderType)).value(queryValue(ReqPOType::Production));
+            
+            bomCalc.parmCalcDate(costingVersion.DefaultDate ? costingVersion.DefaultDate : DateTimeUtil::getSystemDate(DateTimeUtil::getUserPreferredTimeZone()));
+
+            if (costingVersion.InventSiteId)
+            {
+                bomCalc.parmSiteId(costingVersion.InventSiteId);
+                inventDim.InventSiteId = costingVersion.InventSiteId;
+            }
+
+            bomCalc.parmBOMCalcExplosionMode(costingVersion.bomCalcExplosionMode);
+            bomCalc.parmProfitSet(costingVersion.bomCostProfitSet);
+
+            if (costingVersion.CostingType == CostingVersionCostingType::Standard || costingVersion.CostingType == CostingVersionCostingType::Conversion)
+            {
+                bomCalc.parmCostPriceModel(BOMCostPriceModel::ItemCostPrice);
+                bomCalc.parmBOMCalcExplosionMode(BOMCalcExplosionMode::SingleLevel);
+                bomCalc.parmPurchPriceModel(costingVersion.PurchPriceModel);
+            }
+            else
+            {
+                bomCalc.parmCostPriceModel(costingVersion.bomCostPriceModel);
+                bomCalc.parmPurchPriceModel(costingVersion.PurchPriceModel);
+            }
+
+            bomCalc.parmBOMCalcFallBack(costingVersion.bomCalcFallBack);
+            bomCalc.parmFallBackVersionId(costingVersion.bomFallBackVersion);
+
+            // Only default quantity for formulas when the it has not previously been set based on a BomId
+            if (!bomCalc.parmBOMId())
+            {
+                bomCalc.parmItemQty(InventTable::find(bomCalc.parmItemId()).inventStandardQty(InventDim::findOrCreate(inventDim).InventDimId));
+            }
+
+            bomCalc.parmCostPriceTransfer(costingVersion.AllowCost);
+            bomCalc.parmCostPriceInclInUnitPrice(costingVersion.PriceAllocateMarkup);
+            bomCalc.parmSalesPriceRoundOff(costingVersion.RoundOffCalculation);
+
+            bomCalc.parmSalesPriceTransfer(costingVersion.AllowSales);
+            bomCalc.parmSalesPriceInclInUnitPrice(costingVersion.PriceAllocateMarkup);
+            bomCalc.parmSalesPriceRoundOff(costingVersion.RoundOffCalculation);
+
+            if (!bomCalc.showItem())
+            {
+                bomCalc.parmRunPurchCalc(costingVersion.PurchCalcRun);
+                bomCalc.parmRunBomCalc(costingVersion.bomCalcRun);
+            }
+
+            bomCalc.parmUseCostCalculationLevel(true);
+            bomCalc.runOperation();
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

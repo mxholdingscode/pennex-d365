@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENCrossCompanyWHSBillofLadingUIBuilder</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>PENCrossCompanyWHSBillofLadingUIBuilder</c> class is the UIBuilder for the 
+/// <c>PENCrossCompanyWHSBillOfLading</c> SSRS report.
+/// </summary>
+
+internal final class PENCrossCompanyWHSBillofLadingUIBuilder extends SysOperationAutomaticUIBuilder
+{
+    PENCrossCompanyWHSBillofLadingContract  contract;
+    DialogField                             dialogBOL;
+
+    FormStringControl                       billOfLadingRecIdsControl;
+
+    const str EmptyString = '';
+    #define.BillOfLadingRecIdsControlName('BillOfLadingRecIdsControlName')
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>postBuild</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overrides this method in order to initialize the dialog field and set the properties 
+    /// and register the dialog field methods to implment lookup and textChange on the paramenter dialog.
+    /// </summary>
+    public void postBuild()
+    {
+        super();
+
+        contract    = this.dataContractObject() as PENCrossCompanyWHSBillofLadingContract;
+        dialogBOL   = this.bindInfo().getDialogField(contract, methodStr(PENCrossCompanyWHSBillofLadingContract, parmBOLList));
+
+        dialogBOL.registerOverrideMethod(methodStr(FormStringControl, lookup),methodStr(PENCrossCompanyWHSBillofLadingUIBuilder, BOLTableLookup),this);
+        dialogBOL.registerOverrideMethod(methodStr(FormStringControl, textChange),methodStr(PENCrossCompanyWHSBillofLadingUIBuilder, BOLTextChange),this);
+
+        if (dialogBOL)
+        {
+            dialogBOL.lookupButton(FormLookupButton::Always);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>BOLTextChange</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called to refresh the report query when bill of lading dialog field is modifed
+    /// </summary>
+    /// <param name="_ctrl">
+    /// A <c>FormStringControl</c> reference for which to trigger the textChange.
+    /// </param>
+    public void BOLTextChange(FormStringControl _ctrl)
+    {
+        container multiSelectedValue2Con(str _multiselectedValue)
+        {
+            const str Delimiter = ';';
+            return _multiselectedValue ? str2con(_multiselectedValue, Delimiter) : [''];
+        }
+
+        PENCrossCompanyWHSBillofLadingController    reportController        = this.controller() as PENCrossCompanyWHSBillofLadingController;
+        Query                                       q                       = reportController.getFirstQuery();
+        QueryBuildDataSource                        queryBuildDataSource    = SysQuery::findOrCreateDataSource(q, tableNum(WHSBillOfLading));
+
+        queryBuildDataSource.clearRanges();
+
+        if (_ctrl.valueStr())
+        {
+            container multiselectValues = multiSelectedValue2Con(_ctrl.valueStr());
+
+            for (int i=1; i <= conlen(multiselectValues); i++)
+            {
+                queryBuildDataSource.addRange(fieldNum(WHSBillOfLading, BillOfLadingId)).value(SysQuery::value(conpeek(multiselectValues, i)));
+            }
+        }
+
+        _ctrl.modified();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>BOLTableLookup</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Multiselect look-up for cross company bill of lading.
+    /// </summary>
+    /// <param name="_control">
+    /// A <c>FormStringControl</c> reference for which to create the lookup.
+    /// </param>
+    public void BOLTableLookup(FormStringControl _control)
+    {
+        Query                   query;
+        QueryBuildDataSource    qbds;
+        QueryBuildFieldList     qbfl;
+        container               selectedFields;
+        WHSParameters           parameters;
+
+        query = new Query();
+        query.allowCrossCompany(true);
+        query.clearCompanyRange();
+
+        while select crosscompany DataAreaId from parameters
+            where parameters.PENIsEnabledForConsolidatedBOLReport == NoYes::Yes
+        {
+            query.addCompanyRange(parameters.DataAreaId);
+        }
+
+        qbds = query.addDataSource(tableNum(WHSBillOfLading));
+        qbfl = qbds.fields();
+        qbfl.dynamic(false);
+        qbfl.clearFieldList();
+        qbfl.addField(fieldNum(WHSBillOfLading, BillOfLadingId));
+
+        qbds = qbds.addDataSource(tableNum(WHSShipmentTable));
+        qbds.joinMode(JoinMode::InnerJoin);
+        qbds.relations(true);
+        qbfl = qbds.fields();
+        qbfl.dynamic(false);
+        qbfl.clearFieldList();
+        qbfl.addField(fieldNum(WHSShipmentTable, AccountNum));
+        qbfl.addField(fieldNum(WHSShipmentTable, CustomerReq));
+        qbfl.addField(fieldNum(WHSShipmentTable, OrderNum));
+        qbfl.addField(fieldNum(WHSShipmentTable, ShipmentStatus));
+
+        selectedFields = [tableNum(WHSBillOfLading), fieldNum(WHSBillOfLading, BillOfLadingId)];
+
+        SysLookupMultiSelectGrid::lookup(query, _control, billOfLadingRecIdsControl, _control, selectedFields);
+
+        /* This is a workaround for a kernel issue:
+            1. Open dialog box
+            2. Select a value for the control
+            3. Select all text of control
+            4. Press Backspace key to clear control
+            Expected result: textChange method of control is called
+            Actual result  : textChange method of control is NOT called
+        */
+        str selectedBOLs = _control.text();
+        _control.text(EmptyString);
+        _control.pasteText(selectedBOLs);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postRun</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overrides this method in order to add the required dialog controls and calling the textChange method.
+    /// </summary>
+    public void postRun()
+    {
+        //super();
+        
+        billOfLadingRecIdsControl = this.dialog().formRun().design().addControl(FormControlType::String, #BillOfLadingRecIdsControlName);
+        billOfLadingRecIdsControl.visible(false);
+
+        /*
+        This is a workaround for a kernel issue:
+        1. Open report dialog box
+        2. Clear text box control
+        Expected result: textChange method of control is called
+        Actual result: it is not called
+        */
+
+        FormStringControl   bolControl = dialogBOL.control();
+        str                 selectedBOLs;
+
+        selectedBOLs = bolControl.text();
+        bolControl.text(EmptyString);
+        bolControl.pasteText(selectedBOLs);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

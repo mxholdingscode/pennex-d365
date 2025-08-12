@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAWHSWorkTemplateTable_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+[ExtensionOf(tableStr(WHSWorkTemplateTable))]
+final class AVAWHSWorkTemplateTable_Extension
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>avaValidateNonconformanceWorkType</Name>
+				<Source><![CDATA[
+    public container avaValidateNonconformanceWorkType(boolean _valid)
+    {
+        boolean                  valid = _valid;
+        WHSWorkTemplateLine      workTemplateLine;
+        WHSWorkTemplateErrorText errorText;
+ 
+
+        if(valid)
+        {
+            select firstOnly RecId from workTemplateLine
+                        where  workTemplateLine.WorkTransType != WHSWorkTransType::Invent
+                        && workTemplateLine.WorkTemplateCode == this.WorkTemplateCode
+                        && workTemplateLine.WorkType         == WHSWorkType::AVANonconformance;
+
+            if(workTemplateLine.RecId)
+            {
+                valid = false;
+                errorText = "@AVAExtensions:InvalidWorkTransType";
+            }
+        }
+
+        if (valid)
+        {
+            select firstonly WorkType from workTemplateLine
+                        order by workTemplateLine.LineNum
+                        where workTemplateLine.WorkTemplateCode  == this.WorkTemplateCode
+                            && workTemplateLine.WorkTransType    == this.WorkTransType;
+
+            if (workTemplateLine.WorkType == WHSWorkType::AVANonconformance)
+            {
+                valid = false;
+                errorText = "@AVAExtensions:FirstStepErrortxt";
+            }
+        }
+
+        if (valid)
+        {
+            while select WorkTemplateCode, WorkTransType, LineNum from workTemplateLine
+                        where workTemplateLine.WorkTemplateCode   == this.WorkTemplateCode
+                            && workTemplateLine.WorkTransType     == this.WorkTransType
+                            && workTemplateLine.WorkType          == WHSWorkType::AVANonconformance
+            {
+               
+                if (!workTemplateLine.isStepBetweenPickAndPut())
+                {
+                    valid = false;
+                    errorText = "@AVAExtensions:InvalidLineNum";
+
+                    break;
+                }
+               
+            }
+        }
+
+        return [valid, errorText];
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

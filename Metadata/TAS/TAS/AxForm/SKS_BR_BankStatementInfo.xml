@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxForm xmlns:i="http://www.w3.org/2001/XMLSchema-instance" xmlns="Microsoft.Dynamics.AX.Metadata.V6">
+	<Name>SKS_BR_BankStatementInfo</Name>
+	<SourceCode>
+		<Methods xmlns="">
+			<Method>
+				<Name>classDeclaration</Name>
+				<Source><![CDATA[
+[Form]
+public class SKS_BR_BankStatementInfo extends FormRun
+{
+    CustTrans locCustTrans;
+    SKS_BR_BankTran locSKS_BR_BankTran;
+    SKS_BR_BankTranVoucher  locSKS_BR_BankTranVoucher;
+
+    FormRun callerForm;
+}
+]]></Source>
+			</Method>
+			<Method>
+				<Name>init</Name>
+				<Source><![CDATA[
+    public void init()
+    {
+        super();
+        if(element.args().caller())
+        {
+            callerForm = element.args().caller();
+            locCustTrans = element.args().record() as CustTrans;
+            LedgerTransVoucherLink ledgerTransVoucherLink, locledgerTransVoucherLink, currentLink;
+            GeneralJournalEntry locGeneralJournalEntry, lGeneralJournalEntry;
+            SubledgerVoucherGeneralJournalEntry lSubledgerVoucherGeneralJournalEntry;
+
+            select firstonly locGeneralJournalEntry
+                where locGeneralJournalEntry.SubledgerVoucher == locCustTrans.Voucher &&
+                    locGeneralJournalEntry.DocumentDate == locCustTrans.DocumentDate;
+
+            SubledgerVoucherGeneralJournalEntry locSubledgerVoucherGeneralJournalEntry = subledgerVoucherGeneralJournalEntry::findByGeneralJournalEntry(locGeneralJournalEntry);
+            Voucher tempVoucher = locSubledgerVoucherGeneralJournalEntry.Voucher;
+            TransDate tempAccountingDate = locSubledgerVoucherGeneralJournalEntry.AccountingDate;
+
+            RecId voucherGroupId = LedgerTransVoucherLink::findVoucherGroupId(tempVoucher, tempAccountingDate);
+
+            select firstonly RecId from currentLink
+                where currentLink.VoucherGroupId == voucherGroupId
+                    && currentLink.Voucher == tempVoucher
+                    && currentLink.TransDate == tempAccountingDate;
+
+            if(currentLink)
+            {
+                select firstonly crosscompany * from ledgerTransVoucherLink
+                    where ledgerTransVoucherLink.VoucherGroupId == voucherGroupId && ledgerTransVoucherLink.RecId != currentLink.RecId &&
+                        ledgerTransVoucherLink.DataAreaId != currentLink.DataAreaId
+                exists join lSubledgerVoucherGeneralJournalEntry
+                    where ledgerTransVoucherLink.Voucher == lSubledgerVoucherGeneralJournalEntry.Voucher && 
+                        ledgerTransVoucherLink.TransDate == lSubledgerVoucherGeneralJournalEntry.AccountingDate && 
+                        ledgerTransVoucherLink.dataAreaId == lSubledgerVoucherGeneralJournalEntry.VoucherDataAreaId
+                exists join  lGeneralJournalEntry
+                    where lSubledgerVoucherGeneralJournalEntry.GeneralJournalEntry == lGeneralJournalEntry.RecId;
+
+                changecompany(ledgerTransVoucherLink.company())
+                {
+                    locSKS_BR_BankTran = null;
+
+                    if(ledgerTransVoucherLink)
+                    {
+                        select firstonly locSKS_BR_BankTran
+                        where locSKS_BR_BankTran.RecId == SKS_BR_BankTranVoucher::findByLedgerVoucher(ledgerTransVoucherLink.Voucher).BankTranRecId;
+                    }
+                }
+            }
+            else
+            {
+                select firstonly locSKS_BR_BankTran 
+                    where locSKS_BR_BankTran.RecId == SKS_BR_BankTranVoucher::findByLedgerVoucher(locCustTrans.Voucher).BankTranRecId;
+            }
+
+            // 23017 - check jour directly
+            if (!locSKS_BR_BankTran)
+            {
+                LedgerJournalTrans jourTrans = LedgerJournalTrans::findJournalForVoucher(loccustTrans.Voucher, loccustTrans.TransDate);
+                if (jourTrans)
+                {
+                    select firstonly locSKS_BR_BankTran
+                     where locSKS_BR_BankTran.PaymentJournalNum == jourTrans.JournalNum;
+                }
+            }
+
+            BankStatementId.text(locSKS_BR_BankTran.ImportedStatementNum);
+            BankAccountId.text(locSKS_BR_BankTran.AccountId);
+            StatementDate.dateValue(locSKS_BR_BankTran.ImportedStatementDate);
+            Note.text(locSKS_BR_BankTran.TranDescriptionShort);
+
+           // "This transction is not tied up with the Bank Rec"
+
+          
+        }
+        else
+        {
+            throw error("@SYS96590");
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+		<DataSources xmlns="" />
+		<DataControls xmlns="">
+			<Control>
+				<Name>btnBankStatement</Name>
+				<Type>CommandButton</Type>
+				<Methods>
+					<Method>
+						<Name>clicked</Name>
+						<Source><![CDATA[
+        void clicked()
+        {
+            Args            args = new Args();
+            MenuFunction    menuFunction;
+
+            args.record(locSKS_BR_BankTran);
+            args.caller(element);
+            menuFunction = new MenuFunction(menuitemDisplayStr(SKS_BR_StatementReconciliation), MenuItemType::Display);
+            menuFunction.run(args);
+        }
+
+]]></Source>
+					</Method>
+				</Methods>
+			</Control>
+			<Control>
+				<Name>CancelButton</Name>
+				<Type>CommandButton</Type>
+				<Methods>
+					<Method>
+						<Name>clicked</Name>
+						<Source><![CDATA[
+        void clicked()
+        {
+            super();
+            element.close();
+        }
+
+]]></Source>
+					</Method>
+				</Methods>
+			</Control>
+		</DataControls>
+		<Members xmlns="" />
+	</SourceCode>
+	<DataSources />
+	<Design>
+		<BackgroundColor xmlns="">WindowBackground</BackgroundColor>
+		<Caption xmlns="">@SKS:SKGBRBankStatementInfo</Caption>
+		<DialogSize xmlns="">Medium</DialogSize>
+		<Frame xmlns="">Dialog</Frame>
+		<HideToolbar xmlns="">Yes</HideToolbar>
+		<Pattern xmlns="">Dialog</Pattern>
+		<PatternVersion xmlns="">1.2</PatternVersion>
+		<Style xmlns="">Dialog</Style>
+		<WindowType xmlns="">Popup</WindowType>
+		<Controls xmlns="">
+			<AxFormControl xmlns=""
+				i:type="AxFormGroupControl">
+				<Name>DialogContent</Name>
+				<ElementPosition>715827882</ElementPosition>
+				<FilterExpression>%1</FilterExpression>
+				<HeightMode>SizeToAvailable</HeightMode>
+				<Pattern>FieldsFieldGroups</Pattern>
+				<PatternVersion>1.1</PatternVersion>
+				<Type>Group</Type>
+				<VerticalSpacing>-1</VerticalSpacing>
+				<WidthMode>SizeToAvailable</WidthMode>
+				<FormControlExtension
+					i:nil="true" />
+				<Controls>
+					<AxFormControl xmlns=""
+						i:type="AxFormGroupControl">
+						<Name>FormGroupControl1</Name>
+						<Type>Group</Type>
+						<FormControlExtension
+							i:nil="true" />
+						<Controls>
+							<AxFormControl xmlns=""
+								i:type="AxFormStringControl">
+								<Name>BankAccountId</Name>
+								<AllowEdit>No</AllowEdit>
+								<AutoDeclaration>Yes</AutoDeclaration>
+								<ElementPosition>1533916890</ElementPosition>
+								<FilterExpression>%1</FilterExpression>
+								<Type>String</Type>
+								<VerticalSpacing>-1</VerticalSpacing>
+								<FormControlExtension
+									i:nil="true" />
+								<Label>@SYS1517</Label>
+							</AxFormControl>
+							<AxFormControl xmlns=""
+								i:type="AxFormStringControl">
+								<Name>BankStatementId</Name>
+								<AllowEdit>No</AllowEdit>
+								<AutoDeclaration>Yes</AutoDeclaration>
+								<ElementPosition>613566756</ElementPosition>
+								<FilterExpression>%1</FilterExpression>
+								<Type>String</Type>
+								<VerticalSpacing>-1</VerticalSpacing>
+								<FormControlExtension
+									i:nil="true" />
+								<Label>@SYS23259</Label>
+							</AxFormControl>
+							<AxFormControl xmlns=""
+								i:type="AxFormDateControl">
+								<Name>StatementDate</Name>
+								<AllowEdit>No</AllowEdit>
+								<AutoDeclaration>Yes</AutoDeclaration>
+								<ElementPosition>1010580536</ElementPosition>
+								<FilterExpression>%1</FilterExpression>
+								<Type>Date</Type>
+								<VerticalSpacing>-1</VerticalSpacing>
+								<FormControlExtension
+									i:nil="true" />
+								<Label>@SKS3108</Label>
+							</AxFormControl>
+						</Controls>
+					</AxFormControl>
+					<AxFormControl xmlns=""
+						i:type="AxFormGroupControl">
+						<Name>FormGroupControl1Copy1</Name>
+						<Type>Group</Type>
+						<FormControlExtension
+							i:nil="true" />
+						<Controls>
+							<AxFormControl xmlns=""
+								i:type="AxFormStringControl">
+								<Name>Note</Name>
+								<AllowEdit>No</AllowEdit>
+								<AutoDeclaration>Yes</AutoDeclaration>
+								<ElementPosition>1533916890</ElementPosition>
+								<FilterExpression>%1</FilterExpression>
+								<Type>String</Type>
+								<VerticalSpacing>-1</VerticalSpacing>
+								<FormControlExtension
+									i:nil="true" />
+								<DisplayHeight>10</DisplayHeight>
+								<DisplayHeightMode>Fixed</DisplayHeightMode>
+								<ExtendedDataType>Str1260</ExtendedDataType>
+								<Label>@SKS4305</Label>
+								<MultiLine>Yes</MultiLine>
+							</AxFormControl>
+						</Controls>
+					</AxFormControl>
+				</Controls>
+				<ColumnsMode>Fill</ColumnsMode>
+				<Style>DialogContent</Style>
+			</AxFormControl>
+			<AxFormControl xmlns=""
+				i:type="AxFormButtonGroupControl">
+				<Name>ButtonGroup</Name>
+				<ElementPosition>1073741822</ElementPosition>
+				<FilterExpression>%1</FilterExpression>
+				<LeftMode>AutoRight</LeftMode>
+				<Type>ButtonGroup</Type>
+				<VerticalSpacing>-1</VerticalSpacing>
+				<WidthMode>SizeToAvailable</WidthMode>
+				<FormControlExtension
+					i:nil="true" />
+				<Controls>
+					<AxFormControl xmlns=""
+						i:type="AxFormCommandButtonControl">
+						<Name>btnBankStatement</Name>
+						<ElementPosition>1073741822</ElementPosition>
+						<FilterExpression>%1</FilterExpression>
+						<HeightMode>Auto</HeightMode>
+						<Skip>Yes</Skip>
+						<Type>CommandButton</Type>
+						<VerticalSpacing>-1</VerticalSpacing>
+						<WidthMode>Auto</WidthMode>
+						<FormControlExtension
+							i:nil="true" />
+						<Command>OK</Command>
+						<Text>@SKS:SKGBRBankStatement</Text>
+					</AxFormControl>
+					<AxFormControl xmlns=""
+						i:type="AxFormCommandButtonControl">
+						<Name>CancelButton</Name>
+						<ElementPosition>1610612733</ElementPosition>
+						<FilterExpression>%1</FilterExpression>
+						<HeightMode>Auto</HeightMode>
+						<Skip>Yes</Skip>
+						<Type>CommandButton</Type>
+						<VerticalSpacing>-1</VerticalSpacing>
+						<WidthMode>Auto</WidthMode>
+						<FormControlExtension
+							i:nil="true" />
+						<Command>Cancel</Command>
+					</AxFormControl>
+				</Controls>
+				<ArrangeMethod>HorizontalRight</ArrangeMethod>
+				<Style>DialogCommitContainer</Style>
+			</AxFormControl>
+		</Controls>
+	</Design>
+	<Parts />
+</AxForm>

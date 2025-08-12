@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENDocSalesQuotationDSP_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for the <c>DocSalesQuotationDSP</c> class.
+/// </summary>
+/// <remarks>
+/// N Developed by Phani Vamsi for Change Request 49986: Docentric development dated 09/10/2024
+/// </remarks>
+[ExtensionOf(classStr(DocSalesQuotationDSP))]
+final class PENDocSalesQuotationDSP_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>addDataFieldsForHeader</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adding new field Sales responsible to the report.
+    /// </summary>
+    /// <param name = "_addingRecord">addingRecord</param>
+    /// <param name = "_header">sales quotation header</param>
+    protected void addDataFieldsForHeader(DocXmlRecord _addingRecord, SalesQuotationHeaderTmp _header)
+    {
+        next addDatafieldsForHeader(_addingRecord, _header);
+
+        HcmWorkerRecId hcmWorkerRecid;
+        HcmWorkerName salesResponsible;
+        CustAccount custAccount;
+        CustInvoiceAccount  custInvoiceAccount;
+        DirPartyRecId invoiceAccountparty;
+        LogisticsPostalAddress invPostalAddress;
+
+        custAccount = this.salesQuotationTable().CustAccount;
+        hcmWorkerRecid = CustTable::find(custAccount).MainContactWorker;
+        salesResponsible = HcmWorker::find(hcmWorkerRecid).name();
+        _addingRecord.addCalculatedField("@PEN:SalesResponsible", salesResponsible);
+
+        // NS Developed by Deepika for change Request 51977: Docentric development dated 07/11/2024.
+        custInvoiceAccount = this.salesQuotationTable().InvoiceAccount;
+
+        invoiceAccountparty = CustTable::find(custInvoiceAccount).Party;
+        invPostalAddress = DocSalesQuotationDSP::PENGetPostalAddressByType(invoiceAccountparty, LogisticsLocationRoleType::Invoice);
+        _addingRecord.addCalculatedField("@PEN:InvoiceAddress", invPostalAddress.Address);
+        _addingRecord.addCalculatedField("@PEN:InvoiceName", LogisticsLocation::locationNameFromRecId(invPostalAddress.Location));
+        // NS Developed by Deepika for change Request 51977: Docentric development dated 07/11/2024.
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENGetPostalAddressByType</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method is to find the address for the party given based on the purpose of location.
+    /// </summary>
+    /// <param name = "_party">party</param>
+    /// <param name = "_type">type</param>
+    /// <returns>Address of the given party and type of location</returns>
+    /// <remarks>
+    /// N Developed by Deepika for change Request 51977: Docentric development dated 07/11/2024.
+    /// </remarks>
+    public static LogisticsPostalAddress PENGetPostalAddressByType(DirPartyRecId _party, LogisticsLocationRoleType _type)
+    {
+        DirPartyLocation        partyLocation;
+        DirPartyLocationRole    partyLocationRole;
+        LogisticsLocation       location;
+        LogisticsLocationRole   locationRole;
+        LogisticsPostalAddress  postalAddress;
+
+        select firstonly postalAddress
+            exists join location
+                where location.RecId == postalAddress.Location
+            exists join locationRole
+                where locationRole.Type == _type
+            exists join partyLocation
+                where partyLocation.Location == location.RecId &&
+                      partyLocation.Party == _party
+            exists join partyLocationRole
+                where partyLocationRole.PartyLocation == partyLocation.RecId &&
+                      partyLocationRole.LocationRole == locationRole.RecId;
+
+        return postalAddress;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVANonConformanceHelper</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+class AVANonConformanceHelper
+{
+    
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>existByLP</Name>
+				<Source><![CDATA[
+    public static boolean existByLP(WHSLicensePlateId _licensePlate)
+    {
+
+        if(_licensePlate)
+        {
+            InventNonconformanceTable ncTable;
+            InventDim inventDim;
+
+            select firstonly ncTable
+                    join inventDim
+                    where ncTable.Closed == NoYes::No &&
+                    ncTable.InventDimId == inventDim.inventDimId &&
+                    inventDim.LicensePlateId == _licensePlate;
+            if(ncTable.RecId)
+            {
+                return true;
+            }
+
+        }
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>WHSRFControlData_processingControl</Name>
+				<Source><![CDATA[
+    [SubscribesTo(classStr(WHSRFControlData), delegateStr(WHSRFControlData, processingControl))]
+    public static void WHSRFControlData_processingControl(WhsControl _control)
+    {
+        #AVAWHSRFNonconformance
+        #WHSRF
+
+        WhsControlContext c = _control.parmContext();
+        WhsrfPassthrough localPass = c.pass;
+
+        if(_control.parmName() == #RefNum && _control.parmData())
+        {
+            ProdTable prodTable;
+            PurchLine purchLine;
+            PmfProdCoBy pmfProdCoBy;
+            InventRefId _inventRefId = _control.parmData();
+            ItemId _itemId = localPass.lookupStr(#Itemid);
+            
+            select firstonly ProdId from prodTable where prodTable.ProdId == _inventRefId && prodTable.ItemId == _itemId;
+
+            if(prodTable.ProdId)
+            {
+                localPass.insert(#RefNum,_control.parmData());
+                localPass.insert(#NonconformanceType,enum2Str(InventNonConformanceType::Production));
+            }
+            else
+            {
+                select firstonly PurchId from purchLine where purchLine.PurchId == _inventRefId && purchLine.ItemId == _itemId;
+                
+                if(purchLine.PurchId)
+                {
+                    localPass.insert(#NonconformanceType,enum2Str(InventNonConformanceType::Vend));
+                }
+                else
+                {
+                    select firstonly ProdId from pmfProdCoBy where pmfProdCoBy.ProdId == _inventRefId && pmfProdCoBy.ItemId == _itemId;
+
+                    if(pmfProdCoBy.ProdId)
+                    {
+                        localPass.insert(#NonconformanceType,enum2Str(InventNonConformanceType::PmfProdCoBy));
+                    }
+                    else
+                    {
+                        localPass.insert(#RefNum,'');
+                        _control.fail("@AVAExtensions:InvalidRefNum");
+
+                    }
+                }
+            }
+        }
+        if(_control.parmName() == #NCProblemType)
+        {
+            if(_control.parmData())
+            {
+                localPass.remove(#NCProblemType);
+                localpass.insert(#NCSelectedValueProblemType,_control.parmData());
+            }
+            else if(!_control.parmData())
+            {
+                localPass.remove(#NCProblemType);
+
+                //reset step to force form to reset
+                localpass.insert(#DetermineStep,#ProcessNonconformance);
+
+                _control.fail("@AVAExtensions:InvalidNCProblemType");
+            }
+        }
+        if(_control.parmName() == #DefectiveQty)
+        {
+            InventQty qtyPicked = localpass.exists(#inventQtyWork) ? localpass.lookup(#InventQtyWork) : 0;
+            InventTestDefectQty selectedDefectiveQty;
+            
+            if(localpass.hasValue(#DefectiveQty))
+            {
+                selectedDefectiveQty = localpass.lookup(#DefectiveQty);
+            }
+            else
+            {
+                selectedDefectiveQty = str2Num(_control.parmData());
+            }
+            if((selectedDefectiveQty < 0) || (selectedDefectiveQty > qtyPicked))
+            {
+                localPass.insert(#DefectiveQty,0);
+                _control.fail("@AVAExtensions:InvalidDefectiveQty");
+            }
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>WHSWorkTemplateTable_validateLinesDelegate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///
+    /// </summary>
+    /// <param name="_whsWorkTemplateTable"></param>
+    /// <param name="_result"></param>
+    [SubscribesTo(tableStr(WHSWorkTemplateTable), delegateStr(WHSWorkTemplateTable, validateLinesDelegate))]
+    public static void WHSWorkTemplateTable_validateLinesDelegate(WHSWorkTemplateTable _whsWorkTemplateTable, EventHandlerResult _result)
+    {
+        boolean valid;
+        str errortxt;
+
+        [valid,errortxt] = _whsWorkTemplateTable.avaValidateNonconformanceWorkType(true);
+
+        if(!valid)
+        {
+            _result.result(errortxt);
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

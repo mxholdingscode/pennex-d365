@@ -1,0 +1,300 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVACommodityPricingService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>AVACommodityPricingService</c> is for commodity pricing.
+/// </summary>
+class AVACommodityPricingService extends SysOperationServiceBase
+{
+    public AVAFileReaderExcel   fileReader;
+    public BatchHeader          batchHeader;
+
+    public NoYesId retrieveTradeAgreementId;
+    public NoYesId retrieveTradeAgreementLines;
+    public NoYesId postTradeAgreements;
+    // CS Developed by Deepika for Enhancement 52042: CPE SO Split Lines - Add customer toggle - "PIE at Order" and remove 4 CPE batch job toggles dated 20/11/2024
+    //public NoYesId retrievePOLines;
+    //public NoYesId retrieveSOLines;
+    //public NoYesId confirmPOLines;
+    //public NoYesId confirmSOLines;
+    // CE Developed by Deepika for Enhancement 52042: CPE SO Split Lines - Add customer toggle - "PIE at Order" and remove 4 CPE batch job toggles dated 20/11/2024
+    public NoYesId releaseProductPrice;
+    public NoYesId deletePendingPrice;
+    public NoYesId retrievePendingPrice;
+    public NoYesId activatePendingPrice;
+    public NoYesId updateBOMLevels;
+    public NoYesId rollCosts;
+    public NoYesId activateRolledCosts;
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>runProcess</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    internal void runProcess(AVACommodityPricingContract _contract)
+    {
+        #OCCRetryCount
+        try
+        {
+            ttsbegin;
+
+            retrieveTradeAgreementId    = _contract.parmRetrieveTradeAgreementId();
+            retrieveTradeAgreementLines = _contract.parmRetrieveTradeAgreementLines();
+            postTradeAgreements         = _contract.parmPostTradeAgreements();
+            // CS Developed by Deepika for Enhancement 52042: CPE SO Split Lines - Add customer toggle - "PIE at Order" and remove 4 CPE batch job toggles dated 20/11/2024
+            //retrievePOLines             = _contract.parmRetrievePOLines();
+            //confirmPOLines              = _contract.parmConfirmPOLines();
+            //retrieveSOLines             = _contract.parmRetrieveSOLines();
+            //confirmSOLines              = _contract.parmConfirmSOLines();
+            // CE Developed by Deepika for Enhancement 52042: CPE SO Split Lines - Add customer toggle - "PIE at Order" and remove 4 CPE batch job toggles dated 20/11/2024
+            releaseProductPrice         = _contract.parmRetrieveReleasedProductPrice();
+            deletePendingPrice          = _contract.parmDeletePendingPrices();
+            retrievePendingPrice        = _contract.parmRetrievePendingPrices();
+            activatePendingPrice        = _contract.parmActivatePendingPrices();
+            updateBOMLevels             = _contract.parmUpdateBOMLevels();
+            rollCosts                   = _contract.parmRollCosts();
+            activateRolledCosts         = _contract.parmActivateRollCosts();
+            this.processFile();
+            ttscommit;
+        }
+        catch (Exception::CLRError)
+        {
+            Error("@AVAExtensions:CommodityPricingProcessIsCancelled");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch
+        {
+            ttsabort;
+            Error("@AVAExtensions:ExceptionCaught");
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Construct 
+    /// </summary>
+    /// <returns></returns>
+    static AVACommodityPricingService construct()
+    {
+        return new AVACommodityPricingService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createBatchProcess</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Create batch process 
+    /// </summary>
+    /// <param name = "_process">_process</param>
+    /// <param name = "_method">_method</param>
+    /// <returns>SysOperationServiceController</returns>
+    public SysOperationServiceController createBatchProcess(str _process, str _method)
+    {
+        SysOperationServiceController    controller;
+
+        controller = new SysOperationServiceController(_process, _method ,
+        SysOperationExecutionMode::Synchronous);
+        controller.parmLoadFromSysLastValue(false);
+
+        batchHeader.addTask(controller);
+
+        return controller;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process file 
+    /// </summary>
+    public void processFile()
+    {
+        SysOperationServiceController    controller1, controller2, controller3, controller4,
+            //controller5, controller6, controller7, controller8, // C Developed by Deepika for Enhancement 52042 dated 20/11/2024
+            controller9, controller10,
+            controller11, controller12, controller13, controller14, controller15;
+
+        //create batch header
+
+        if (this.isExecutingInBatch())
+        {
+            batchHeader = this.getCurrentBatchHeader();
+
+            if (retrieveTradeAgreementId)
+            {
+                controller1  = this.createBatchProcess(classStr(AVATradeAgreementJournalHeaderService), methodStr(AVATradeAgreementJournalHeaderService, processOperation)); 
+            }
+
+            if (retrieveTradeAgreementLines && retrieveTradeAgreementId)
+            {
+                controller2 = this.createBatchProcess(classStr(AVATradeAgreementJournalLinePOService), methodStr(AVATradeAgreementJournalLinePOService, processOperation)); 
+                controller3 = this.createBatchProcess(classStr(AVATradeAgreementJournalLineSOService), methodStr(AVATradeAgreementJournalLineSOService, processOperation));
+
+                batchHeader.addDependency(controller2, controller1, BatchDependencyStatus::Finished);
+                batchHeader.addDependency(controller3, controller1, BatchDependencyStatus::Finished);
+            }
+
+            if (postTradeAgreements && retrieveTradeAgreementLines && retrieveTradeAgreementId)
+            {
+                controller4 = this.createBatchProcess(classStr(AVAPostTradeAgreementJournalService), methodStr(AVAPostTradeAgreementJournalService, processOperation));
+
+                batchHeader.addDependency(controller4, controller2, BatchDependencyStatus::Finished);
+                batchHeader.addDependency(controller4, controller3, BatchDependencyStatus::Finished);
+            }
+
+            // CS Developed by Deepika for Enhancement 52042: CPE SO Split Lines - Add customer toggle - "PIE at Order" and remove 4 CPE batch job toggles dated 20/11/2024
+            //if (retrievePOLines)
+            //{
+            //    controller5 = this.createBatchProcess(classStr(AVAPurchaseOrderLineService), methodStr(AVAPurchaseOrderLineService, processOperation));
+            //}
+
+            //if (confirmPOLines && retrievePOLines)
+            //{
+            //    controller6 = this.createBatchProcess(classStr(AVAConfirmPurchaseOrderService), methodStr(AVAConfirmPurchaseOrderService, processOperation));
+
+            //    batchHeader.addDependency(controller6, controller5, BatchDependencyStatus::Finished);
+            //}
+
+            //if (retrieveSOLines)
+            //{
+            //    controller7 = this.createBatchProcess(classStr(AVASalesOrderLineService), methodStr(AVASalesOrderLineService, processOperation));
+            //}
+
+            //if (confirmSOLines && retrieveSOLines)
+            //{
+            //    controller8 = this.createBatchProcess(classStr(AVAConfirmSalesOrderService), methodStr(AVAConfirmSalesOrderService, processOperation));
+
+            //    batchHeader.addDependency(controller8, controller7, BatchDependencyStatus::Finished);
+            //}
+            // CE Developed by Deepika for Enhancement 52042: CPE SO Split Lines - Add customer toggle - "PIE at Order" and remove 4 CPE batch job toggles dated 20/11/2024
+
+            if (releaseProductPrice)
+            {
+                controller9 = this.createBatchProcess(classStr(AVAReleaseProductService), methodStr(AVAReleaseProductService, processOperation));
+            }
+
+            if (deletePendingPrice)
+            {
+                controller10 = this.createBatchProcess(classStr(AVADeletePendingItemPriceService), methodStr(AVADeletePendingItemPriceService, processOperation));
+            }
+
+            if (retrievePendingPrice && deletePendingPrice)
+            {
+                controller11 = this.createBatchProcess(classStr(AVAUpdatePendingItemPriceService), methodStr(AVAUpdatePendingItemPriceService, processOperation));
+
+                batchHeader.addDependency(controller11, controller10, BatchDependencyStatus::Finished);
+            }
+
+            if (activatePendingPrice && retrievePendingPrice && deletePendingPrice)
+            {
+                controller12 = this.createBatchProcess(classStr(AVAActivatePendingItemPriceService), methodStr(AVAActivatePendingItemPriceService, processOperation));
+
+                batchHeader.addDependency(controller12, controller11, BatchDependencyStatus::Finished);
+            }
+
+            if (updateBOMLevels) 
+            {
+                controller13 = this.createBatchProcess(classStr(AVAUpdateBOMLevelsService), methodStr(AVAUpdateBOMLevelsService, processOperation));
+
+                ///<PEN>
+                ///Added by PwC_AP 26 Jun 2024 for Bug 45724 to introduce extra conditional dependencies
+                if(activatePendingPrice && retrievePendingPrice && deletePendingPrice)
+                {
+                    batchHeader.addDependency(controller13, controller12, BatchDependencyStatus::Finished);
+                }
+                else if(retrievePendingPrice && deletePendingPrice)
+                {
+                    batchHeader.addDependency(controller13, controller11, BatchDependencyStatus::Finished);
+                }
+                else if(deletePendingPrice)
+                {
+                    batchHeader.addDependency(controller13, controller10, BatchDependencyStatus::Finished);
+                }
+                ///</PEN>
+            }
+
+            if (rollCosts) 
+            {
+                controller14 = this.createBatchProcess(classStr(AVACalculateRollCostsService), methodStr(AVACalculateRollCostsService, processOperation));
+
+                ///<PEN>
+                ///Added by PwC_AP 26 Jun 2024 for Bug 45724 to introduce extra conditional dependencies
+                if(updateBOMLevels)
+                {
+                    batchHeader.addDependency(controller14, controller13, BatchDependencyStatus::Finished);
+                }
+                else if(activatePendingPrice && retrievePendingPrice && deletePendingPrice)
+                {
+                    batchHeader.addDependency(controller14, controller12, BatchDependencyStatus::Finished);
+                }
+                else if(retrievePendingPrice && deletePendingPrice)
+                {
+                    batchHeader.addDependency(controller14, controller11, BatchDependencyStatus::Finished);
+                }
+                else if(deletePendingPrice)
+                {
+                    batchHeader.addDependency(controller14, controller10, BatchDependencyStatus::Finished);
+                }
+                ///</PEN>
+            }
+
+            if (activateRolledCosts) 
+            {
+                controller15 = this.createBatchProcess(classStr(AVAActivateRollCostsService), methodStr(AVAActivateRollCostsService, processOperation));
+
+                ///<PEN>
+                ///Added by PwC_AP 26 Jun 2024 for Bug 45724 to introduce extra conditional dependencies
+                if(rollCosts)
+                {
+                    batchHeader.addDependency(controller15, controller14, BatchDependencyStatus::Finished);
+                }
+                ///</PEN>
+            }
+
+            //save the batch
+            batchHeader.save();
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

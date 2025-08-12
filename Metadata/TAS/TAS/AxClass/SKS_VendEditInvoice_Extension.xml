@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_VendEditInvoice_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+[ExtensionOf(formStr(VendEditInvoice))]
+final class SKS_VendEditInvoice_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>overridePaymSpecLookup</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Issue22512
+    /// </summary>
+    /// <param name = "_formControl">_formControl</param>
+    public void overridePaymSpecLookup(FormStringControl _formControl)
+    {
+        SysTableLookup sysTableLookup = SysTableLookup::newParameters(tableNum(VendPaymModeSpec), _formControl);
+        Query query = new Query();
+        QueryBuildDataSource queryBuildDataSource;
+        VendInvoiceInfoTable vendInvoiceInfoTable = _formControl.formRun().dataSource().cursor() as VendInvoiceInfoTable;
+
+        queryBuildDataSource = query.addDataSource(tableNum(VendPaymModeSpec));
+        queryBuildDataSource.addRange(fieldNum(VendPaymModeSpec, PaymMode)).value(queryValue(vendInvoiceInfoTable.PaymMode));
+        sysTableLookup.addLookupfield(fieldNum(VendPaymModeSpec, Specification));
+        sysTableLookup.addLookupfield(fieldNum(VendPaymModeSpec, PaymMode));
+        sysTableLookup.addLookupfield(fieldNum(VendPaymModeSpec, Name));
+        sysTableLookup.parmQuery(query);
+        sysTableLookup.performFormLookup();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>init</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// init method
+    /// </summary>
+    public void init()
+    {
+        next init();
+
+        //<Issue22512>
+        PaymentInvoice_PaymSpec.registerOverrideMethod(methodStr(FormDataObject, lookup), formMethodStr(VendEditInvoice, overridePaymSpecLookup));
+        //</Issue22512>
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocAgreementConfirmationReportDSP</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Docentric DSP class for the agreement confirmation reports.
+/// </summary>
+class DocAgreementConfirmationReportDSP extends DocDataSourceProviderSrsProforma
+{
+    AgreementConfirmationRDPContract reportContract;
+
+    /* Variables for custom placeholders */
+    str placeholder_agreementId;
+    str placeholder_confirmationNumber;
+    date placeholder_dateConfirmed;
+    str placeholder_custVendAccountId;
+    str placeholder_custVendName;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>description</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the description for the DSP (data source provider).
+    /// </summary>
+    /// <returns>A string representing the DSP description.</returns>
+    public ClassDescription description()
+    {
+        return 'Sales / Purchase agreement confirmation DSP';
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>proformaReportStoragePrefix</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the storage prefix used to identify proforma report data in temporary storage.
+    /// </summary>
+    /// <returns>A string representing the storage prefix for the proforma report data.</returns>
+    protected str proformaReportStoragePrefix()
+    {
+        return DocConstantDSP::Prefix_AgreementConfirmation;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    // List of defined custom placeholders for the report:
+    #define.AgreementId('AgreementId')
+    #define.ConfirmNumber('ConfirmNumber')
+    #define.ConfirmDate('ConfirmDate')
+    #define.AccountId('AccountId')
+    #define.AccountName('AccountName')
+
+    [DocPlaceholderAttribute(#AgreementId, 'AC - Agreement ID'),
+     DocPlaceholderAttribute(#ConfirmNumber, 'AC - Confirmation Number'),
+     DocPlaceholderAttribute(#ConfirmDate, 'AC - Confirmation Date'),
+     DocPlaceholderAttribute(#AccountId, 'AC - Customer/Vendor Account ID'),
+     DocPlaceholderAttribute(#AccountName, 'AC - Customer/Vendor Name')]
+    /// <summary>
+    /// Used to set the placeholder values and the print archive values.
+    /// </summary>
+    /// <param name = "_reportRunContext">The current report run context.</param>
+    /// <param name = "_replaceStandardPlaceholders">True if the standard placeholders are supposed to be replaced, otherwise false.</param>
+    /// <returns>The DocPlaceholderManager object.</returns>
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders = true)
+    {
+        // Replace standard placeholders.
+        DocPlaceholderManager placeholderMng = super(_reportRunContext, _replaceStandardPlaceholders);
+
+        // Replace custom placeholders:
+        // -- Placeholder @AgreementId@
+        placeholderMng.replacePlaceholderInCurrentPrintDest(#AgreementId, placeholder_agreementId);
+        // -- Placeholder @ConfirmNumber@
+        placeholderMng.replacePlaceholderInCurrentPrintDest(#ConfirmNumber, placeholder_confirmationNumber);
+        // -- Placeholder @ConfirmDate@
+        placeholderMng.replacePlaceholderInCurrentPrintDest(#ConfirmDate, placeholder_dateConfirmed);
+        // -- Placeholder @AccountId@
+        placeholderMng.replacePlaceholderInCurrentPrintDest(#AccountId, placeholder_custVendAccountId);
+        // -- Placeholder @AccountName@
+        placeholderMng.replacePlaceholderInCurrentPrintDest(#AccountName, placeholder_custVendName);
+
+        // Fill the Print archive contract.
+        _reportRunContext.archiveContract().setDocument(strFmt('%1-%2', placeholder_agreementId, placeholder_confirmationNumber), placeholder_dateConfirmed);
+        if (reportContract)
+        {
+            switch (reportContract.parmModuleSalesPurch())
+            {
+                case ModuleSalesPurch::Purch:
+                    _reportRunContext.archiveContract().setVendAccount(placeholder_custVendAccountId);
+                    _reportRunContext.archiveContract().setSourceTableId(placeholder_agreementId, DocSourceTableType::PurchAgreementHeader);
+                    _reportRunContext.archiveContract().setJournal(reportContract.parmRecordId(), DocJournalType::PurchAgreementHeaderHistory);
+                    break;
+
+                case ModuleSalesPurch::Sales:
+                    _reportRunContext.archiveContract().setCustAccount(placeholder_custVendAccountId);
+                    _reportRunContext.archiveContract().setSourceTableId(placeholder_agreementId, DocSourceTableType::SalesAgreementHeader);
+                    _reportRunContext.archiveContract().setJournal(reportContract.parmRecordId(), DocJournalType::SalesAgreementHeaderHistory);
+                    break;
+            }
+        }
+
+        return placeholderMng;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>onSelectedRdpTableRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Used for filling placeholder values. Can be used for adding fields to the DDSP as needed.
+    /// </summary>
+    /// <param name = "_rdpTableRecord">The table buffer that is currently being processed.</param>
+    /// <param name = "_rdpTableName">The name of the table.</param>
+    protected void onSelectedRdpTableRecord(Common _rdpTableRecord, TableName _rdpTableName)
+    {
+        super(_rdpTableRecord, _rdpTableName);
+
+        if (_rdpTableName == tableStr(AgreementHeaderTmp))
+        {
+            AgreementHeaderTmp header = _rdpTableRecord;
+
+            // Store custom placeholders' values.
+            placeholder_agreementId = header.AgreementId;
+            placeholder_confirmationNumber = header.ConfirmationNumber;
+            placeholder_dateConfirmed = DateTimeUtil::date(header.DateConfirmed);
+            placeholder_custVendName = header.CustVendName;
+            if (reportContract)
+            {
+                switch (reportContract.parmModuleSalesPurch())
+                {
+                    case ModuleSalesPurch::Purch:
+                        placeholder_custVendAccountId = PurchAgreementHeader::findAgreementId(header.AgreementId).VendAccount;
+                        break;
+                    case ModuleSalesPurch::Sales:
+                        placeholder_custVendAccountId = SalesAgreementHeader::findAgreementId(header.AgreementId).CustAccount;
+                        break;
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>preRunGenerateDS</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes class global variables.
+    /// </summary>
+    protected void preRunGenerateDS()
+    {
+        super();
+
+        reportContract = this.getSrsRdpContract();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

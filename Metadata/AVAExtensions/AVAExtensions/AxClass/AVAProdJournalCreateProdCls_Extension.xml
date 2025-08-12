@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAProdJournalCreateProdCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class ProdJournalCreateProd
+/// </summary>
+[ExtensionOf(classStr(ProdJournalCreateProd))]
+final class AVAProdJournalCreateProdCls_Extension
+{
+    public ProdParmReportFinished prodParmReportFinished;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>avaParmProdParmReportFinished</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm report finished 
+    /// </summary>
+    /// <param name = "_prodParmReportFinished">_prodParmReportFinished</param>
+    /// <returns></returns>
+    public ProdParmReportFinished avaParmProdParmReportFinished(ProdParmReportFinished _prodParmReportFinished = prodParmReportFinished)
+    {
+        prodParmReportFinished = _prodParmReportFinished;
+
+        return prodParmReportFinished;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>newReportFinished</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///  New report finished 
+    /// </summary>
+    /// <param name = "_prodParmReportFinished">_prodParmReportFinished</param>
+    /// <param name = "_qtyGood">_qtyGood</param>
+    /// <param name = "_qtyError">_qtyError</param>
+    /// <returns></returns>
+    public static ProdJournalCreateProd newReportFinished( 
+        ProdParmReportFinished  _prodParmReportFinished,
+        ProdReportedGood        _qtyGood, 
+        ProdReportedError       _qtyError)
+    {
+        ProdJournalCreateProd prodJournalCreateProd;
+
+        prodJournalCreateProd = next newReportFinished(_prodParmReportFinished, _qtyGood, _qtyError);
+        prodJournalCreateProd.avaParmProdParmReportFinished(_prodParmReportFinished);
+
+        return prodJournalCreateProd;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initTransFromProdTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Init from prod table 
+    /// </summary>
+    /// <param name = "_prodJournalProd">_prodJournalProd</param>
+    /// <param name = "_prodTable">_prodTable</param>
+    protected void initTransFromProdTable(
+        ProdJournalProd     _prodJournalProd,
+        ProdTable           _prodTable
+        )
+    {
+        ProdParmReportFinished      prodParmReportFinishedLoc;
+        WHSRFMenuItemTable          whsRFMenuItemTable;
+        ProdRoute                   prodRoute;
+        InventDim                   inventDim;
+        WrkCtrTable                 wrkCtrTable;
+        WrkCtrResourceGroup         resourceGroup;
+        WrkCtrResourceGroupResource resourceGroupResource;
+        WMSLocationIdInput          scrapOutputLocation;
+        WMSLocationIdInput          scrapInputLocation;
+
+        next initTransFromProdTable(_prodJournalProd, _prodTable);
+
+        prodParmReportFinishedLoc = this.avaParmProdParmReportFinished();
+
+        if (prodParmReportFinishedLoc)
+        {
+            select firstonly whsRFMenuItemTable
+                where whsRFMenuItemTable.RecId == prodParmReportFinishedLoc.AVAWHSRFMenuItemTableRecId;
+
+            if (whsRFMenuItemTable)
+            {
+                switch (whsRFMenuItemTable.WorkCreationProcess)
+                {
+                    case WHSWorkCreationProcess::AVATriageAsReportFinished:
+                        select firstonly prodRoute
+                                    index NumOprNumIdx
+                                        where prodRoute.ProdId       == prodParmReportFinishedLoc.ProdId
+                                            && prodRoute.OprPriority == RouteOprPriority::Primary
+                                            && prodRoute.OprNumNext == 0;
+
+                        if (prodRoute)
+                        {
+                            wrkCtrTable = prodRoute.getResource();
+
+                            if (wrkCtrTable && wrkCtrTable.WrkCtrType == WrkCtrType::Group)
+                            {
+                                select firstonly  resourceGroup
+                                    where resourceGroup.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                                if (resourceGroup)
+                                {
+                                    scrapOutputLocation = resourceGroup.AVATriageOutputWMSLocationId;
+                                }
+                            }
+                            else
+                            {
+                                select firstonly  resourceGroupResource
+                                    where resourceGroupResource.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                                if (resourceGroupResource)
+                                {
+                                    scrapOutputLocation = resourceGroupResource.AVATriageOutputWMSLocationId;
+                                }
+                            }
+                        }
+                        if (scrapOutputLocation)
+                        {
+                            inventDim = _prodJournalProd.inventDim();
+
+                            inventDim.wMSLocationId = scrapOutputLocation;
+                            inventDim = InventDim::findOrCreate(inventDim);
+                            _prodJournalProd.InventDimId = inventDim.inventDimId;
+                        }
+
+                        break;
+                    case WHSWorkCreationProcess::AVAErrorAsReportFinished:
+                        select firstonly prodRoute
+                                    index NumOprNumIdx
+                                        where prodRoute.ProdId       == prodParmReportFinishedLoc.ProdId
+                                            && prodRoute.OprPriority == RouteOprPriority::Primary
+                                            && prodRoute.OprNumNext == 0;
+
+                        if (prodRoute)
+                        {
+                            wrkCtrTable = prodRoute.getResource();
+
+                            if (wrkCtrTable && wrkCtrTable.WrkCtrType == WrkCtrType::Group)
+                            {
+                                select firstonly  resourceGroup
+                                    where resourceGroup.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                                if (resourceGroup)
+                                {
+                                    scrapInputLocation = resourceGroup.AVAScrapInputWMSLocationId;
+                                }
+                            }
+                            else
+                            {
+                                select firstonly  resourceGroupResource
+                                where resourceGroupResource.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                                if (resourceGroupResource)
+                                {
+                                    scrapInputLocation = resourceGroupResource.AVAScrapInputWMSLocationId;
+                                }
+                            }
+                        }
+                        if (scrapInputLocation)
+                        {
+                            inventDim = _prodJournalProd.inventDim();
+
+                            inventDim.wMSLocationId = scrapInputLocation;
+                            inventDim = InventDim::findOrCreate(inventDim);
+                            _prodJournalProd.InventDimId = inventDim.inventDimId;
+                        }
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

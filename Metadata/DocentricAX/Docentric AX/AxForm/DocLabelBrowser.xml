@@ -1,0 +1,902 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxForm xmlns:i="http://www.w3.org/2001/XMLSchema-instance" xmlns="Microsoft.Dynamics.AX.Metadata.V6">
+	<Name>DocLabelBrowser</Name>
+	<SourceCode>
+		<Methods xmlns="">
+			<Method>
+				<Name>classDeclaration</Name>
+				<Source><![CDATA[
+using Docentric.AX.Dynamics.Metadata.Model;
+
+/// <summary>
+/// Form with a temporary data source. It's used for showing the labels found using the filters.
+/// </summary>
+[Form]
+public class DocLabelBrowser extends FormRun
+{
+    // Flag field to check that the reset button hasn't been used and to be able to track find options + language changes and switch between the search
+    // and reset buttons correctly after the search text is changed too.
+    private boolean isReset;
+
+}
+]]></Source>
+			</Method>
+			<Method>
+				<Name>init</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the form.
+    /// </summary>
+    public void init()
+    {   
+        super();
+
+        // Retrieve the filter values from the SysLastValue
+        container filterValues = xSysLastValue::getValue(curExt(), curUserId(), UtilElementType::Form, formStr(DocLabelBrowser));
+
+        // If they exist we load them into the filters. Otherwise the default language from the UserInfo 
+        // table is used as the search language on the first opening of the form.
+        if (filterValues)
+        {            
+            Language.text(conPeek(filterValues, 1));
+            FindOptions.selection(conPeek(filterValues, 2));
+        }
+        else
+        {            
+            Language.text('en-us');
+        }
+
+        // Set the background of the Global Label ID control on the Information tab to yellow
+        DocLabelBrowserTableTmp_GlobalLabelID.colorScheme(FormColorScheme::RGB);
+        DocLabelBrowserTableTmp_GlobalLabelID.backgroundColor(WinAPI::RGB2int(255, 244, 206));
+
+        isReset = false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Runs the form.
+    /// </summary>
+    public void run()
+    {
+        #SysSystemDefinedButtons
+
+        super();
+
+        // Hide Attach button
+        FormCommandButtonControl button = this.control(this.controlId(#SystemDefinedAttachButton)) as FormCommandButtonControl;
+        if (button)
+        {
+            button.visible(false);
+        }
+
+        // Hide Save button
+        button = this.control(element.controlId(#SystemDefinedSaveButton)) as FormCommandButtonControl;
+        if (button)
+        {
+            button.visible(false);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>saveSysLastValue</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Saves the filter values to SysLastValue
+    /// </summary>
+    private void saveSysLastValue()
+    {
+        container filterValues = [Language.text(), FindOptions.selection()];
+
+        xSysLastValue::putValue(filterValues, curExt(), curUserId(), UtilElementType::Form, formStr(DocLabelBrowser));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>refreshTmpTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method is called when the search button is pressed. It will populate the temporary table buffer with the search results.
+    /// </summary>
+    private void refreshTmpTable()
+    {   
+        DocLabelSearchResult labelSearchResult = new DocLabelSearchResult();
+
+        try
+        {
+            if (this.validate())
+            {
+                // Flag field used to prevent the process to run if the user cancels the operation
+                boolean canRun = true;
+                // Used to store the selected languages from the multi-lookup
+                container selectedLanguages = str2con(strRem(Language.text(), ' '), ',');
+
+                // When the user selects more than 3 languages to run the search a Box with a warning is shown
+                if (conLen(selectedLanguages) > 3)
+                {
+                    canRun = Box::yesNo("@DocentricAX5:MoreThanThreeLanguagesSelectedWarning", DialogButton::No) == DialogButton::Yes;
+                }
+        
+                // If there was no warning or the user decided to continue, run the search. Otherwise show a warning message.
+                if (canRun)
+                {
+                    DocGlobalHelper::startLengthyOperation("@DocentricAX5:SearchingForLabels");
+
+                    // Run the search
+                    labelSearchResult = DocLabelBrowserTmp::searchLabels(docLabelBrowserTmp,
+                        SearchText.valueStr(),
+                        selectedLanguages,
+                        FindOptions.selection());
+                                
+                    // If there's been any error, an exception is thrown and the rest of the process canceled
+                    if (!labelSearchResult.SearchSucceeded)
+                    {
+                        throw Exception::CLRError;
+                    }
+
+                    // Refresh the form's DS
+                    DocLabelBrowserTmp_ds.research();
+
+                    // If the results are over the maximum number of labels threshold show a warning
+                    if (labelSearchResult.HasMoreResults)
+                    {
+                        DocGlobalHelper::handleWarning("@DocentricAX5:MoreLabelsAvailable");
+                    }
+                
+                    // Once the search runs correctly we update the design and set the new SysLastValue values
+                    StartSearchBtn.visible(false);
+                    ResetSearchBtn.visible(true);
+                    this.saveSysLastValue();
+                    element.design().defaultAction('');
+                    isReset = false;
+                }
+                // If the user cancels the label search a warning message is shown
+                else
+                {
+                    DocGlobalHelper::handleWarning("@DocentricAX5:ProcessCancelledNoLabels");
+                }
+            }
+        }
+        catch (Exception::Error)
+        {
+            DocGlobalHelper::handleError(labelSearchResult.ErrorMessage);
+        }
+        catch (Exception::CLRError)
+        {
+            DocGlobalHelper::handleClrError('', labelSearchResult.ErrorMessage);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validates the current search options
+    /// </summary>    
+    /// <returns>True if there's a search text and language entered, false otherwise</returns>
+    private boolean validate()
+    {
+        boolean ret = true;
+
+        if (!SearchText.text() || !Language.text())
+        {
+            ret = false;
+        }
+        
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>resetSearch</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Resets the search term and current results.
+    /// </summary>
+    /// <param name = "_deleteExistingRecords">A boolean flag indicating if the existing records need to be deleted.</param>
+    private void resetSearch(boolean _deleteExistingRecords = false)
+    {
+        if (!StartSearchBtn.visible())
+        {
+            if (_deleteExistingRecords)
+            {
+                delete_from docLabelBrowserTmp;
+
+                // Refresh the form's DS
+                DocLabelBrowserTmp_ds.research();
+            }
+
+            SearchText.text('');
+            StartSearchBtn.visible(true);
+            ResetSearchBtn.visible(false);
+            element.design().defaultAction(formControlStr(DocLabelBrowser, StartSearchBtn));
+
+            isReset = true;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>focusInformationTab</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Sets the focus on the Information tab when the LabelID or GlobalLabelID fields are clicked on the Label tab.
+    /// </summary>
+    private void focusInformationTab()
+    {
+        element.design().controlName(formControlStr(DocLabelBrowser, Information)).setFocus();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>copyGlobalLabelIdToClipboard</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the copy to clipboard API for the current record
+    /// </summary>
+    private void copyGlobalLabelIdToClipboard()
+    {        
+        DocClipboardHelper::copyToClipboard(DocLabelBrowserTmp.GlobalLabelID, "@DocentricAX5:TextCopiedToClipboard");
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>searchOptionsChanged</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Controls the StartSearchBtn and ResetSearchBtn buttons visibility if the values are changed or restored to their original values
+    /// using the values from the last search stored in SysLastValue
+    /// </summary>
+    private void searchOptionsChanged()
+    {
+        container filterValues = xSysLastValue::getValue(curExt(), curUserId(), UtilElementType::Form, formStr(DocLabelBrowser));
+        
+        if (!isReset && StartSearchBtn.visible() && (conPeek(filterValues, 1) == Language.text() && conPeek(filterValues, 2) == FindOptions.selection()))
+        {
+            StartSearchBtn.visible(false);
+            ResetSearchBtn.visible(true);
+            element.design().defaultAction('');
+        }
+        else
+        {
+            StartSearchBtn.visible(true);
+            ResetSearchBtn.visible(false);
+            element.design().defaultAction(formControlStr(DocLabelBrowser, StartSearchBtn));
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+		<DataSources xmlns="">
+			<DataSource>
+				<Name>DocLabelBrowserTmp</Name>
+				<Methods>
+					<Method>
+						<Name>parentTitleFields</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// Sets the title fields from the provided record from the caller.
+        /// </summary>
+        /// <param name = "_record">An instance of the table record buffer</param>
+        /// <returns>Title fields as string</returns>
+        public TitleFields parentTitleFields(Common _record)
+        {
+            // Remove the parent title fields from the form caption
+            return '';
+        }
+
+]]></Source>
+					</Method>
+				</Methods>
+				<Fields />
+			</DataSource>
+		</DataSources>
+		<DataControls xmlns="">
+			<Control>
+				<Name>SearchText</Name>
+				<Type>String</Type>
+				<Methods>
+					<Method>
+						<Name>textChange</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// When the search text field text changes the button visibility is updated
+        /// </summary>
+        public void textChange()
+        {
+            super();
+
+            element.resetSearch();
+        }
+
+]]></Source>
+					</Method>
+				</Methods>
+			</Control>
+			<Control>
+				<Name>StartSearchBtn</Name>
+				<Type>Button</Type>
+				<Methods>
+					<Method>
+						<Name>clicked</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// Starts the label search.
+        /// </summary>
+        public void clicked()
+        {
+            super();
+
+            element.refreshTmpTable();
+        }
+
+]]></Source>
+					</Method>
+				</Methods>
+			</Control>
+			<Control>
+				<Name>ResetSearchBtn</Name>
+				<Type>Button</Type>
+				<Methods>
+					<Method>
+						<Name>clicked</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// Resets the label search.
+        /// </summary>
+        public void clicked()
+        {
+            super();
+    
+            element.resetSearch(true);
+        }
+
+]]></Source>
+					</Method>
+				</Methods>
+			</Control>
+			<Control>
+				<Name>FindOptions</Name>
+				<Type>ComboBox</Type>
+				<Methods>
+					<Method>
+						<Name>modified</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// When the value is updated we check the visibility of buttons
+        /// </summary>
+        /// <returns></returns>
+        public boolean modified()
+        {
+            boolean ret;
+    
+            ret = super();
+
+            element.searchOptionsChanged();            
+            element.saveSysLastValue();
+    
+            return ret;
+        }
+
+]]></Source>
+					</Method>
+				</Methods>
+			</Control>
+			<Control>
+				<Name>Language</Name>
+				<Type>String</Type>
+				<Methods>
+					<Method>
+						<Name>modified</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// When the value is updated we check the visibility of buttons
+        /// </summary>
+        /// <returns></returns>
+        public boolean modified()
+        {
+            boolean ret;
+    
+            ret = super();
+
+            if (this.validate())
+            {
+                element.searchOptionsChanged();
+                element.saveSysLastValue();
+            }
+    
+            return ret;
+        }
+
+]]></Source>
+					</Method>
+					<Method>
+						<Name>onPropChanged</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// When a control property is changed
+        /// </summary>
+        /// <param name = "_propName"></param>
+        protected void onPropChanged(str _propName)
+        {
+            super(_propName);
+
+            // Control if the text property is changed to trigger the modified method, because the custom language lookup 
+            // doesn't trigger the modified method after updating the selected languages.
+            if (_propName == 'Text')
+            {
+                this.modified();
+            }
+        }
+
+]]></Source>
+					</Method>
+					<Method>
+						<Name>validate</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// Validates the values on the control
+        /// </summary>
+        /// <returns></returns>
+        public boolean validate()
+        {
+            boolean ret = super();
+
+            if (this.text())
+            {
+                container languagesContainer = str2con(this.text(), ',');
+
+                for (int i = 1; i <= conLen(languagesContainer); i++)
+                {
+                    str languageCandidate = conPeek(languagesContainer, i);
+                    if (!languageCandidate)
+                    {
+                        continue;
+                    }
+    
+                    languageCandidate = strLTrim(strRTrim(languageCandidate));
+    
+                    if (!LanguageTable::exist(languageCandidate))
+                    {   
+                        DocGlobalHelper::handleWarning(strFmt("@DocentricAX5:LanguageNotExist", languageCandidate, this.text()));
+                        
+                        ret = false;
+                    }
+                }
+            }
+        
+            return ret;
+        }
+
+]]></Source>
+					</Method>
+				</Methods>
+			</Control>
+			<Control>
+				<Name>DocLabelBrowserTableGrid_LabelId</Name>
+				<Type>String</Type>
+				<Methods>
+					<Method>
+						<Name>jumpRef</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// Changes to the Information tab after clicking the grid cell.
+        /// </summary>
+        public void jumpRef()
+        {
+            super();
+
+            element.focusInformationTab();
+        }
+
+]]></Source>
+					</Method>
+				</Methods>
+			</Control>
+			<Control>
+				<Name>DocLabelBrowserTableGrid_GlobalLabelID</Name>
+				<Type>String</Type>
+				<Methods>
+					<Method>
+						<Name>jumpRef</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// Changes to the Information tab after clicking the grid cell.
+        /// </summary>
+        public void jumpRef()
+        {
+            super();
+
+            element.focusInformationTab();
+        }
+
+]]></Source>
+					</Method>
+				</Methods>
+			</Control>
+			<Control>
+				<Name>CopyGlobalLabelIdInlineBtn</Name>
+				<Type>Button</Type>
+				<Methods>
+					<Method>
+						<Name>clicked</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// Copies the Global Label ID to the clipboard.
+        /// </summary>
+        public void clicked()
+        {
+            super();
+
+            element.copyGlobalLabelIdToClipboard();
+        }
+
+]]></Source>
+					</Method>
+				</Methods>
+			</Control>
+		</DataControls>
+		<Members xmlns="" />
+	</SourceCode>
+	<DataSources>
+		<AxFormDataSource xmlns="">
+			<Name>DocLabelBrowserTmp</Name>
+			<Table>DocLabelBrowserTmp</Table>
+			<Fields>
+				<AxFormDataSourceField>
+					<DataField>GlobalLabelId</DataField>
+				</AxFormDataSourceField>
+				<AxFormDataSourceField>
+					<DataField>LabelDescription</DataField>
+				</AxFormDataSourceField>
+				<AxFormDataSourceField>
+					<DataField>LabelFileName</DataField>
+				</AxFormDataSourceField>
+				<AxFormDataSourceField>
+					<DataField>LabelId</DataField>
+				</AxFormDataSourceField>
+				<AxFormDataSourceField>
+					<DataField>LabelString</DataField>
+				</AxFormDataSourceField>
+				<AxFormDataSourceField>
+					<DataField>LanguageId</DataField>
+				</AxFormDataSourceField>
+				<AxFormDataSourceField>
+					<DataField>Partition</DataField>
+				</AxFormDataSourceField>
+				<AxFormDataSourceField>
+					<DataField>RecId</DataField>
+				</AxFormDataSourceField>
+				<AxFormDataSourceField>
+					<DataField>TableId</DataField>
+				</AxFormDataSourceField>
+			</Fields>
+			<ReferencedDataSources />
+			<AllowCreate>No</AllowCreate>
+			<AllowDelete>No</AllowDelete>
+			<AllowEdit>No</AllowEdit>
+			<InsertAtEnd>No</InsertAtEnd>
+			<InsertIfEmpty>No</InsertIfEmpty>
+			<DataSourceLinks />
+			<DerivedDataSources />
+		</AxFormDataSource>
+	</DataSources>
+	<Design>
+		<Caption xmlns="">@DocentricAX5:LabelBrowser</Caption>
+		<DataSource xmlns="">DocLabelBrowserTmp</DataSource>
+		<DefaultAction xmlns="">StartSearchBtn</DefaultAction>
+		<Pattern xmlns="">Custom</Pattern>
+		<SetCompany xmlns="">No</SetCompany>
+		<ShowDeleteButton xmlns="">No</ShowDeleteButton>
+		<ShowNewButton xmlns="">No</ShowNewButton>
+		<ViewEditMode xmlns="">Edit</ViewEditMode>
+		<Controls xmlns="">
+			<AxFormControl xmlns=""
+				i:type="AxFormTabControl">
+				<Name>FormTab</Name>
+				<Type>Tab</Type>
+				<FormControlExtension
+					i:nil="true" />
+				<Controls>
+					<AxFormControl xmlns=""
+						i:type="AxFormTabPageControl">
+						<Name>Labels</Name>
+						<Type>TabPage</Type>
+						<FormControlExtension
+							i:nil="true" />
+						<Controls>
+							<AxFormControl xmlns=""
+								i:type="AxFormGroupControl">
+								<Name>FilterGrp</Name>
+								<Type>Group</Type>
+								<WidthMode>SizeToAvailable</WidthMode>
+								<FormControlExtension
+									i:nil="true" />
+								<Controls>
+									<AxFormControl xmlns=""
+										i:type="AxFormStringControl">
+										<Name>SearchText</Name>
+										<AutoDeclaration>Yes</AutoDeclaration>
+										<HelpText>@DocentricAX5:SearchTextHelp</HelpText>
+										<Type>String</Type>
+										<Width>750</Width>
+										<WidthMode>Manual</WidthMode>
+										<FormControlExtension
+											i:nil="true" />
+										<Label>@SYS130827</Label>
+										<Mandatory>Yes</Mandatory>
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormButtonControl">
+										<Name>StartSearchBtn</Name>
+										<AutoDeclaration>Yes</AutoDeclaration>
+										<ExtendedStyle>button_inlineImageOnly</ExtendedStyle>
+										<HelpText>@DocentricAX5:StartSearchHelp</HelpText>
+										<Type>Button</Type>
+										<FormControlExtension
+											i:nil="true" />
+										<ButtonDisplay>ImageOnly</ButtonDisplay>
+										<MultiSelect>Yes</MultiSelect>
+										<NormalImage>Find</NormalImage>
+										<Text>@DocentricAX5:StartSearch</Text>
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormButtonControl">
+										<Name>ResetSearchBtn</Name>
+										<AutoDeclaration>Yes</AutoDeclaration>
+										<ExtendedStyle>button_inlineImageOnly</ExtendedStyle>
+										<HelpText>@DocentricAX5:ResetSearchHelp</HelpText>
+										<Type>Button</Type>
+										<Visible>No</Visible>
+										<FormControlExtension
+											i:nil="true" />
+										<ButtonDisplay>ImageOnly</ButtonDisplay>
+										<MultiSelect>Yes</MultiSelect>
+										<NormalImage>Cancel</NormalImage>
+										<Text>@DocentricAX5:ResetSearch</Text>
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormComboBoxControl">
+										<Name>FindOptions</Name>
+										<AutoDeclaration>Yes</AutoDeclaration>
+										<HelpText>@DocentricAX5:LabelFindOptionsHelp</HelpText>
+										<Type>ComboBox</Type>
+										<FormControlExtension
+											i:nil="true" />
+										<EnumType>DocLabelFindOptions</EnumType>
+										<Label>@DocentricAX5:LabelFindOptions</Label>
+										<Items />
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormStringControl">
+										<Name>Language</Name>
+										<AutoDeclaration>Yes</AutoDeclaration>
+										<HelpText>@DocentricAX5:LanguageHelp</HelpText>
+										<Type>String</Type>
+										<FormControlExtension
+											i:nil="true" />
+										<ExtendedDataType>DocPreviewLanguages</ExtendedDataType>
+										<Label>@DocentricAX5:Language</Label>
+										<Mandatory>Yes</Mandatory>
+									</AxFormControl>
+								</Controls>
+								<ArrangeMethod>HorizontalLeft</ArrangeMethod>
+								<FrameType>None</FrameType>
+								<Style>CustomFilter</Style>
+								<ViewEditMode>Edit</ViewEditMode>
+							</AxFormControl>
+							<AxFormControl xmlns=""
+								i:type="AxFormGridControl">
+								<Name>DocLabelBrowserTableGrid</Name>
+								<AutoDeclaration>Yes</AutoDeclaration>
+								<Type>Grid</Type>
+								<FormControlExtension
+									i:nil="true" />
+								<Controls>
+									<AxFormControl xmlns=""
+										i:type="AxFormStringControl">
+										<Name>DocLabelBrowserTableGrid_LabelFileName</Name>
+										<Type>String</Type>
+										<Width>250</Width>
+										<WidthMode>Manual</WidthMode>
+										<FormControlExtension
+											i:nil="true" />
+										<DataField>LabelFileName</DataField>
+										<DataSource>DocLabelBrowserTmp</DataSource>
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormStringControl">
+										<Name>DocLabelBrowserTableGrid_LanguageId</Name>
+										<Type>String</Type>
+										<FormControlExtension
+											i:nil="true" />
+										<DataField>LanguageId</DataField>
+										<DataSource>DocLabelBrowserTmp</DataSource>
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormStringControl">
+										<Name>DocLabelBrowserTableGrid_LabelId</Name>
+										<Type>String</Type>
+										<Width>275</Width>
+										<WidthMode>Manual</WidthMode>
+										<FormControlExtension
+											i:nil="true" />
+										<DataField>LabelId</DataField>
+										<DataSource>DocLabelBrowserTmp</DataSource>
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormStringControl">
+										<Name>DocLabelBrowserTableGrid_LabelString</Name>
+										<Type>String</Type>
+										<Width>750</Width>
+										<WidthMode>Manual</WidthMode>
+										<FormControlExtension
+											i:nil="true" />
+										<DataField>LabelString</DataField>
+										<DataSource>DocLabelBrowserTmp</DataSource>
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormStringControl">
+										<Name>DocLabelBrowserTableGrid_LabelDescription</Name>
+										<Type>String</Type>
+										<Width>750</Width>
+										<WidthMode>Manual</WidthMode>
+										<FormControlExtension
+											i:nil="true" />
+										<DataField>LabelDescription</DataField>
+										<DataSource>DocLabelBrowserTmp</DataSource>
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormStringControl">
+										<Name>DocLabelBrowserTableGrid_GlobalLabelID</Name>
+										<Type>String</Type>
+										<Width>400</Width>
+										<WidthMode>Manual</WidthMode>
+										<FormControlExtension
+											i:nil="true" />
+										<DataField>GlobalLabelID</DataField>
+										<DataSource>DocLabelBrowserTmp</DataSource>
+									</AxFormControl>
+								</Controls>
+								<DataGroup>Grid</DataGroup>
+								<DataSource>DocLabelBrowserTmp</DataSource>
+							</AxFormControl>
+						</Controls>
+						<Caption>@SYS13322</Caption>
+					</AxFormControl>
+					<AxFormControl xmlns=""
+						i:type="AxFormTabPageControl">
+						<Name>Information</Name>
+						<AllowEdit>No</AllowEdit>
+						<Type>TabPage</Type>
+						<FormControlExtension
+							i:nil="true" />
+						<Controls>
+							<AxFormControl xmlns=""
+								i:type="AxFormGroupControl">
+								<Name>InfoGrp</Name>
+								<Type>Group</Type>
+								<FormControlExtension
+									i:nil="true" />
+								<Controls>
+									<AxFormControl xmlns=""
+										i:type="AxFormStringControl">
+										<Name>DocLabelBrowserTableTmp_LabelFileName</Name>
+										<Type>String</Type>
+										<Width>600</Width>
+										<WidthMode>Manual</WidthMode>
+										<FormControlExtension
+											i:nil="true" />
+										<DataField>LabelFileName</DataField>
+										<DataSource>DocLabelBrowserTmp</DataSource>
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormStringControl">
+										<Name>DocLabelBrowserTableTmp_LanguageId</Name>
+										<Type>String</Type>
+										<Width>600</Width>
+										<WidthMode>Manual</WidthMode>
+										<FormControlExtension
+											i:nil="true" />
+										<DataField>LanguageId</DataField>
+										<DataSource>DocLabelBrowserTmp</DataSource>
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormStringControl">
+										<Name>DocLabelBrowserTableTmp_LabelId</Name>
+										<Type>String</Type>
+										<Width>600</Width>
+										<WidthMode>Manual</WidthMode>
+										<FormControlExtension
+											i:nil="true" />
+										<DataField>LabelId</DataField>
+										<DataSource>DocLabelBrowserTmp</DataSource>
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormGroupControl">
+										<Name>GlobalLabelIDGrp</Name>
+										<Type>Group</Type>
+										<WidthMode>SizeToAvailable</WidthMode>
+										<FormControlExtension
+											i:nil="true" />
+										<Controls>
+											<AxFormControl xmlns=""
+												i:type="AxFormStringControl">
+												<Name>DocLabelBrowserTableTmp_GlobalLabelId</Name>
+												<AutoDeclaration>Yes</AutoDeclaration>
+												<Type>String</Type>
+												<Width>600</Width>
+												<WidthMode>Manual</WidthMode>
+												<FormControlExtension
+													i:nil="true" />
+												<DataField>GlobalLabelId</DataField>
+												<DataSource>DocLabelBrowserTmp</DataSource>
+											</AxFormControl>
+											<AxFormControl xmlns=""
+												i:type="AxFormButtonControl">
+												<Name>CopyGlobalLabelIdInlineBtn</Name>
+												<HelpText>@DocentricAX5:CopyLabelHelp</HelpText>
+												<Type>Button</Type>
+												<FormControlExtension
+													i:nil="true" />
+												<ButtonDisplay>TextWithImageLeft</ButtonDisplay>
+												<MultiSelect>Yes</MultiSelect>
+												<NeedsRecord>Yes</NeedsRecord>
+												<NormalImage>Copy</NormalImage>
+												<Text>@SYS35043</Text>
+											</AxFormControl>
+										</Controls>
+										<ArrangeMethod>HorizontalLeft</ArrangeMethod>
+										<FrameType>None</FrameType>
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormStringControl">
+										<Name>DocLabelBrowserTableTmp_LabelString</Name>
+										<Type>String</Type>
+										<Width>1200</Width>
+										<WidthMode>Manual</WidthMode>
+										<FormControlExtension
+											i:nil="true" />
+										<DataField>LabelString</DataField>
+										<DataSource>DocLabelBrowserTmp</DataSource>
+										<MultiLine>Yes</MultiLine>
+									</AxFormControl>
+									<AxFormControl xmlns=""
+										i:type="AxFormStringControl">
+										<Name>DocLabelBrowserTableTmp_LabelDescription</Name>
+										<Type>String</Type>
+										<Width>1200</Width>
+										<WidthMode>Manual</WidthMode>
+										<FormControlExtension
+											i:nil="true" />
+										<DataField>LabelDescription</DataField>
+										<DataSource>DocLabelBrowserTmp</DataSource>
+										<MultiLine>Yes</MultiLine>
+									</AxFormControl>
+								</Controls>
+								<Breakable>No</Breakable>
+							</AxFormControl>
+						</Controls>
+						<ColumnsMode>Fill</ColumnsMode>
+						<Caption>@SYS60385</Caption>
+					</AxFormControl>
+				</Controls>
+			</AxFormControl>
+		</Controls>
+	</Design>
+	<Parts />
+</AxForm>

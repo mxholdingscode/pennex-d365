@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVASubledgerJournalAccountEntryViewModelCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class SubledgerJournalAccountEntryViewModel
+/// </summary>
+[ExtensionOf(classStr(SubledgerJournalAccountEntryViewModel))]
+final class AVASubledgerJournalAccountEntryViewModelCls_Extension
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>avaTransitionSourceDocument</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the transition source document class 
+    /// </summary>
+    /// <param name = "_sourceDocumentHeader">_sourceDocumentHeader</param>
+    /// <param name = "_sourceDocumentLineList">_sourceDocumentLineList</param>
+    public void avaTransitionSourceDocument(sourceDocumentHeader _sourceDocumentHeader, SourceDocumentLineList _sourceDocumentLineList)
+    {
+        SourceDocumentLine                  sourceDocumentLine;
+        SourceDocumentLineListEnumerator    sourceDocumentLineListEnumerator;
+
+        if (_sourceDocumentHeader.AccountingStatus == SourceDocumentAccountingStatus::InProcess)
+        {
+            if (!_sourceDocumentLineList || _sourceDocumentLineList.empty())
+            {
+                // If number of lines is large, submit through execution manager to avoid client timeout on long running processes
+                if (_sourceDocumentHeader.manySourceDocumentLinesRequireProcessing())
+                {
+                    SysOperationSandbox::callStaticMethod(classNum(SourceDocumentProcessor),
+                                                            staticMethodStr(SourceDocumentProcessor, submitSourceDocumentLinesForHeader),
+                                                            [_sourceDocumentHeader.RecId],
+                                                            "@SourceDocumentation:ProcessingAccountingDistributions");
+                }
+                else
+                {
+                    SourceDocumentProcessor::submitSourceDocumentLinesForHeader(_sourceDocumentHeader.RecId);
+                }
+            }
+            else
+            {
+                // It is a special case to view line level subledger journal account entry.
+                // For example travel expense.
+                sourceDocumentLineListEnumerator = _sourceDocumentLineList.getEnumerator();
+
+                while (sourceDocumentLineListEnumerator.moveNext())
+                {
+                    sourceDocumentLine = sourceDocumentLineListEnumerator.current();
+
+                    if (sourceDocumentLine.AccountingStatus == SourceDocumentLineAccountingStatus::Draft)
+                    {
+                        SourceDocumentLineProcessor::submitSourceDocumentLine(sourceDocumentLine, false, SourceDocumentLineAccountingStatus::FullyDistributed);
+                    }
+                    else if (sourceDocumentLine.AccountingStatus == SourceDocumentLineAccountingStatus::FullyDistributed ||
+                                    sourceDocumentLine.AccountingStatus == SourceDocumentLineAccountingStatus::PartlyDistributed)
+                    {
+                        SourceDocumentLineProcessor::submitSourceDocumentLine(sourceDocumentLine, false, sourceDocumentLine.AccountingStatus);
+                    }
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaPopulateAllAccountingEvents</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Generates the form data source that contains all the accounting events for the source document.
+    /// </summary>
+    public void avaPopulateAllAccountingEvents()
+    {
+        AccountingDistribution              accountingDistribution;
+        AccountingEvent                     accountingEvent;
+        SourceDocumentHeader                sourceDocumentHeader;
+
+        sourceDocumentHeader = activeSourceDocument.parmSourceDocumentHeader();
+
+        while select AccountingDate, CreatedBy from accountingDistribution
+            group by accountingDistribution.AccountingDate desc
+            where accountingDistribution.AccountingEvent == 0
+            &&  accountingDistribution.SourceDocumentHeader == sourceDocumentHeader.RecId
+        {
+            accountingTmpEvent.clear();
+
+            accountingTmpEvent.Type = AccountingEventType::None;
+            accountingTmpEvent.State = AccountingEventState::Started;
+            accountingTmpEvent.AccountingEventRecId = 0;
+
+            accountingTmpEvent.initFromAccountingDistribution(accountingDistribution);
+            accountingTmpEvent.insert();
+        }
+
+        while select accountingEvent
+            order by accountingEvent.RecId desc
+            where accountingEvent.SourceDocumentHeader == sourceDocumentHeader.RecId
+        {
+            accountingTmpEvent.clear();
+            accountingTmpEvent.initFromAccountingEvent(accountingEvent);
+            accountingTmpEvent.insert();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaPopulateAccountingTmpEvent</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Generates the form data source that contains the accounting events for the source document.
+    /// </summary>
+    public void avaPopulateAccountingTmpEvent()
+    {
+        Common common;
+        FieldId versionDateTimeFieldId;
+        AccountingTmpEvent accountingTmpEvent = this.accountingTmpEvent;
+
+        delete_from accountingTmpEvent;
+
+        if (sourceDocumentLineList && !sourceDocumentLineList.empty())
+        {
+            this.populateAccountingEventsForLines();
+        }
+        else
+        {
+            this.avaPopulateAllAccountingEvents();
+        }
+
+        common = subledgerJournalAccountEntryFormView.parmSubledgerFormRun().args().record();
+        versionDateTimeFieldId = new DictTable(common.TableId).fieldName2Id(identifierStr(VersionDateTime));
+        if (versionDateTimeFieldId)
+        {
+            select firstonly accountingTmpEvent
+                where accountingTmpEvent.EventDateTime == common.(versionDateTimeFieldId);
+        }
+        else
+        {
+            select firstonly accountingTmpEvent
+                order by accountingTmpEvent.RecId asc;
+        }
+        this.createActiveAccountingTmpEvent(accountingTmpEvent);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaSetActiveSourceDocument</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Set the active source document and generates the data source.
+    /// </summary>
+    /// <param name="_sourceDocument">
+    /// The source document context.
+    /// </param>
+    public void avaSetActiveSourceDocument(SourceDocument _sourceDocument)
+    {
+        SourceDocumentHeader                sourceDocumentHeader;
+
+        AccountingTmpEvent                      activeAccountingTmpEvent;
+
+        SourceDocumentLineList                  sourceDocumentLineList;
+
+        activeSourceDocument = _sourceDocument;
+        activeLedger = Ledger::name();
+        sourceDocumentHeader = activeSourceDocument.parmSourceDocumentHeader();
+
+        this.avaTransitionSourceDocument(sourceDocumentHeader, sourceDocumentLineList);
+
+        this.avaPopulateAccountingTmpEvent();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

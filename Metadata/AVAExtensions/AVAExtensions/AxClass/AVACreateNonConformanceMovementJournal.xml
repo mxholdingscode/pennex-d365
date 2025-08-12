@@ -1,0 +1,357 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVACreateNonConformanceMovementJournal</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Creates the movement journal
+/// </summary>
+class AVACreateNonConformanceMovementJournal extends RunBase
+{
+    InventNonConformanceTable inventNonConformanceTable;
+    InventJournalTable        inventJournalTable;
+    int                       lineNum;
+    InventDimId               inventDimId;
+    str                       orderId;
+    InventJournalId           journalId;
+   
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>parmInventNonConformanceTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the invent non conformance table 
+    /// </summary>
+    /// <param name = "_inventNonConformanceTable">_inventNonConformanceTable</param>
+    /// <returns>InventNonConformanceTable</returns>
+    public InventNonConformanceTable parmInventNonConformanceTable(InventNonConformanceTable _inventNonConformanceTable = inventNonConformanceTable)
+    {
+        inventNonConformanceTable = _inventNonConformanceTable;
+        return inventNonConformanceTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getScrapAccount</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the scrap account 
+    /// </summary>
+    /// <param name = "_prodBOM">_prodBOM</param>
+    /// <returns>WMSLocationIdInput</returns>
+    public WMSLocationIdInput getScrapAccount(ProdBOM _prodBOM)
+    {
+        ProdRoute                   prodRoute;
+        WrkCtrTable                 wrkCtrTable;
+        WrkCtrResourceGroup         resourceGroup;
+        WrkCtrResourceGroupResource resourceGroupResource;
+        WMSLocationIdInput          scrapInputLocation;
+        InventDim                   inventDim;
+        ProdBOM                     prodBOM;
+
+        prodBOM = _prodBOM;
+
+        if (prodBOM.AVAIsScrapItem == NoYes::Yes)
+        {
+            prodRoute = prodBOM.prodRoute();
+
+            if (prodRoute)
+            {
+                wrkCtrTable = prodRoute.getResource();
+
+                if (wrkCtrTable && wrkCtrTable.WrkCtrType == WrkCtrType::Group)
+                {
+                    select firstonly  resourceGroup
+                        where resourceGroup.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                    if (resourceGroup)
+                    {
+                        scrapInputLocation = resourceGroup.AVAScrapInputWMSLocationId;
+                    }
+                }
+                else
+                {
+                    select firstonly  resourceGroupResource
+                        where resourceGroupResource.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                    if (resourceGroupResource)
+                    {
+                        scrapInputLocation = resourceGroupResource.AVAScrapInputWMSLocationId;
+                    }
+                }
+            }
+        }
+
+        return scrapInputLocation;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createInventJournalTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Create the invent journal table 
+    /// </summary>
+    public void createInventJournalTable()
+    {
+        InventJournalNameId       inventJournalNameId;
+
+        if (!inventJournalTable)
+        {
+            inventJournalTable.clear();
+            inventJournalTable.initValue();
+
+            inventJournalNameId = InventJournalName::standardJournalName(InventJournalType::Movement);
+            inventJournalTable.initFromInventJournalName(InventJournalName::find(inventJournalNameId));
+        
+            if (inventJournalTable.validateField(fieldNum(InventJournalTable, JournalNameId)))
+            {
+                inventJournalTable.modifiedField(fieldNum(InventJournalTable, JournalNameId));
+                inventJournalTable.JournalType = InventJournalType::Movement;
+                inventJournalTable.AVAOrderId  = inventNonConformanceTable.InventRefId;
+                inventJournalTable.insert();
+
+                journalId = inventJournalTable.JournalId;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createInventJournalTrans</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Create the invent journal trans record 
+    /// </summary>
+    /// <param name = "_itemId">_itemId</param>
+    /// <param name = "_inventDimId">_inventDimId</param>
+    /// <param name = "_avaWeight">_avaWeight</param>
+    /// <param name = "isNonconformance">isNonconformance</param>
+    public void createInventJournalTrans(ItemId _itemId, InventDimId _inventDimId,  Qty _avaWeight, boolean isNonconformance = false) 
+    {
+        InventJournalTrans            inventJournalTrans;
+        ProdParameters                prodParamters = ProdParameters::find();
+        ProdParametersDim             prodParametersDim;
+        LedgerDimensionDefaultAccount scrapAccount;
+        InventDim                     inventDim;
+        InventDim                     inventDimLoc = InventDim::find(_inventDimId);
+
+        select firstonly prodParametersDim
+            exists  join inventDim
+             where inventDim.inventDimId == prodParametersDim.InventDimId
+               &&  inventDim.inventDimId != InventDim::inventDimIdBlank();
+
+        
+        if (prodParamters.ProdParamInventDimLookup    == ProdParamInventDimLookup::Site     &&
+            inventDimLoc.InventSiteId == prodParametersDim.inventSite().SiteId &&
+            prodParametersDim.CostingScrapMethod      == ProdScrapMethod::ScrapAccount         &&
+            prodParametersDim.LedgerDimension)
+        {
+            scrapAccount = prodParametersDim.LedgerDimension;
+        }
+        else
+        {
+            prodParametersDim = ProdParametersDim::findDefault();
+
+            if (prodParametersDim.CostingScrapMethod      == ProdScrapMethod::ScrapAccount     &&
+                prodParametersDim.LedgerDimension)
+            {
+                scrapAccount = prodParametersDim.LedgerDimension;
+            }
+        }
+        
+        lineNum++;
+        inventJournalTrans.clear();
+        inventJournalTrans.initValue();
+        inventJournalTrans.initFromInventJournalTable(inventJournalTable);
+        inventJournalTrans.TransDate = today();
+       
+        if (isNonconformance)
+        {
+            inventJournalTrans.Qty     = -inventNonConformanceTable.AVAScrapQty; 
+        }
+        else
+        {
+            inventJournalTrans.Qty = _avaWeight * inventNonConformanceTable.AVAScrapQty;
+        }
+
+        inventJournalTrans.ItemId  = _itemId;
+        inventJournalTrans.LineNum = lineNum;
+        inventJournalTrans.modifiedField(fieldNum(InventJournalTrans, ItemId));
+        
+        inventJournalTrans.InventDimId = inventDimLoc.InventDimId;
+        inventJournalTrans.modifiedField(fieldNum(InventJournalTrans, inventDimId));
+        
+        inventJournalTrans.modifiedField(fieldNum(inventJournalTrans, Qty));
+        inventJournalTrans.LedgerDimension = (scrapAccount != 0) ? scrapAccount:0;
+        inventJournalTrans.DefaultDimension = ProdTable::find(inventNonConformanceTable.InventRefId).DefaultDimension;
+
+        inventJournalTrans.JournalType = InventJournalType::Movement;
+        inventJournalTrans.AVAOrderId  = inventNonConformanceTable.InventRefId;
+        inventJournalTrans.AVAInventNonConformanceID = inventNonConformanceTable.InventNonConformanceID;
+        inventJournalTrans.insert();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Contains the code that does the actual job of the class.
+    /// </summary>
+    public void run()
+    {
+        ProdBOM             prodBOM;
+        ProdJournalProd     prodJournalProdLoc, prodJournalProdQty;
+        ProdJournalName     prodJournalName;
+        ProdJournalTable    prodJournalTable;
+        WMSLocationIdInput  scrapInputLocation;
+        InventDim           inventDim;
+
+        #OCCRetryCount
+
+        try
+        {
+            ttsbegin;
+
+            if (inventNonConformanceTable && inventNonConformanceTable.InventTransType == InventTransType::Production && inventNonConformanceTable.AVAScrapQty)
+            {
+                inventDimId = inventNonConformanceTable.InventDimId;
+
+                this.createInventJournalTable();
+                this.createInventJournalTrans(inventNonConformanceTable.ItemId,inventDimId, 0, true);
+
+                while select prodBOM
+                    where  prodBOM.ProdId == inventNonConformanceTable.InventRefId
+                        && prodBOM.AVAIsScrapItem == NoYes::Yes
+                {
+                    scrapInputLocation = this.getScrapAccount(prodBOM);
+
+                    inventDim = prodBOM.inventDim();
+
+                    inventDim.wMSLocationId = scrapInputLocation;
+                    inventDim = InventDim::findOrCreate(inventDim);
+
+                    inventDimId = inventDim.inventDimId;
+
+                    this.createInventJournalTable();
+                    this.createInventJournalTrans(prodBOM.ItemId,inventDimId, prodBOM.AVAScrapWeight);
+                }
+
+                if (inventJournalTable && lineNum)
+                {
+                    inventJournalTable.selectForUpdate(true);
+                    inventJournalTable.NumOfLines = lineNum;
+                    inventJournalTable.update();
+
+                    inventNonConformanceTable.selectForUpdate(true);
+                    inventNonConformanceTable.AVAJournalId = journalId;
+                    inventNonConformanceTable.update();
+                }
+            }
+           
+            ttscommit;
+        }
+        catch (Exception::Deadlock)
+        {
+            retry;
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runsImpersonated</Name>
+				<Source><![CDATA[
+    public boolean runsImpersonated()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVACreateNonConformanceMovementJournal construct()
+    {
+        return new AVACreateNonConformanceMovementJournal();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>description</Name>
+				<Source><![CDATA[
+    // Here goes a description of the class
+    static ClassDescription description()
+    {
+        return "@AVAExtensions:CreateMovementJournal";
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    static void main(Args args)
+    {
+        AVACreateNonConformanceMovementJournal    createNonConformanceMovementJournal;
+        InventNonConformanceTable                 inventNonConformanceTable;
+        ;
+        createNonConformanceMovementJournal = AVACreateNonConformanceMovementJournal::construct();
+
+        if (args && args.dataset() == tableNum(InventNonConformanceTable))
+        {
+            inventNonConformanceTable = args.record();
+            createNonConformanceMovementJournal.parmInventNonConformanceTable(inventNonConformanceTable);
+            
+            if (createNonConformanceMovementJournal.prompt())
+            {
+                createNonConformanceMovementJournal.runOperation();
+            }
+            
+            FormDataUtil::getFormDataSource(inventNonConformanceTable).research(true);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canRunInNewSession</Name>
+				<Source><![CDATA[
+    protected boolean canRunInNewSession()
+    {
+        return false;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

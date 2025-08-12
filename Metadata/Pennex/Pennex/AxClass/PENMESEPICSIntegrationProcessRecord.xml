@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENMESEPICSIntegrationProcessRecord</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// This class holds the logic to re-process the failed staging table records and update the status to Queued.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 44627: EPICS Integration dated 16/05/2024
+/// </remarks>
+public final class PENMESEPICSIntegrationProcessRecord
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process the inbound staging records to update the status to Queued.
+    /// </summary>
+    /// <param name = "args">args</param>
+    static void main(Args args)
+    {
+        PENMESEPICSIntegrationInbound       inbound;
+        MultiSelectionContext               selectionContext;
+        PENMESEPICSIntegrationProcessRecord processRecords = new PENMESEPICSIntegrationProcessRecord();
+
+        Dialogbutton dialogButton = box::yesNo("@PEN:ConfirmProcessRecord", dialogButton::Yes);
+
+        if (dialogButton == dialogButton::Yes)
+        {
+            selectionContext = args.multiSelectionContext();
+
+            if (selectionContext && selectionContext.getFirst())
+            {
+                for (inbound = selectionContext.getFirst(); inbound; inbound = selectionContext.getNext())
+                {
+                    processRecords.processIntegrationInboundRecords(inbound);
+                }
+            }
+            else
+            {
+                inbound = args.record();
+                processRecords.processIntegrationInboundRecords(inbound);
+            }
+        }
+        else if (dialogButton == dialogButton::No)
+        {
+            info("@PEN:ProcessRecord");
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processIntegrationInboundRecords</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Processes the failed inbound staging table records and update the status to Queued.
+    /// </summary>
+    /// <param name = "_inbound"> StagingInbound </param>
+    private void processIntegrationInboundRecords(PENMESEPICSIntegrationInbound   _inbound)
+    {
+        PENMESEPICSIntegrationInbound   inboundStaging;
+
+        PENMESEPICSIntegrationHelper helper = new PENMESEPICSIntegrationHelper();
+
+        // Validates the parameter and staging table records
+        boolean validParams = helper.validateStagingRecords(_inbound);
+
+        if (validParams)
+        {
+            select firstonly forupdate inboundStaging
+                where inboundStaging.RecId == _inbound.RecId
+                && inboundStaging.SysMessageState == SysMessageState::Failed; // N Developed by Deepika for Bug 51629 dated 05/09/2024
+
+            ttsbegin;
+            if (inboundStaging)
+            {
+                inboundStaging.InfologMessage = "@PEN:StatusUpdate";
+                inboundStaging.EmailSent = NoYes::No;
+                inboundStaging.EmailInfolog = '';
+                inboundStaging.SysMessageState = SysMessageState::Queued;
+                inboundStaging.update();
+            }
+            ttscommit;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,697 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.EXF_tColumn_ID(1)
+    #define.DimensionAttribute_ID(2)
+    
+    // Data source buffers
+    EXF_tColumn m_EXF_tColumn;
+    DimensionAttribute m_DimensionAttribute;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('EXF_tColumn'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('DimensionAttribute'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(DimensionAttribute _dimensionAttribute, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_dimensionAttribute.isFieldSet(fieldnum(DimensionAttribute,Name)))
+        {
+            return true;
+        }
+        if(_dimensionAttribute.isFieldSet(fieldnum(DimensionAttribute,BackingEntityType)))
+        {
+            return true;
+        }
+        if(_dimensionAttribute.isFieldSet(fieldnum(DimensionAttribute,Type)))
+        {
+            return true;
+        }
+        if(_dimensionAttribute.isFieldSet(fieldnum(DimensionAttribute,RecId)))
+        {
+            return true;
+        }
+        if(_dimensionAttribute.isFieldSet(fieldnum(DimensionAttribute,NameAttribute)))
+        {
+            return true;
+        }
+        if(_dimensionAttribute.isFieldSet(fieldnum(DimensionAttribute,ValueAttribute)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _dimensionAttribute) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, EXF_tColumn _eXF_tColumn)
+    {
+        DimensionAttribute dimensionAttribute_ = _entityCtx.getRuntimeContextByName('DimensionAttribute').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('DimensionAttribute').conflictDetectionInvoked() || dimensionAttribute_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_eXF_tColumn.DimAttributeRecId != dimensionAttribute_.RecId)
+            {
+                _eXF_tColumn.DimAttributeRecId = dimensionAttribute_.RecId;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('EXF_tColumn').getDatabaseOperation();
+        EXF_tColumnEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(EXF_tColumnEntity, DimAttributeRecId)))
+        {
+            if(!this.validateDataSourceField(dataSourceDBOperation, 'EXF_tColumn.DimAttributeRecId', _eXF_tColumn, fieldnum(EXF_tColumn, DimAttributeRecId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [EXF_tColumn].
+            {
+                // handle datasources which are part of extensions and need to be saved before [DimensionAttribute]
+                if(!this.preSaveDataSource(_entityCtx, 'DimensionAttribute'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('DimensionAttribute');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    DimensionAttribute resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        DimensionAttribute dimensionAttribute_ = _dataSourceCtx.getBuffer();
+                        if((dimensionAttribute_.Name) || (dimensionAttribute_.HashKey))
+                        {
+                            container dataSourceKeys = ["Name", "HashKey"];
+                            container resolvedRecordValues = [resolvedRecord.Name, resolvedRecord.HashKey];
+                            container dataSourceConflictingValues = [dimensionAttribute_.Name, dimensionAttribute_.HashKey];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [DimensionAttribute].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [EXF_tColumn]
+            if(!this.preSaveDataSource(_entityCtx, 'EXF_tColumn'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tColumn');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [EXF_tColumn].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [EXF_tColumn]
+            if(!this.preSaveDataSource(_entityCtx, 'EXF_tColumn'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tColumn');
+            // deletes data source [EXF_tColumn].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [EXF_tColumn].
+            {
+                // handle datasources which are part of extensions and need to be saved before [DimensionAttribute]
+                if(!this.preSaveDataSource(_entityCtx, 'DimensionAttribute'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('DimensionAttribute');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [DimensionAttribute].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tColumn _eXF_tColumn, EXF_tColumnEntity _eXF_tColumnEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, AxEDT), _eXF_tColumn, fieldnum(EXF_tColumn, AxEDT), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Code), _eXF_tColumn, fieldnum(EXF_tColumn, Code), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, ColumnGroup), _eXF_tColumn, fieldnum(EXF_tColumn, ColumnGroup), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, ColumnSubgroup), _eXF_tColumn, fieldnum(EXF_tColumn, ColumnSubGroup), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, ColumnType), _eXF_tColumn, fieldnum(EXF_tColumn, ColumnType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, DataType), _eXF_tColumn, fieldnum(EXF_tColumn, DataType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, DescriptionField), _eXF_tColumn, fieldnum(EXF_tColumn, DescriptionField), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, DimAttributeRecId), _eXF_tColumn, fieldnum(EXF_tColumn, DimAttributeRecId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Dimension), _eXF_tColumn, fieldnum(EXF_tColumn, Dimension), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, DocumentDisplayExpr), _eXF_tColumn, fieldnum(EXF_tColumn, DocumentDisplayExpr), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Format), _eXF_tColumn, fieldnum(EXF_tColumn, Format), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, FreeTextLookup), _eXF_tColumn, fieldnum(EXF_tColumn, FreeTextLookup), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, IsFreeText), _eXF_tColumn, fieldnum(EXF_tColumn, IsFreeText), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LabelId), _eXF_tColumn, fieldnum(EXF_tColumn, LabelId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LineCopyExpr), _eXF_tColumn, fieldnum(EXF_tColumn, LineCopyExpr), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LineDisplayExpr), _eXF_tColumn, fieldnum(EXF_tColumn, LineDisplayExpr), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LineEditExpr), _eXF_tColumn, fieldnum(EXF_tColumn, LineEditExpr), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LineType), _eXF_tColumn, fieldnum(EXF_tColumn, LineType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, MapFieldName), _eXF_tColumn, fieldnum(EXF_tColumn, MapFieldName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, SortOrder), _eXF_tColumn, fieldnum(EXF_tColumn, SortOrder), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Source), _eXF_tColumn, fieldnum(EXF_tColumn, Source), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, SourceTableId), _eXF_tColumn, fieldnum(EXF_tColumn, SourceTableId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, SourceTableName), _eXF_tColumn, fieldnum(EXF_tColumn, SourceTableName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, UseAutoCompletion), _eXF_tColumn, fieldnum(EXF_tColumn, UseAutoCompletion), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, IsProjectIntercompany), _eXF_tColumn, fieldnum(EXF_tColumn, IsProjectIntercompany), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, PartialFetchCount), _eXF_tColumn, fieldnum(EXF_tColumn, PartialFetchCount), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _eXF_tColumn, _eXF_tColumnEntity);
+        _eXF_tColumn.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, DimensionAttribute _dimensionAttribute, EXF_tColumnEntity _eXF_tColumnEntity)
+    {
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('LedgerBasic')))
+        {
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, DimensionAttribute_Name), _dimensionAttribute, fieldnum(DimensionAttribute, Name), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, BackingEntityType), _dimensionAttribute, fieldnum(DimensionAttribute, BackingEntityType), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Type), _dimensionAttribute, fieldnum(DimensionAttribute, Type), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, NameAttribute), _dimensionAttribute, fieldnum(DimensionAttribute, NameAttribute), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, ValueAttribute), _dimensionAttribute, fieldnum(DimensionAttribute, ValueAttribute), 1);
+            
+            this.mapToDataSourceExtensions(_dataSourceCtx, _dimensionAttribute, _eXF_tColumnEntity);
+            _dimensionAttribute.trackFieldExternallySet(false);
+        }
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tColumn_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #DimensionAttribute_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tColumn _eXF_tColumn, EXF_tColumnEntity _eXF_tColumnEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, AxEDT), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, AxEDT), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, Code), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Code), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, ColumnGroup), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, ColumnGroup), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, ColumnSubGroup), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, ColumnSubgroup), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, ColumnType), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, ColumnType), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, DataType), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, DataType), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, DescriptionField), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, DescriptionField), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, DimAttributeRecId), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, DimAttributeRecId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, Dimension), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Dimension), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, DocumentDisplayExpr), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, DocumentDisplayExpr), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, Format), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Format), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, FreeTextLookup), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, FreeTextLookup), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, IsFreeText), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, IsFreeText), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, LabelId), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LabelId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, LineCopyExpr), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LineCopyExpr), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, LineDisplayExpr), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LineDisplayExpr), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, LineEditExpr), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LineEditExpr), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, LineType), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LineType), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, MapFieldName), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, MapFieldName), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, SortOrder), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, SortOrder), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, Source), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Source), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, SourceTableId), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, SourceTableId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, SourceTableName), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, SourceTableName), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, UseAutoCompletion), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, UseAutoCompletion), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, IsProjectIntercompany), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, IsProjectIntercompany), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, PartialFetchCount), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, PartialFetchCount), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _eXF_tColumn, _eXF_tColumnEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _eXF_tColumnEntity.fromViewDataSource(_dataSourceCtx.id(), _eXF_tColumn);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, DimensionAttribute _dimensionAttribute, EXF_tColumnEntity _eXF_tColumnEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_dimensionAttribute, fieldnum(DimensionAttribute, Name), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, DimensionAttribute_Name), false);
+        this.mapDataSourceFieldToEntityField(_dimensionAttribute, fieldnum(DimensionAttribute, BackingEntityType), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, BackingEntityType), false);
+        this.mapDataSourceFieldToEntityField(_dimensionAttribute, fieldnum(DimensionAttribute, Type), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Type), false);
+        this.mapDataSourceFieldToEntityField(_dimensionAttribute, fieldnum(DimensionAttribute, RecId), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, RecId1), true);
+        this.mapDataSourceFieldToEntityField(_dimensionAttribute, fieldnum(DimensionAttribute, NameAttribute), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, NameAttribute), false);
+        this.mapDataSourceFieldToEntityField(_dimensionAttribute, fieldnum(DimensionAttribute, ValueAttribute), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, ValueAttribute), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _dimensionAttribute, _eXF_tColumnEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _eXF_tColumnEntity.fromViewDataSource(_dataSourceCtx.id(), _dimensionAttribute);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tColumn_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #DimensionAttribute_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tColumn_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #DimensionAttribute_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(EXF_tColumnEntity _eXF_tColumnEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, AxEDT)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, Code)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, ColumnGroup)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, ColumnSubgroup)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, ColumnType)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, DataType)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, DescriptionField)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, DimAttributeRecId)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, Dimension)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, DocumentDisplayExpr)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, Format)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, FreeTextLookup)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, IsFreeText)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, LabelId)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, LineCopyExpr)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, LineDisplayExpr)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, LineEditExpr)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, LineType)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, MapFieldName)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, SortOrder)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, Source)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, SourceTableId)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, SourceTableName)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, UseAutoCompletion)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, IsProjectIntercompany)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, PartialFetchCount)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_eXF_tColumnEntity, 'EXF_tColumn', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(EXF_tColumnEntity _eXF_tColumnEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, DimensionAttribute_Name)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, BackingEntityType)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, Type)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, RecId1)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, NameAttribute)))
+        {
+            return true;
+        }
+        if(_eXF_tColumnEntity.isFieldSet(fieldnum(EXF_tColumnEntity, ValueAttribute)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_eXF_tColumnEntity, 'DimensionAttribute', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tColumn_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #DimensionAttribute_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, EXF_tColumnEntity _eXF_tColumnEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tColumn _eXF_tColumn)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, AxEDT), 'EXF_tColumnEntity.AxEDT', _eXF_tColumn, fieldnum(EXF_tColumn, AxEDT), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Code), 'EXF_tColumnEntity.Code', _eXF_tColumn, fieldnum(EXF_tColumn, Code), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, ColumnGroup), 'EXF_tColumnEntity.ColumnGroup', _eXF_tColumn, fieldnum(EXF_tColumn, ColumnGroup), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, ColumnSubgroup), 'EXF_tColumnEntity.ColumnSubgroup', _eXF_tColumn, fieldnum(EXF_tColumn, ColumnSubGroup), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, ColumnType), 'EXF_tColumnEntity.ColumnType', _eXF_tColumn, fieldnum(EXF_tColumn, ColumnType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, DataType), 'EXF_tColumnEntity.DataType', _eXF_tColumn, fieldnum(EXF_tColumn, DataType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, DescriptionField), 'EXF_tColumnEntity.DescriptionField', _eXF_tColumn, fieldnum(EXF_tColumn, DescriptionField), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Dimension), 'EXF_tColumnEntity.Dimension', _eXF_tColumn, fieldnum(EXF_tColumn, Dimension), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, DocumentDisplayExpr), 'EXF_tColumnEntity.DocumentDisplayExpr', _eXF_tColumn, fieldnum(EXF_tColumn, DocumentDisplayExpr), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Format), 'EXF_tColumnEntity.Format', _eXF_tColumn, fieldnum(EXF_tColumn, Format), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, FreeTextLookup), 'EXF_tColumnEntity.FreeTextLookup', _eXF_tColumn, fieldnum(EXF_tColumn, FreeTextLookup), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, IsFreeText), 'EXF_tColumnEntity.IsFreeText', _eXF_tColumn, fieldnum(EXF_tColumn, IsFreeText), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LabelId), 'EXF_tColumnEntity.LabelId', _eXF_tColumn, fieldnum(EXF_tColumn, LabelId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LineCopyExpr), 'EXF_tColumnEntity.LineCopyExpr', _eXF_tColumn, fieldnum(EXF_tColumn, LineCopyExpr), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LineDisplayExpr), 'EXF_tColumnEntity.LineDisplayExpr', _eXF_tColumn, fieldnum(EXF_tColumn, LineDisplayExpr), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LineEditExpr), 'EXF_tColumnEntity.LineEditExpr', _eXF_tColumn, fieldnum(EXF_tColumn, LineEditExpr), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, LineType), 'EXF_tColumnEntity.LineType', _eXF_tColumn, fieldnum(EXF_tColumn, LineType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, MapFieldName), 'EXF_tColumnEntity.MapFieldName', _eXF_tColumn, fieldnum(EXF_tColumn, MapFieldName), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, SortOrder), 'EXF_tColumnEntity.SortOrder', _eXF_tColumn, fieldnum(EXF_tColumn, SortOrder), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, Source), 'EXF_tColumnEntity.Source', _eXF_tColumn, fieldnum(EXF_tColumn, Source), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, SourceTableId), 'EXF_tColumnEntity.SourceTableId', _eXF_tColumn, fieldnum(EXF_tColumn, SourceTableId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, SourceTableName), 'EXF_tColumnEntity.SourceTableName', _eXF_tColumn, fieldnum(EXF_tColumn, SourceTableName), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, UseAutoCompletion), 'EXF_tColumnEntity.UseAutoCompletion', _eXF_tColumn, fieldnum(EXF_tColumn, UseAutoCompletion), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, IsProjectIntercompany), 'EXF_tColumnEntity.IsProjectIntercompany', _eXF_tColumn, fieldnum(EXF_tColumn, IsProjectIntercompany), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tColumnEntity, fieldnum(EXF_tColumnEntity, PartialFetchCount), 'EXF_tColumnEntity.PartialFetchCount', _eXF_tColumn, fieldnum(EXF_tColumn, PartialFetchCount), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _eXF_tColumnEntity, _dataSourceCtx, _eXF_tColumn) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tColumn_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tColumn _eXF_tColumn, EXF_tColumn _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, AxEDT), _matchingRecord, fieldnum(EXF_tColumn, AxEDT), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, Code), _matchingRecord, fieldnum(EXF_tColumn, Code), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, ColumnGroup), _matchingRecord, fieldnum(EXF_tColumn, ColumnGroup), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, ColumnSubGroup), _matchingRecord, fieldnum(EXF_tColumn, ColumnSubGroup), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, ColumnType), _matchingRecord, fieldnum(EXF_tColumn, ColumnType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, DataType), _matchingRecord, fieldnum(EXF_tColumn, DataType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, DescriptionField), _matchingRecord, fieldnum(EXF_tColumn, DescriptionField), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, DimAttributeRecId), _matchingRecord, fieldnum(EXF_tColumn, DimAttributeRecId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, Dimension), _matchingRecord, fieldnum(EXF_tColumn, Dimension), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, DocumentDisplayExpr), _matchingRecord, fieldnum(EXF_tColumn, DocumentDisplayExpr), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, Format), _matchingRecord, fieldnum(EXF_tColumn, Format), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, FreeTextLookup), _matchingRecord, fieldnum(EXF_tColumn, FreeTextLookup), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, IsFreeText), _matchingRecord, fieldnum(EXF_tColumn, IsFreeText), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, LabelId), _matchingRecord, fieldnum(EXF_tColumn, LabelId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, LineCopyExpr), _matchingRecord, fieldnum(EXF_tColumn, LineCopyExpr), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, LineDisplayExpr), _matchingRecord, fieldnum(EXF_tColumn, LineDisplayExpr), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, LineEditExpr), _matchingRecord, fieldnum(EXF_tColumn, LineEditExpr), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, LineType), _matchingRecord, fieldnum(EXF_tColumn, LineType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, MapFieldName), _matchingRecord, fieldnum(EXF_tColumn, MapFieldName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, SortOrder), _matchingRecord, fieldnum(EXF_tColumn, SortOrder), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, Source), _matchingRecord, fieldnum(EXF_tColumn, Source), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, SourceTableId), _matchingRecord, fieldnum(EXF_tColumn, SourceTableId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, SourceTableName), _matchingRecord, fieldnum(EXF_tColumn, SourceTableName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, UseAutoCompletion), _matchingRecord, fieldnum(EXF_tColumn, UseAutoCompletion), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, IsProjectIntercompany), _matchingRecord, fieldnum(EXF_tColumn, IsProjectIntercompany), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, PartialFetchCount), _matchingRecord, fieldnum(EXF_tColumn, PartialFetchCount), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(EXF_tColumnEntity), _eXF_tColumn, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, DimensionAttribute _dimensionAttribute, DimensionAttribute _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _dimensionAttribute, fieldnum(DimensionAttribute, Name), _matchingRecord, fieldnum(DimensionAttribute, Name), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _dimensionAttribute, fieldnum(DimensionAttribute, BackingEntityType), _matchingRecord, fieldnum(DimensionAttribute, BackingEntityType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _dimensionAttribute, fieldnum(DimensionAttribute, Type), _matchingRecord, fieldnum(DimensionAttribute, Type), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _dimensionAttribute, fieldnum(DimensionAttribute, NameAttribute), _matchingRecord, fieldnum(DimensionAttribute, NameAttribute), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _dimensionAttribute, fieldnum(DimensionAttribute, ValueAttribute), _matchingRecord, fieldnum(DimensionAttribute, ValueAttribute), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(EXF_tColumnEntity), _dimensionAttribute, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tColumn_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #DimensionAttribute_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('LedgerBasic')))
+        {
+            if(this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord(), 'LedgerBasic'))
+            {
+                // Outer joined data source configuration key is disabled and fields mapped to this data source are set
+                throw error(strfmt("@ApplicationPlatform:DataEntityDataSourceConfigKeyDisabled",'DimensionAttribute','LedgerBasic'));
+            }
+        }
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #DimensionAttribute_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS2(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'EXF_tColumn', m_EXF_tColumn, this.getDataSourceId('EXF_tColumn'), this.getDataSourceRuntimeId('EXF_tColumn'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'DimensionAttribute', m_DimensionAttribute, this.getDataSourceId('DimensionAttribute'), this.getDataSourceRuntimeId('DimensionAttribute'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS2(DimensionAttribute _originalRecord, DimensionAttribute _updatedRecord)
+    {
+        if (_originalRecord.Name != _updatedRecord.Name)
+        {
+            return true;
+        }
+        if (_originalRecord.BackingEntityType != _updatedRecord.BackingEntityType)
+        {
+            return true;
+        }
+        if (_originalRecord.Type != _updatedRecord.Type)
+        {
+            return true;
+        }
+        if (_originalRecord.NameAttribute != _updatedRecord.NameAttribute)
+        {
+            return true;
+        }
+        if (_originalRecord.ValueAttribute != _updatedRecord.ValueAttribute)
+        {
+            return true;
+        }
+        return false;
+    }
+    private EXF_tColumn LookForUniqueKeyMatch_DS1(EXF_tColumnEntity _eXF_tColumnEntity, EXF_tColumn _eXF_tColumn)
+    {
+        EXF_tColumn eXF_tColumn_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                eXF_tColumn_
+        where
+            eXF_tColumn_.Code == _eXF_tColumn.Code
+        ;
+        
+        if (eXF_tColumn_)
+        {
+            return eXF_tColumn_;
+        }
+        
+        return eXF_tColumn_;
+    }
+    private DimensionAttribute LookForUniqueKeyMatch_DS2(EXF_tColumnEntity _eXF_tColumnEntity, DimensionAttribute _dimensionAttribute)
+    {
+        DimensionAttribute dimensionAttribute_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        dimensionAttribute_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                Name, BackingEntityType, Type, RecId, NameAttribute, ValueAttribute
+            from
+                dimensionAttribute_
+        where
+            dimensionAttribute_.Name == _dimensionAttribute.Name
+        ;
+        
+        if (dimensionAttribute_)
+        {
+            return dimensionAttribute_;
+        }
+        
+        return dimensionAttribute_;
+    }
+
+}
+

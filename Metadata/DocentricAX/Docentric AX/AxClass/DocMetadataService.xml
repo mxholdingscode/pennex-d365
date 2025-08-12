@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocMetadataService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using Microsoft.Dynamics.ApplicationPlatform.Environment;
+using Microsoft.Dynamics.AX.Metadata.Kernel;
+using Microsoft.Dynamics.AX.Metadata.MetaModel;
+using Microsoft.Dynamics.AX.Metadata.Service;
+using Docentric.AX.Dynamics.Metadata;
+using Docentric.AX.Dynamics.Metadata.Model;
+using Docentric.AX.Framework.Collections;
+
+/// <summary>
+/// X++ implementation of the IDocMetadataService interface with methods to retrieve metadata and label file information related to the Dynamics 365 for Finance and Operations (D365FO) model store.
+/// </summary>
+public final class DocMetadataService implements IDocMetadataService
+{ 
+    private IMetaModelService metaModelService;
+    private IApplicationEnvironment applicationEnvironment;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>new</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DocMetadataService"/> class.
+    /// </summary>
+    protected void new()
+    {
+        // Get the metadata service for further querying
+        metaModelService = new MetaModelServiceFactory().Create(Accessor::MetadataProvider);
+        // Get the environment factory to read AOS node settings
+        applicationEnvironment = EnvironmentFactory::GetApplicationEnvironment();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Constructs a new instance of the <see cref="DocMetadataService"/> class using the protected constructor.
+    /// This static method provides a controlled way of instantiating objects of this class.
+    /// </summary>
+    /// <returns>
+    /// An instance of <see cref="DocMetadataService"/>.
+    /// </returns>
+    public static DocMetadataService construct()
+    {
+        return new DocMetadataService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetEnvironmentPackagesLocalFolder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the local folder path where the AOS (Application Object Server) packages are stored.
+    /// This folder typically contains the package structure of models and associated files used by D365FO.
+    /// </summary>
+    /// <returns>
+    /// A string representing the full local path to the AOS packages folder (e.g., "C:\\AOSService\\PackagesLocalDirectory").
+    /// </returns>
+    public str GetEnvironmentPackagesLocalFolder()
+    {
+        // Get the environment packages local folder
+        return applicationEnvironment.Aos.MetadataDirectory;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getLabelFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Retrieves detailed information about a specified label file.
+    /// The label file is identified by its name, and the method returns a DocLabelFile object containing its metadata and properties.
+    /// </summary>
+    /// <param name="labelFile">
+    /// The name of the label file to retrieve (e.g., "FieldServiceIntegrationLabels.es-CR").
+    /// </param>
+    /// <returns>
+    /// A DocLabelFile object that contains metadata and information about the specified label file.
+    /// </returns>
+    public Docentric.AX.Dynamics.Metadata.Model.DocLabelFile getLabelFile(str labelFile)
+    {
+        // Get D365FO label file details
+        AxLabelFile axLabelFile = metaModelService.GetLabelFile(labelFile);
+
+        // return the DocLabelFile DTO
+        return new Docentric.AX.Dynamics.Metadata.Model.DocLabelFile(axLabelFile.Name,
+            axLabelFile.Language,
+            axLabelFile.LabelFileId,
+            axLabelFile.LabelContentFileName,
+            axLabelFile.RelativeUriInModelStore,
+            axLabelFile.IsObsolete == Microsoft.Dynamics.AX.Metadata.Core.MetaModel.NoYes::Yes,
+            axLabelFile.Tags);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getLabelFiles</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Retrieves a list of label files associated with the specified model.
+    /// Each label file contains translations and user interface texts specific to the model.
+    /// </summary>
+    /// <param name="modelName">
+    /// The name of the model for which to retrieve the label files (e.g., "FieldServiceIntegration").
+    /// </param>
+    /// <returns>
+    /// A list of label file names as strings, where each name corresponds to a label file in the specified model.
+    /// </returns>
+    public DocStringCollection getLabelFiles(str modelName)
+    {   
+        // Initialize collection to hold label file names
+        DocStringCollection result = new DocStringCollection();
+
+        // Get a list of all label files
+        var modelLabelFiles = metaModelService.MetadataProvider.LabelFiles.ListObjectsForModel(modelName);
+
+        // Get the enumerator for the collection
+        var modelLabelFilesEnumerator = modelLabelFiles.GetEnumerator();
+              
+        // Iterate through the modelLabelFilesEnumerator using the enumerator
+        while (modelLabelFilesEnumerator.MoveNext())
+        {
+            // Get the label file name and add it to the DocStringCollection
+            result.add(modelLabelFilesEnumerator.Current);
+        }
+
+        return result;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getModels</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Retrieves the list of models available in the current D365FO environment.
+    /// Models represent distinct components or modules within a D365FO implementation.
+    /// </summary>
+    /// <returns>
+    /// A list of model names as strings, where each name represents a model defined in the D365FO environment.
+    /// </returns>
+    public DocModelCollection getModels()
+    {
+        // Initialize collection to hold model names
+        DocModelCollection result = new DocModelCollection();
+
+        // Fetch all models in the current environment
+        var models = metaModelService.GetModels();
+
+        // Get the enumerator for the collection
+        var modelsEnumerator = models.GetEnumerator();
+
+        // Iterate through the ModelInfoCollection using the enumerator
+        while (modelsEnumerator.MoveNext())
+        {
+            // Get current model information from the metadata service
+            ModelInfo model = modelsEnumerator.Current;
+
+            // Create the model details (DocModel) DTO
+            DocModel docModel = new DocModel(model.Id, 
+                model.SolutionId, 
+                model.Name, 
+                model.DisplayName, 
+                model.Description, 
+                model.Module, 
+                model.Publisher,
+                model.Disabled, 
+                model.IsVersionSpecified, 
+                model.VersionMajor, 
+                model.VersionMinor, 
+                model.VersionBuild, 
+                model.VersionRevision);
+            
+            // Add to DocModelCollection
+            result.Add(docModel);
+        }
+
+        return result;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

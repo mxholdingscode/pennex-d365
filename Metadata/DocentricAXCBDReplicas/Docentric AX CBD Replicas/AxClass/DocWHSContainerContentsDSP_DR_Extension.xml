@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocWHSContainerContentsDSP_DR_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of <c>DocWHSContainerContentsDSP</c> class.
+/// </summary>
+[ExtensionOf(classStr(DocWHSContainerContentsDSP))]
+final class DocWHSContainerContentsDSP_DR_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overriding report run settings in case of running CBD replicas to fill the missing custom-placeholders
+    /// </summary>
+    /// <param name="_reportRunContext">Report run context.</param>
+    /// <param name="_replaceStandardPlaceholders">Should be standard placeholders replaced.</param>
+    /// <returns> DocPlaceholderManager instance to enable replacing of custom placeholders, if the method is overridden.</returns>
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders)
+    {
+        if (_reportRunContext.isCbdDataSourceGenMode())
+        {
+            // This is a query based report, so we need to run the query first
+            MapEnumerator enumerator = this.getSrsReportDataContract().parmQueryContracts().getEnumerator();
+            while (enumerator.moveNext())
+            {
+                Query query = enumerator.currentValue();
+
+                //-- Execute query.
+                QueryRun queryRun = new QueryRun(query);
+                while (queryRun.next())
+                {
+                    WHSContainerTable whsContainerTableRecord = queryRun.get(tableNum(WHSContainerTable));
+                    if (whsContainerTableRecord != null)
+                    {
+                        if (this.placeholderContainerId != whsContainerTableRecord.ContainerId)
+                        {
+                            // Check if there is more than one Container Id.
+                            this.isMultipleContainerIds = this.placeholderContainerId == '' ? false : true;
+                            this.placeholderContainerId = whsContainerTableRecord.ContainerId;
+                        }
+
+                        if (this.placeholderShipmentId != whsContainerTableRecord.ShipmentId)
+                        {
+                            // Check if there is more than one Shipment Id.
+                            this.isMultipleShipmentIds = this.placeholderShipmentId == '' ? false : true;
+                            this.placeholderShipmentId = whsContainerTableRecord.ShipmentId;
+                        }
+
+                    }
+
+                    WHSShipmentTable whsShipmentTableRecord = queryRun.get(tableNum(WHSShipmentTable));
+                    if (whsShipmentTableRecord != null)
+                    {
+                        if (this.placeholderAccountNum != whsShipmentTableRecord.AccountNum)
+                        {
+                            // Check if there is more than one Account number.
+                            this.isMultipleAccountNums = this.placeholderAccountNum == '' ? false : true;
+                            this.placeholderAccountNum = whsShipmentTableRecord.AccountNum;
+                        }
+
+                        if (this.placeholderOrderNum != whsShipmentTableRecord.OrderNum)
+                        {
+                            this.isMultipleOrderNums = this.placeholderOrderNum == '' ? false : true;
+                            this.placeholderOrderNum = whsShipmentTableRecord.OrderNum;
+                        }
+
+                        // Check if this is the inbound load direction (inbound = purchase, outbound = sales)
+                        // Note that this report is printed only for the outbound process.
+                        this.isInbound = whsShipmentTableRecord.LoadDirection == WHSLoadDirection::Inbound ? true : false;
+                    }
+
+                    // If we have multiple of everything then there is no need to read any more records.
+                    if (this.isMultipleContainerIds && this.isMultipleShipmentIds && this.isMultipleAccountNums && this.isMultipleOrderNums)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+        DocPlaceholderManager placeholderManager = next overrideReportRunSettings(_reportRunContext, _replaceStandardPlaceholders);
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

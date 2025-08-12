@@ -1,0 +1,536 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.TCOutboundSettings_ID(1)
+    #define.AppServerList_ID(2)
+    
+    // Data source buffers
+    TCOutboundSettings m_TCOutboundSettings;
+    TCAppServerList m_AppServerList;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('TCOutboundSettings'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('AppServerList'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(TCAppServerList _appServerList, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_appServerList.isFieldSet(fieldnum(TCAppServerList,Name)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _appServerList) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, TCOutboundSettings _tCOutboundSettings)
+    {
+        TCAppServerList appServerList_ = _entityCtx.getRuntimeContextByName('AppServerList').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('AppServerList').conflictDetectionInvoked() || appServerList_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_tCOutboundSettings.AppServerID != appServerList_.RecId)
+            {
+                _tCOutboundSettings.AppServerID = appServerList_.RecId;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('TCOutboundSettings').getDatabaseOperation();
+        TCOutboundSettingsEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(TCOutboundSettingsEntity, AppServerID)))
+        {
+            if(!this.validateDataSourceFieldInCompanyContext(_entityCtx.getRuntimeContextByName('TCOutboundSettings'), _entityCtx.getRuntimeContextByName('AppServerList'), dataSourceDBOperation, 'TCOutboundSettings.AppServerID', _tCOutboundSettings, fieldnum(TCOutboundSettings, AppServerID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [TCOutboundSettings].
+            {
+                // handle datasources which are part of extensions and need to be saved before [AppServerList]
+                if(!this.preSaveDataSource(_entityCtx, 'AppServerList'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('AppServerList');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    TCAppServerList resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        TCAppServerList appServerList_ = _dataSourceCtx.getBuffer();
+                        if((appServerList_.AppServerGUID) || (appServerList_.Name))
+                        {
+                            container dataSourceKeys = ["AppServerGUID", "Name"];
+                            container resolvedRecordValues = [resolvedRecord.AppServerGUID, resolvedRecord.Name];
+                            container dataSourceConflictingValues = [appServerList_.AppServerGUID, appServerList_.Name];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [AppServerList].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [TCOutboundSettings]
+            if(!this.preSaveDataSource(_entityCtx, 'TCOutboundSettings'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCOutboundSettings');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [TCOutboundSettings].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [TCOutboundSettings]
+            if(!this.preSaveDataSource(_entityCtx, 'TCOutboundSettings'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCOutboundSettings');
+            // deletes data source [TCOutboundSettings].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [TCOutboundSettings].
+            {
+                // handle datasources which are part of extensions and need to be saved before [AppServerList]
+                if(!this.preSaveDataSource(_entityCtx, 'AppServerList'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('AppServerList');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [AppServerList].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCOutboundSettings _tCOutboundSettings, TCOutboundSettingsEntity _tCOutboundSettingsEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, AppServerID), _tCOutboundSettings, fieldnum(TCOutboundSettings, AppServerID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, AppServerIDSpecified), _tCOutboundSettings, fieldnum(TCOutboundSettings, AppServerIDSpecified), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, AutoCompleteACK), _tCOutboundSettings, fieldnum(TCOutboundSettings, AutoCompleteACK), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, AutoCreateACK), _tCOutboundSettings, fieldnum(TCOutboundSettings, AutoCreateACK), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, CompanyID), _tCOutboundSettings, fieldnum(TCOutboundSettings, CompanyID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, CreateACKs), _tCOutboundSettings, fieldnum(TCOutboundSettings, CreateACKs), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, CustomerID), _tCOutboundSettings, fieldnum(TCOutboundSettings, CustomerID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, DepartmentNumber), _tCOutboundSettings, fieldnum(TCOutboundSettings, DepartmentNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, DepartmentNumberSpecified), _tCOutboundSettings, fieldnum(TCOutboundSettings, DepartmentNumberSpecified), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, RemitToID), _tCOutboundSettings, fieldnum(TCOutboundSettings, RemitToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, RemitToIDSpecified), _tCOutboundSettings, fieldnum(TCOutboundSettings, RemitToIDSpecified), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, SystemID), _tCOutboundSettings, fieldnum(TCOutboundSettings, SystemID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, VendorNumber), _tCOutboundSettings, fieldnum(TCOutboundSettings, VendorNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, VendorNumberSpecified), _tCOutboundSettings, fieldnum(TCOutboundSettings, VendorNumberSpecified), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, XRefLevel), _tCOutboundSettings, fieldnum(TCOutboundSettings, XRefLevel), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, ManualACKOption), _tCOutboundSettings, fieldnum(TCOutboundSettings, ManualACKOption), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, HandEnteredOrdACKOption), _tCOutboundSettings, fieldnum(TCOutboundSettings, HandEnteredOrdACKOption), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _tCOutboundSettings, _tCOutboundSettingsEntity);
+        _tCOutboundSettings.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _appServerList, TCOutboundSettingsEntity _tCOutboundSettingsEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, AppServerList_Name), _appServerList, fieldnum(TCAppServerList, Name), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _appServerList, _tCOutboundSettingsEntity);
+        _appServerList.trackFieldExternallySet(false);
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCOutboundSettings_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #AppServerList_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCOutboundSettings _tCOutboundSettings, TCOutboundSettingsEntity _tCOutboundSettingsEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, AppServerID), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, AppServerID), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, AppServerIDSpecified), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, AppServerIDSpecified), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, AutoCompleteACK), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, AutoCompleteACK), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, AutoCreateACK), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, AutoCreateACK), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, CompanyID), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, CompanyID), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, CreateACKs), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, CreateACKs), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, CustomerID), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, CustomerID), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, DepartmentNumber), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, DepartmentNumber), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, DepartmentNumberSpecified), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, DepartmentNumberSpecified), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, RemitToID), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, RemitToID), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, RemitToIDSpecified), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, RemitToIDSpecified), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, SystemID), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, SystemID), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, VendorNumber), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, VendorNumber), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, VendorNumberSpecified), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, VendorNumberSpecified), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, XRefLevel), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, XRefLevel), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, ManualACKOption), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, ManualACKOption), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundSettings, fieldnum(TCOutboundSettings, HandEnteredOrdACKOption), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, HandEnteredOrdACKOption), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _tCOutboundSettings, _tCOutboundSettingsEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCOutboundSettingsEntity.fromViewDataSource(_dataSourceCtx.id(), _tCOutboundSettings);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _appServerList, TCOutboundSettingsEntity _tCOutboundSettingsEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_appServerList, fieldnum(TCAppServerList, Name), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, AppServerList_Name), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _appServerList, _tCOutboundSettingsEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCOutboundSettingsEntity.fromViewDataSource(_dataSourceCtx.id(), _appServerList);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCOutboundSettings_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #AppServerList_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCOutboundSettings_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #AppServerList_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(TCOutboundSettingsEntity _tCOutboundSettingsEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, AppServerID)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, AppServerIDSpecified)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, AutoCompleteACK)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, AutoCreateACK)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, CompanyID)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, CreateACKs)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, CustomerID)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, DepartmentNumber)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, DepartmentNumberSpecified)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, RemitToID)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, RemitToIDSpecified)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, SystemID)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, VendorNumber)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, VendorNumberSpecified)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, XRefLevel)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, ManualACKOption)))
+        {
+            return true;
+        }
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, HandEnteredOrdACKOption)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCOutboundSettingsEntity, 'TCOutboundSettings', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(TCOutboundSettingsEntity _tCOutboundSettingsEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCOutboundSettingsEntity.isFieldSet(fieldnum(TCOutboundSettingsEntity, AppServerList_Name)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCOutboundSettingsEntity, 'AppServerList', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCOutboundSettings_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #AppServerList_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, TCOutboundSettingsEntity _tCOutboundSettingsEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCOutboundSettings _tCOutboundSettings)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, AppServerIDSpecified), 'TCOutboundSettingsEntity.AppServerIDSpecified', _tCOutboundSettings, fieldnum(TCOutboundSettings, AppServerIDSpecified), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, AutoCompleteACK), 'TCOutboundSettingsEntity.AutoCompleteACK', _tCOutboundSettings, fieldnum(TCOutboundSettings, AutoCompleteACK), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, AutoCreateACK), 'TCOutboundSettingsEntity.AutoCreateACK', _tCOutboundSettings, fieldnum(TCOutboundSettings, AutoCreateACK), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, CompanyID), 'TCOutboundSettingsEntity.CompanyID', _tCOutboundSettings, fieldnum(TCOutboundSettings, CompanyID), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, CreateACKs), 'TCOutboundSettingsEntity.CreateACKs', _tCOutboundSettings, fieldnum(TCOutboundSettings, CreateACKs), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, CustomerID), 'TCOutboundSettingsEntity.CustomerID', _tCOutboundSettings, fieldnum(TCOutboundSettings, CustomerID), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, DepartmentNumber), 'TCOutboundSettingsEntity.DepartmentNumber', _tCOutboundSettings, fieldnum(TCOutboundSettings, DepartmentNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, DepartmentNumberSpecified), 'TCOutboundSettingsEntity.DepartmentNumberSpecified', _tCOutboundSettings, fieldnum(TCOutboundSettings, DepartmentNumberSpecified), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, RemitToID), 'TCOutboundSettingsEntity.RemitToID', _tCOutboundSettings, fieldnum(TCOutboundSettings, RemitToID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, RemitToIDSpecified), 'TCOutboundSettingsEntity.RemitToIDSpecified', _tCOutboundSettings, fieldnum(TCOutboundSettings, RemitToIDSpecified), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, SystemID), 'TCOutboundSettingsEntity.SystemID', _tCOutboundSettings, fieldnum(TCOutboundSettings, SystemID), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, VendorNumber), 'TCOutboundSettingsEntity.VendorNumber', _tCOutboundSettings, fieldnum(TCOutboundSettings, VendorNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, VendorNumberSpecified), 'TCOutboundSettingsEntity.VendorNumberSpecified', _tCOutboundSettings, fieldnum(TCOutboundSettings, VendorNumberSpecified), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, XRefLevel), 'TCOutboundSettingsEntity.XRefLevel', _tCOutboundSettings, fieldnum(TCOutboundSettings, XRefLevel), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, ManualACKOption), 'TCOutboundSettingsEntity.ManualACKOption', _tCOutboundSettings, fieldnum(TCOutboundSettings, ManualACKOption), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundSettingsEntity, fieldnum(TCOutboundSettingsEntity, HandEnteredOrdACKOption), 'TCOutboundSettingsEntity.HandEnteredOrdACKOption', _tCOutboundSettings, fieldnum(TCOutboundSettings, HandEnteredOrdACKOption), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _tCOutboundSettingsEntity, _dataSourceCtx, _tCOutboundSettings) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCOutboundSettings_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCOutboundSettings _tCOutboundSettings, TCOutboundSettings _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, AppServerID), _matchingRecord, fieldnum(TCOutboundSettings, AppServerID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, AppServerIDSpecified), _matchingRecord, fieldnum(TCOutboundSettings, AppServerIDSpecified), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, AutoCompleteACK), _matchingRecord, fieldnum(TCOutboundSettings, AutoCompleteACK), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, AutoCreateACK), _matchingRecord, fieldnum(TCOutboundSettings, AutoCreateACK), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, CompanyID), _matchingRecord, fieldnum(TCOutboundSettings, CompanyID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, CreateACKs), _matchingRecord, fieldnum(TCOutboundSettings, CreateACKs), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, CustomerID), _matchingRecord, fieldnum(TCOutboundSettings, CustomerID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, DepartmentNumber), _matchingRecord, fieldnum(TCOutboundSettings, DepartmentNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, DepartmentNumberSpecified), _matchingRecord, fieldnum(TCOutboundSettings, DepartmentNumberSpecified), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, RemitToID), _matchingRecord, fieldnum(TCOutboundSettings, RemitToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, RemitToIDSpecified), _matchingRecord, fieldnum(TCOutboundSettings, RemitToIDSpecified), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, SystemID), _matchingRecord, fieldnum(TCOutboundSettings, SystemID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, VendorNumber), _matchingRecord, fieldnum(TCOutboundSettings, VendorNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, VendorNumberSpecified), _matchingRecord, fieldnum(TCOutboundSettings, VendorNumberSpecified), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, XRefLevel), _matchingRecord, fieldnum(TCOutboundSettings, XRefLevel), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, ManualACKOption), _matchingRecord, fieldnum(TCOutboundSettings, ManualACKOption), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundSettings, fieldnum(TCOutboundSettings, HandEnteredOrdACKOption), _matchingRecord, fieldnum(TCOutboundSettings, HandEnteredOrdACKOption), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCOutboundSettingsEntity), _tCOutboundSettings, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _appServerList, TCAppServerList _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _appServerList, fieldnum(TCAppServerList, Name), _matchingRecord, fieldnum(TCAppServerList, Name), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCOutboundSettingsEntity), _appServerList, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCOutboundSettings_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #AppServerList_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'TCOutboundSettings', m_TCOutboundSettings, this.getDataSourceId('TCOutboundSettings'), this.getDataSourceRuntimeId('TCOutboundSettings'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'AppServerList', m_AppServerList, this.getDataSourceId('AppServerList'), this.getDataSourceRuntimeId('AppServerList'), true/* optional */, true/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private TCOutboundSettings LookForUniqueKeyMatch_DS1(TCOutboundSettingsEntity _tCOutboundSettingsEntity, TCOutboundSettings _tCOutboundSettings)
+    {
+        TCOutboundSettings tCOutboundSettings_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                tCOutboundSettings_
+        where
+            tCOutboundSettings_.CustomerID == _tCOutboundSettings.CustomerID && tCOutboundSettings_.CompanyID == _tCOutboundSettings.CompanyID && tCOutboundSettings_.SystemID == _tCOutboundSettings.SystemID
+        ;
+        
+        if (tCOutboundSettings_)
+        {
+            return tCOutboundSettings_;
+        }
+        
+        select
+            forUpdate
+            firstOnly
+                tCOutboundSettings_
+        where
+            tCOutboundSettings_.XRefLevel == _tCOutboundSettings.XRefLevel && tCOutboundSettings_.CustomerID == _tCOutboundSettings.CustomerID && tCOutboundSettings_.CompanyID == _tCOutboundSettings.CompanyID && tCOutboundSettings_.SystemID == _tCOutboundSettings.SystemID
+        ;
+        
+        if (tCOutboundSettings_)
+        {
+            return tCOutboundSettings_;
+        }
+        
+        return tCOutboundSettings_;
+    }
+    private TCAppServerList LookForUniqueKeyMatch_DS2(TCOutboundSettingsEntity _tCOutboundSettingsEntity, TCAppServerList _appServerList)
+    {
+        TCAppServerList tCAppServerList_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        tCAppServerList_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                Name, RecId
+            from
+                tCAppServerList_
+        where
+            tCAppServerList_.Name == _appServerList.Name
+        ;
+        
+        if (tCAppServerList_)
+        {
+            return tCAppServerList_;
+        }
+        
+        return tCAppServerList_;
+    }
+
+}
+

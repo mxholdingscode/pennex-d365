@@ -1,0 +1,266 @@
+<!-- Module-AR -->
+<!-- Function-OrderChange -->
+<!-- SubFunction-Order -->
+<ns0:Workflow1 x:Name="InboundOrderChangeWF" ProcessLevel="PreProcess" PreSplitItemSearchPerformed="False" KeepGoing="Continue"
+			   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/workflow"
+			   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+			   xmlns:ns0="clr-namespace:TCLibraryARWorkFlow.POC;Assembly=TCLibraryARWorkFlow">
+  <ns0:Workflow1.LocalService>
+    <ns0:InboundOrderChangeWFService />
+  </ns0:Workflow1.LocalService>
+  <ns0:Workflow1.OrderChange>
+    <ns0:InboundOrderChange ErrMsgDictionary="{x:Null}" GetERPUtilityObjectCallBack="{x:Null}" CustomerTradeDiscountCallBack="{x:Null}" ValidERPSalespersonIDCallBack="{x:Null}" DuplicatePOCallBack="{x:Null}" ItemDimensionIDCallBack="{x:Null}" UpdateSalesOrderReqReceiptDateCallBack="{x:Null}" ValidShipFromSiteCallBack="{x:Null}" StoppedItemCallBack="{x:Null}" ValidErpItemCodeCallBack="{x:Null}" MarkOrderChangeCompleteCallBack="{x:Null}" UpdateSalesLineQuantityOrderedCallBack="{x:Null}" GetERPConnectionCallBack="{x:Null}" GetPriceComparisonToleranceCallBack="{x:Null}" InboundMailItem="{x:Null}" StopOrderDueToDeliveryTermsCallBack="{x:Null}" IsPOCTransAlreadyProcessedCallBack="{x:Null}" UpdateSalesLineReqReceiptDateCallBack="{x:Null}" UpdateOrderChangeHeaderDocValuesCallBack="{x:Null}" ItemMaxOrderQtyCallBack="{x:Null}" MatchCashDiscountCallBack="{x:Null}" UpdateSalesOrderDeadlineDateCallBack="{x:Null}" StoppedCustomerCallBack="{x:Null}" MatchPaymentTermsCallBack="{x:Null}" MarkLineChangeCompleteCallBack="{x:Null}" AddressCodeLookupCallBack="{x:Null}" CancelSalesLineCallBack="{x:Null}" UmConversionScheduleLookupCallBack="{x:Null}" AddSalesLineCallBack="{x:Null}" UpdateSalesOrderReqShipDateCallBack="{x:Null}" CancelSalesOrderCallBack="{x:Null}" ItemMinOrderQtyCallBack="{x:Null}" InvoiceAccountCallBack="{x:Null}" UpdateSalesOrderDueDateCallBack="{x:Null}" ValidOrderNumSeqCodeCallBack="{x:Null}" FindSalesOrderByCustPONumberCallBack="{x:Null}" XOMLWorkflow="{x:Null}" UpdateSalesLineReqShipDateCallBack="{x:Null}" ItemPriceCallBack="{x:Null}" CreateERPAddressCallBack="{x:Null}">
+      <ns0:InboundOrderChange.StoresToProcess>
+        <x:Array Type="{x:Type p7:String}" xmlns:p7="clr-namespace:System;Assembly=mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+      </ns0:InboundOrderChange.StoresToProcess>
+    </ns0:InboundOrderChange>
+  </ns0:Workflow1.OrderChange>
+  <ns0:GetInOrdChngMsgServiceActivity x:Name="GetMsgService1" MessageService="{ActivityBind InboundOrderChangeWF,Path=LocalService}" />
+  <CodeActivity x:Name="StartMsg" ExecuteCode="{ActivityBind InboundOrderChangeWF,Path=LogStartMessage}" />
+  <ReplicatorActivity InitialChildData="{ActivityBind InboundOrderChangeWF,Path=OrderChange.InboundMailItem.EDI_Message.MessageArray}" x:Name="MessageLoop" ChildInitialized="{ActivityBind InboundOrderChangeWF,Path=MessageLoop_ChildInitialized}" Description="Primary Message processing loop." ExecutionType="Sequence">
+    <ns0:MessageLoopIterationActivity BaseOrderChangeKeepGoing="{ActivityBind InboundOrderChangeWF,Path=KeepGoing}" x:Name="MessageLoopIteration" Description="Processes a single Order Change" KeepGoing="Continue" EdiMessage="{x:Null}">
+      <IfElseActivity x:Name="ifElseActivity15">
+        <IfElseBranchActivity x:Name="ifShouldProcessMessage">
+          <IfElseBranchActivity.Condition>
+            <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=ShouldProcessMessage}" />
+          </IfElseBranchActivity.Condition>
+          <IfElseActivity x:Name="ifElseActivity1">
+            <IfElseBranchActivity x:Name="ifShouldPerformAction">
+              <IfElseBranchActivity.Condition>
+                <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=ShouldPerformAction}" />
+              </IfElseBranchActivity.Condition>
+              <IfElseActivity x:Name="PerformSpecifiedHeaderAction">
+                <IfElseBranchActivity x:Name="ifIsOrderCancellation">
+                  <IfElseBranchActivity.Condition>
+                    <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=IsOrderCancellation}" />
+                  </IfElseBranchActivity.Condition>
+                  <SequenceActivity x:Name="CancelOrderActivities">
+                    <IfElseActivity x:Name="ifElseActivity12">
+                      <IfElseBranchActivity x:Name="ifElseBranchActivity25">
+                        <IfElseBranchActivity.Condition>
+                          <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=ContinueWorkflow}" />
+                        </IfElseBranchActivity.Condition>
+                        <CodeActivity x:Name="CancelTheOrder" ExecuteCode="{ActivityBind MessageLoopIteration,Path=CancelSalesOrder}" />
+                      </IfElseBranchActivity>
+                      <IfElseBranchActivity x:Name="ifElseBranchActivity26" />
+                    </IfElseActivity>
+                  </SequenceActivity>
+                </IfElseBranchActivity>
+                <IfElseBranchActivity x:Name="ifIsOrderChangeOrReplacement">
+                  <IfElseBranchActivity.Condition>
+                    <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=IsOrderChangeOrReplacement}" />
+                  </IfElseBranchActivity.Condition>
+                  <SequenceActivity x:Name="ChangeOrderActivities">
+                    <IfElseActivity x:Name="ifElseActivity4">
+                      <IfElseBranchActivity x:Name="ifShouldUpdateHdrDates">
+                        <IfElseBranchActivity.Condition>
+                          <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=ShouldUpdateHeaderDates}" />
+                        </IfElseBranchActivity.Condition>
+                        <SequenceActivity x:Name="UpdateDates">
+                          <IfElseActivity Enabled="False" x:Name="ifElseActivity6">
+                            <IfElseBranchActivity x:Name="ifElseBranchActivity13">
+                              <IfElseBranchActivity.Condition>
+                                <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=ContinueWorkflow}" />
+                              </IfElseBranchActivity.Condition>
+                              <CodeActivity x:Name="UpdateOrderCreationDate" ExecuteCode="{ActivityBind MessageLoopIteration,Path=UpdateOrderCreatedDate}" />
+                            </IfElseBranchActivity>
+                            <IfElseBranchActivity x:Name="ifElseBranchActivity14" />
+                          </IfElseActivity>
+                          <IfElseActivity x:Name="ifElseActivity5">
+                            <IfElseBranchActivity x:Name="ifElseBranchActivity11">
+                              <IfElseBranchActivity.Condition>
+                                <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=ContinueWorkflow}" />
+                              </IfElseBranchActivity.Condition>
+                              <CodeActivity x:Name="UpdateOrderRequestedShipDate" ExecuteCode="{ActivityBind MessageLoopIteration,Path=UpdateOrderReqShipDate}" />
+                            </IfElseBranchActivity>
+                            <IfElseBranchActivity x:Name="ifElseBranchActivity12" />
+                          </IfElseActivity>
+                          <IfElseActivity x:Name="ifElseActivity23">
+                            <IfElseBranchActivity x:Name="ifElseBranchActivity45">
+                              <IfElseBranchActivity.Condition>
+                                <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=ContinueWorkflow}" />
+                              </IfElseBranchActivity.Condition>
+                              <CodeActivity x:Name="UpdateOrderRequestedReceiptDate" ExecuteCode="{ActivityBind MessageLoopIteration,Path=UpdateOrderReqReceiptDate}" />
+                            </IfElseBranchActivity>
+                            <IfElseBranchActivity x:Name="ifElseBranchActivity46" />
+                          </IfElseActivity>
+                          <IfElseActivity x:Name="ifElseActivity25">
+                            <IfElseBranchActivity x:Name="ifElseBranchActivity49">
+                              <IfElseBranchActivity.Condition>
+                                <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=ContinueWorkflow}" />
+                              </IfElseBranchActivity.Condition>
+                              <CodeActivity x:Name="UpdateOrderDeadlineDate" ExecuteCode="{ActivityBind MessageLoopIteration,Path=UpdateOrderDeadlineDate}" />
+                            </IfElseBranchActivity>
+                            <IfElseBranchActivity x:Name="ifElseBranchActivity50" />
+                          </IfElseActivity>
+                          <IfElseActivity x:Name="ifElseActivity26">
+                            <IfElseBranchActivity x:Name="ifElseBranchActivity51">
+                              <IfElseBranchActivity.Condition>
+                                <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=ContinueWorkflow}" />
+                              </IfElseBranchActivity.Condition>
+                              <CodeActivity x:Name="UpdateOrderDueDate" ExecuteCode="{ActivityBind MessageLoopIteration,Path=UpdateOrderDueDate}" />
+                            </IfElseBranchActivity>
+                            <IfElseBranchActivity x:Name="ifElseBranchActivity52" />
+                          </IfElseActivity>
+                        </SequenceActivity>
+                      </IfElseBranchActivity>
+                      <IfElseBranchActivity x:Name="ifElseBranchActivity7" />
+                    </IfElseActivity>
+                    <IfElseActivity x:Name="ifElseActivity75">
+                      <IfElseBranchActivity x:Name="ifElseBranchActivity153">
+                        <IfElseBranchActivity.Condition>
+                          <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=ContinueWorkflow}" />
+                        </IfElseBranchActivity.Condition>
+                        <ReplicatorActivity InitialChildData="{ActivityBind MessageLoopIteration,Path=PostMap_LineChanges}" x:Name="ItemLoop" ChildInitialized="{ActivityBind InboundOrderChangeWF,Path=PostMap_ItemLoop_ChildInitialized}" Description="Processes the Items on an Order Change" ExecutionType="Sequence">
+                          <ns0:ItemLoopIterationActivity LineChangeRec="{x:Null}" ThisOrderChangeKeepGoing="{ActivityBind MessageLoopIteration,Path=KeepGoing}" PricingMethod="Default" KeepGoing="Continue" OriginalSalesLine="{x:Null}" EdiMessage="{ActivityBind MessageLoopIteration,Path=EdiMessage}" OrderChangeXRefShipToLocation="{x:Null}" EdiLineChange="{x:Null}" ItemShipToXrefLocationID="{x:Null}" OrderChangeXRefShipMethod="{x:Null}" OriginalSalesOrder="{x:Null}" BaseOrderChangeKeepGoing="{ActivityBind InboundOrderChangeWF,Path=KeepGoing}" x:Name="ItemLoopIteration">
+                            <IfElseActivity x:Name="ifElseActivity2">
+                              <IfElseBranchActivity x:Name="ifShouldPerformLineAction">
+                                <IfElseBranchActivity.Condition>
+                                  <CodeCondition Condition="{ActivityBind ItemLoopIteration,Path=ShouldPerformAction}" />
+                                </IfElseBranchActivity.Condition>
+                                <IfElseActivity x:Name="PerformSpecifiedLineAction">
+                                  <IfElseBranchActivity x:Name="ifQtyIncrease">
+                                    <IfElseBranchActivity.Condition>
+                                      <CodeCondition Condition="{ActivityBind ItemLoopIteration,Path=IsItemQtyIncrease}" />
+                                    </IfElseBranchActivity.Condition>
+                                    <SequenceActivity x:Name="QtyIncreaseActivities">
+                                      <IfElseActivity x:Name="ifElseActivity34">
+                                        <IfElseBranchActivity x:Name="ifElseBranchActivity67">
+                                          <IfElseBranchActivity.Condition>
+                                            <CodeCondition Condition="{ActivityBind ItemLoopIteration,Path=ContinueWorkflow}" />
+                                          </IfElseBranchActivity.Condition>
+                                          <CodeActivity x:Name="IncreaseItemQty" ExecuteCode="{ActivityBind ItemLoopIteration,Path=UpdateSalesLineQty}" />
+                                        </IfElseBranchActivity>
+                                        <IfElseBranchActivity x:Name="ifElseBranchActivity68" />
+                                      </IfElseActivity>
+                                    </SequenceActivity>
+                                  </IfElseBranchActivity>
+                                  <IfElseBranchActivity x:Name="ifQtyDecrease">
+                                    <IfElseBranchActivity.Condition>
+                                      <CodeCondition Condition="{ActivityBind ItemLoopIteration,Path=IsItemQtyDecrease}" />
+                                    </IfElseBranchActivity.Condition>
+                                    <SequenceActivity x:Name="QtyDecreaseActivities">
+                                      <IfElseActivity x:Name="ifElseActivity8">
+                                        <IfElseBranchActivity x:Name="ifElseBranchActivity17">
+                                          <IfElseBranchActivity.Condition>
+                                            <CodeCondition Condition="{ActivityBind ItemLoopIteration,Path=ContinueWorkflow}" />
+                                          </IfElseBranchActivity.Condition>
+                                          <CodeActivity x:Name="DecreaseItemQty" ExecuteCode="{ActivityBind ItemLoopIteration,Path=UpdateSalesLineQty}" />
+                                        </IfElseBranchActivity>
+                                        <IfElseBranchActivity x:Name="ifElseBranchActivity18" />
+                                      </IfElseActivity>
+                                    </SequenceActivity>
+                                  </IfElseBranchActivity>
+                                  <IfElseBranchActivity x:Name="ifAddItem">
+                                    <IfElseBranchActivity.Condition>
+                                      <CodeCondition Condition="{ActivityBind ItemLoopIteration,Path=IsAdditionalItem}" />
+                                    </IfElseBranchActivity.Condition>
+                                    <SequenceActivity x:Name="AddItemActivities">
+                                      <IfElseActivity x:Name="ifElseActivity14">
+                                        <IfElseBranchActivity x:Name="ifElseBranchActivity15">
+                                          <IfElseBranchActivity.Condition>
+                                            <CodeCondition Condition="{ActivityBind ItemLoopIteration,Path=ContinueWorkflow}" />
+                                          </IfElseBranchActivity.Condition>
+                                          <CodeActivity x:Name="AddLineItem" ExecuteCode="{ActivityBind ItemLoopIteration,Path=AddNewSalesLine}" />
+                                        </IfElseBranchActivity>
+                                        <IfElseBranchActivity x:Name="ifElseBranchActivity21" />
+                                      </IfElseActivity>
+                                    </SequenceActivity>
+                                  </IfElseBranchActivity>
+                                  <IfElseBranchActivity x:Name="ifReplaceLineValues">
+                                    <IfElseBranchActivity.Condition>
+                                      <CodeCondition Condition="{ActivityBind ItemLoopIteration,Path=IsItemReplaceAllValues}" />
+                                    </IfElseBranchActivity.Condition>
+                                    <SequenceActivity x:Name="sequenceActivity1">
+                                      <IfElseActivity x:Name="ifElseActivity11">
+                                        <IfElseBranchActivity x:Name="ifElseBranchActivity22">
+                                          <IfElseBranchActivity.Condition>
+                                            <CodeCondition Condition="{ActivityBind ItemLoopIteration,Path=ContinueWorkflow}" />
+                                          </IfElseBranchActivity.Condition>
+                                          <CodeActivity x:Name="UpdateLineValues" ExecuteCode="{ActivityBind ItemLoopIteration,Path=UpdateAllSalesLineValues}" />
+                                        </IfElseBranchActivity>
+                                        <IfElseBranchActivity x:Name="ifElseBranchActivity24" />
+                                      </IfElseActivity>
+                                    </SequenceActivity>
+                                  </IfElseBranchActivity>
+                                  <IfElseBranchActivity x:Name="ifCancelItem">
+                                    <IfElseBranchActivity.Condition>
+                                      <CodeCondition Condition="{ActivityBind ItemLoopIteration,Path=IsItemCancellation}" />
+                                    </IfElseBranchActivity.Condition>
+                                    <SequenceActivity x:Name="CancelItemActivities">
+                                      <IfElseActivity x:Name="ifElseActivity13">
+                                        <IfElseBranchActivity x:Name="ifElseBranchActivity27">
+                                          <IfElseBranchActivity.Condition>
+                                            <CodeCondition Condition="{ActivityBind ItemLoopIteration,Path=ContinueWorkflow}" />
+                                          </IfElseBranchActivity.Condition>
+                                          <CodeActivity x:Name="CancelLineItem" ExecuteCode="{ActivityBind ItemLoopIteration,Path=CancelSalesLine}" />
+                                        </IfElseBranchActivity>
+                                        <IfElseBranchActivity x:Name="ifElseBranchActivity29" />
+                                      </IfElseActivity>
+                                    </SequenceActivity>
+                                  </IfElseBranchActivity>
+                                  <IfElseBranchActivity x:Name="ifElseBranchActivity3" />
+                                </IfElseActivity>
+                              </IfElseBranchActivity>
+                              <IfElseBranchActivity x:Name="ifElseBranchActivity4" />
+                            </IfElseActivity>
+                            <IfElseActivity x:Name="ifElseActivity7">
+                              <IfElseBranchActivity x:Name="ifElseBranchActivity1">
+                                <IfElseBranchActivity.Condition>
+                                  <CodeCondition Condition="{ActivityBind ItemLoopIteration,Path=ContinueWorkflow}" />
+                                </IfElseBranchActivity.Condition>
+                                <CodeActivity x:Name="MarkCompletedLineAction" ExecuteCode="{ActivityBind ItemLoopIteration,Path=MarkLineActionCompleted}" />
+                              </IfElseBranchActivity>
+                              <IfElseBranchActivity x:Name="ifElseBranchActivity8" />
+                            </IfElseActivity>
+                          </ns0:ItemLoopIterationActivity>
+                        </ReplicatorActivity>
+                      </IfElseBranchActivity>
+                      <IfElseBranchActivity x:Name="ifElseBranchActivity154" />
+                    </IfElseActivity>
+                    <IfElseActivity x:Name="ifElseActivity3">
+                      <IfElseBranchActivity x:Name="ifIsOrderReplacement">
+                        <IfElseBranchActivity.Condition>
+                          <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=IsOrderReplacement}" />
+                        </IfElseBranchActivity.Condition>
+                        <IfElseActivity x:Name="ifElseActivity9">
+                          <IfElseBranchActivity x:Name="ifElseBranchActivity19">
+                            <IfElseBranchActivity.Condition>
+                              <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=ContinueWorkflow}" />
+                            </IfElseBranchActivity.Condition>
+                            <CodeActivity x:Name="CancelRemainingOrderLines" ExecuteCode="{ActivityBind MessageLoopIteration,Path=CancelRemainingSalesOrderLines}" />
+                          </IfElseBranchActivity>
+                          <IfElseBranchActivity x:Name="ifElseBranchActivity20" />
+                        </IfElseActivity>
+                      </IfElseBranchActivity>
+                      <IfElseBranchActivity x:Name="ifElseBranchActivity16" />
+                    </IfElseActivity>
+                  </SequenceActivity>
+                </IfElseBranchActivity>
+                <IfElseBranchActivity x:Name="ifElseBranchActivity5" />
+              </IfElseActivity>
+            </IfElseBranchActivity>
+            <IfElseBranchActivity x:Name="ifElseBranchActivity2" />
+          </IfElseActivity>
+          <CodeActivity x:Name="SetUpdatedHeaderValues" ExecuteCode="{ActivityBind MessageLoopIteration,Path=UpdateOrderChangeTotals}" />
+          <IfElseActivity x:Name="ifElseActivity10">
+            <IfElseBranchActivity x:Name="ifElseBranchActivity9">
+              <IfElseBranchActivity.Condition>
+                <CodeCondition Condition="{ActivityBind MessageLoopIteration,Path=ContinueWorkflow}" />
+              </IfElseBranchActivity.Condition>
+              <CodeActivity x:Name="MarkCompletedHdrAction" ExecuteCode="{ActivityBind MessageLoopIteration,Path=MarkOrderActionsCompleted}" />
+            </IfElseBranchActivity>
+            <IfElseBranchActivity x:Name="ifElseBranchActivity10" />
+          </IfElseActivity>
+          <CodeActivity x:Name="PromoteLineErrors" ExecuteCode="{ActivityBind MessageLoopIteration,Path=PromoteLineLevelErrors}" />
+        </IfElseBranchActivity>
+        <IfElseBranchActivity x:Name="ifElseBranchActivity23" />
+      </IfElseActivity>
+    </ns0:MessageLoopIterationActivity>
+  </ReplicatorActivity>
+  <FaultHandlersActivity x:Name="faultHandlersActivity1">
+    <FaultHandlerActivity x:Name="faultHandlerActivity1" FaultType="{x:Type p7:Exception}" xmlns:p7="clr-namespace:System;Assembly=mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+      <CodeActivity x:Name="LogException" ExecuteCode="{ActivityBind InboundOrderChangeWF,Path=LogWFException}" />
+    </FaultHandlerActivity>
+  </FaultHandlersActivity>
+</ns0:Workflow1>

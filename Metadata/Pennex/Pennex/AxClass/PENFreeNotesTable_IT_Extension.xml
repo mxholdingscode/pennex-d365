@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENFreeNotesTable_IT_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// COC of table <c> FreeNotesTable_IT </c>
+/// </summary>
+[ExtensionOf(tableStr(FreeNotesTable_IT))]
+final class PENFreeNotesTable_IT_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>insert</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Wrapping method <c> insert() </c> for populating Line creation sequence
+    /// </summary>
+    public void insert()
+    {
+        #OCCRetryCount
+
+        this.LineCreationSequenceNumber = this.LineCreationSequenceNumber ? this.LineCreationSequenceNumber : this.nextLineCreationSequence();
+
+        try
+        {
+            next insert();
+        }
+        catch (Exception::DuplicateKeyException)
+        {
+            if (xSession::currentRetryCount() >= #RetryNum)
+            {
+                throw Exception::UpdateConflictNotRecovered;
+            }
+            else
+            {
+                this.LineCreationSequenceNumber = this.nextLineCreationSequence();
+                retry;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>nextLineCreationSequence</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Find the next unique LineCreationSequenceNumber.
+    /// </summary>
+    /// <returns>Next unique LineCreationSequenceNumber</returns>
+    public Line nextLineCreationSequence()
+    {
+        Line currentLineCreationSequenceNumber = 0;
+        FreeNotesTable_IT freeNotesTable_IT;
+
+        select maxof(LineCreationSequenceNumber) from freeNotesTable_IT;
+            
+        if (freeNotesTable_IT)
+        {
+            currentLineCreationSequenceNumber = freeNotesTable_IT.LineCreationSequenceNumber;
+        }
+
+        return (currentLineCreationSequenceNumber + 1);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>lastLineCreationSequenceNumber</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds the last line creation sequence number.
+    /// </summary>
+    /// <returns>Last line creation sequence number</returns>
+    static Line lastLineCreationSequenceNumber()
+    {
+        return (select maxof(LineCreationSequenceNumber) from FreeNotesTable_IT).LineCreationSequenceNumber;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>findLineCreationSequence</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Find record in <c>FreeNotesTable_IT</c> table based on LineCreationSequence
+    /// </summary>
+    /// <param name = "_lineCreationSequence">Line creation sequence number to retrieve the record for</param>
+    /// <param name = "_update">A boolean value that indicates whether the record is selected for update or not; optional</param>
+    /// <returns>The <c>FreeNotesTable_IT</c> record</returns>
+    public static FreeNotesTable_IT findLineCreationSequence(Line   _lineCreationSequence,
+                                                            boolean _update = false )
+    {
+        FreeNotesTable_IT freeNotesTable_IT;
+
+        if (_lineCreationSequence)
+        {
+            if (_update)
+            {
+                freeNotesTable_IT.selectForUpdate(_update);
+            }
+
+            select firstonly freeNotesTable_IT
+                index hint LineCreationSequenceIdx
+                where freeNotesTable_IT.LineCreationSequenceNumber == _lineCreationSequence;
+        }
+
+        return freeNotesTable_IT;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENMESBuildLicensePlatePostRAF</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>PENMESBuildLicensePlatePostRAF</c> class is used to create the license plate label without WhsWorkTable and printing it.
+/// RAF journal created and posted through epics integration will use this class to generate and print license plate label
+/// Standard classes were not utilized as the requirement was generate label after RAF posting through D365 screen and not through mobile device(RAF process will not have include work creation process)
+/// This class has been duplicated from <c>ProdLicensePlateLabelBuild</c> standard class which was using <c>ProdParmReportFinished</c> table for building the <c>WHSLicensePlateLabel</c> table
+/// But this class is using <c>ProdJournalProd</c> table to generate the data for <c>WHSLicensePlateLable</c> table
+/// Developed by Manish for Enhancement 44627: EPICS Integration dated 28/05/2024
+/// </summary>
+public final class PENMESBuildLicensePlatePostRAF
+{
+    protected WHSLicensePlateLabel   label;
+    private   WHSWorkTransType       workTransType;
+    private   ProdJournalProd        prodJournalProd;
+    private   WHSUserId              userId;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>new</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// New method to instantiates the <c>PENMESBuildLicensePlatePostRAF</c> class
+    /// </summary>
+    /// <param name = "_prodJournalProd"><c>ProdJournalProd</c> buffer</param>
+    /// <param name = "_workTransType"><c>WHSWorkTransType</c></param>
+    /// <param name = "_userId"><c>WHSUserId</c></param>
+    public void new(ProdJournalProd _prodJournalProd, WHSWorkTransType _workTransType, WHSUserId _userId = '')
+    {
+        if (!_prodJournalProd)
+        {
+            throw error(Error::wrongUseOfFunction(funcName()));
+        }
+
+        workTransType   = _workTransType;
+        prodJournalProd = _prodJournalProd;
+        userId          = _userId; // N Developed by Deepika for Change Request 51904: PEP print license plate without work on RAF dated 11/10/2024
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildLicensePlateLabel</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds license plate labels.
+    /// </summary>
+    /// <param name = "_inventDimId">The reported <c>InventDimId</c>.</param>
+    /// <param name = "_reportedQty">The reported quantity for this <c>InventDimId</c>.</param>
+    /// <param name = "_crewNumber">Crew number</param>
+    /// <returns>
+    /// The created license plate label Id.
+    /// </returns>
+    public WHSLabelId buildLicensePlateLabel(InventDimId _inventDimId = null, InventQty _reportedQty = prodJournalProd.QtyGood, PENCrewNumber _crewNumber = '')
+    {
+        this.initLabel(_inventDimId, _reportedQty);
+        label.PENCrewNum = _crewNumber; // N Developed by Deepika for Enhancement 51180 dated 22/08/2024
+
+        label.insert();
+
+        return label.LabelId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initLabel</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the label.
+    /// </summary>
+    /// <param name = "_inventDimId">The reported <c>InventDimId</c>.</param>
+    /// <param name = "_reportedQty">The reported quantity for this <c>InventDimId</c>.</param>
+    private void initLabel(InventDimId _inventDimId, InventQty _reportedQty)
+    {
+        this.initLabelFromProdTable(prodJournalProd.InventTransId);
+
+        InventDim inventDim = inventDim::find(_inventDimId);
+
+        this.initLabelInventQtyUnitId(_reportedQty);
+        
+        label.setLabelId();
+        label.LicensePlateId   = inventDim.LicensePlateId;
+        label.InventSerialId   = inventDim.inventSerialId;
+        label.InventBatchId    = inventDim.inventBatchId;
+        label.InventLocationId = inventDim.inventLocationId;
+        label.InventSiteId     = inventDim.InventSiteId; // N Developed by Deepika for Change Request 51904: PEP print license plate without work on RAF dated 11/10/2024
+        label.WorkTransType    = workTransType;
+        label.ItemName         = InventTable::find(label.ItemId).defaultProductName();
+        label.Weight           = InventTable::find(label.ItemId).grossWeight() * label.InventQty;
+        label.UCCCompanyPrefix = WHSParameters::find().UCCCompanyPrefix;
+        label.PrintedDate      = DateTimeUtil::getSystemDate(DateTimeUtil::getUserPreferredTimeZone());
+
+        // NS Developed by Deepika for Enhancement 51985: EPICS disposition needs to flow from Extrusion to PEP dated 18/11/2024
+        label.PENMESEPICSDispositionCode = InventBatch::find(inventDim.inventBatchId, label.ItemId).PENMESEPICSDispositionCode;
+        // NE Developed by Deepika for Enhancement 51985: EPICS disposition needs to flow from Extrusion to PEP dated 18/11/2024
+
+        this.setAddressFrom(inventDim.wmsLocationId);
+
+        this.initializeLicensePlateLabelForPrintLabel(label);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initLabelInventQtyUnitId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes reported qty and inventory unit
+    /// </summary>
+    /// <param name = "_reportedQty">Good quantity whihc is repoted as finished</param>
+    private void initLabelInventQtyUnitId(InventQty _reportedQty)
+    {
+        label.Qty                 = _reportedQty;
+        label.InventUnitId        =  WHSCatchWeightHelper::inventHandlingUnitId(label.ItemId);
+        label.UnitID              = label.InventUnitId;
+        label.InventQty           = label.Qty;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setAddressFrom</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Sets the address on <c>WHSLicensePlateLabel</c> tabel
+    /// </summary>
+    /// <param name = "_wmsLocationId">Location id</param>
+    private void setAddressFrom(WmsLocationId _wmsLocationId)
+    {
+        label.FromName              = InventLocation::find(label.InventLocationId).Name;
+        label.wmsLocationIdFrom     = _wmsLocationId;
+        label.ZoneIdFrom            = WMSLocation::find(label.wmsLocationIdFrom, label.InventLocationId).ZoneId;
+        InventSite inventSite = InventSite::find(label.InventSiteId);
+        LogisticsPostalAddress  address = LogisticsPostalAddress::findByLocation(LogisticsLocation::find(InventSite::getLocationFromRole(inventSite.RecId, LogisticsLocationRoleType::Delivery)).RecId);
+
+        if (address)
+        {
+            label.AddressCityFrom         = address.City;
+            label.AddressStateIdFrom      = address.State;
+            label.AddressStreetFrom       = address.Street;
+            label.AddressZipCodeIdFrom    = address.ZipCode;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initLabelFromProdTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the label fields from the <c>InventTransId</c> value.
+    /// </summary>
+    /// <param name = "_inventTransId">
+    /// The current <c>InventTransId</c>.
+    /// </param>
+    public void initLabelFromProdTable(InventTransId _inventTransId)
+    {
+        ProdTable  prodTable = ProdTable::findTransId(_inventTransId);
+
+        // NS Developed by Deepika for Bug 50036: License plate printed in E02 for RAF doesn't have item name or description dated 12/08/2024
+        label.AVAProductDescription = InventTable::find(prodTable.ItemId).defaultProductDescription();
+
+        InventDim inventDim;
+        select firstonly InventVersionId from inventDim
+            where inventDim.InventDimId == prodTable.InventDimId;
+
+        label.InventVersionId     = inventDim.InventVersionId;
+        label.UserId              = userId ? userId : WHSParameters::find().GenericWorkUserId;
+        // NE Developed by Deepika for Bug 50036: License plate printed in E02 for RAF doesn't have item name or description dated 12/08/2024
+
+        label.ItemId              = prodTable.ItemId;
+        label.OrderNum            = prodTable.ProdId;
+        [label.OrderedQty, label.RemainingQty] = this.findOrderedAndRemainQty(prodTable);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>findOrderedAndRemainQty</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds the ordered and remaining quantity
+    /// </summary>
+    /// <param name = "_prodTable"><c>ProdTable</c> buffer</param>
+    /// <returns>Ordered and Remaining quantity</returns>
+    private container findOrderedAndRemainQty(ProdTable _prodTable)
+    {
+        if (_prodTable.RecId && PdsGlobal::pdsIsCWItem(_prodTable.ItemId))
+        {
+            return [_prodTable.PdsCWBatchSched, _prodTable.PdsCWRemainInventPhysical];
+        }
+
+        return [_prodTable.QtySched, _prodTable.RemainInventPhysical];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeLicensePlateLabelForPrintLabel</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes license plate label for print label.
+    /// </summary>
+    /// <param name = "_licensePlateLabel">The license plate label record.</param>
+    /// <remarks>
+    /// N Developed by Deepika for Change Request 51904: PEP print license plate without work on RAF dated 11/10/2024
+    /// </remarks>
+    protected void initializeLicensePlateLabelForPrintLabel(WHSLicensePlateLabel _licensePlateLabel)
+    {
+        InventNonConformanceTable inventNonConformanceTable;
+        InventDim                 inventDimLoc;
+        CustVendExternalItem      custVendExternalItem;
+        SalesLine                 salesLine;
+
+        select firstonly InventNonConformanceID from inventNonConformanceTable
+             exists join inventDimLoc
+                where inventDimLoc.inventDimId     == inventNonConformanceTable.InventDimId
+                   && inventDimLoc.LicensePlateId == _licensePlateLabel.LicensePlateId;
+
+        _licensePlateLabel.AVAInventNonConformanceID = inventNonConformanceTable.InventNonConformanceID;
+        
+        select firstonly Description,ExternalItemId,ExternalItemTxt from custVendExternalItem
+              where custVendExternalItem.ItemId       == _licensePlateLabel.ItemId
+                && custVendExternalItem.ModuleType == ModuleInventPurchSalesVendCustGroup::Cust;
+
+        if (custVendExternalItem)
+        {
+            _licensePlateLabel.AVADescription     =  custVendExternalItem.Description;
+            _licensePlateLabel.AVAExternalItemId  =  custVendExternalItem.ExternalItemId;
+            _licensePlateLabel.AVAExternalItemTxt = custVendExternalItem.ExternalItemTxt;
+        }
+
+        select firstonly LineCreationSequenceNumber from salesLine
+            where salesLine.SalesId == _licensePlateLabel.OrderNum
+            && salesLine.LineNum ==  _licensePlateLabel.LineNum;
+
+        if (salesLine)
+        {
+            _licensePlateLabel.AVALineCreationSequenceNumber =  salesLine.LineCreationSequenceNumber;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>printLicensePlateLabel</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Prints the license plate label using the document routing class
+    /// </summary>
+    /// <param name = "_labelId">Label id for which to print the license plate label</param>
+    internal void printLicensePlateLabel(WHSLabelId _labelId)
+    {
+        WHSDocumentRouting documentRouting = WHSDocumentRouting::construct();
+        WHSLicensePlateLabel labelForPrint = WHSLicensePlateLabel::find(_labelId, true);
+
+        documentRouting.printDocument(labelForPrint.WorkTransType, labelForPrint);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>findRoute</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds the document route.
+    /// </summary>
+    /// <param name = "_workTransType">workTransType</param>
+    /// <param name = "_label">label</param>
+    /// <returns>document route record</returns>
+    internal RefRecId findRoute(WHSWorkTransType _workTransType, WHSLicensePlateLabel _label)
+    {
+        WHSDocumentRoutingTable routingTable;
+        WHSWorkerRecId worker;
+
+        worker = HcmWorkerLookup::currentWorker();
+
+        while select routingTable
+            where routingTable.InventLocationId == _label.InventLocationId
+                && routingTable.WorkTransType == _workTransType
+                && (!routingTable.Worker || routingTable.Worker == worker)
+                && (!routingTable.UserId || routingTable.UserId == _label.UserId)
+                && (!routingTable.AccountNum || routingTable.AccountNum == _label.AccountNum)
+                && (!routingTable.CarrierCode || routingTable.CarrierCode == _label.CarrierCode)
+                && (!routingTable.ZoneIdFrom || routingTable.ZoneIdFrom == _label.ZoneIdFrom)
+                && (!routingTable.ZoneIdTo || routingTable.ZoneIdTo == _label.ZoneIdTo)
+                && (!routingTable.WorkTemplateCode || routingTable.WorkTemplateCode == _label.WorkTemplateCode)
+        {
+            break;
+        }
+
+        return routingTable.RecId;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

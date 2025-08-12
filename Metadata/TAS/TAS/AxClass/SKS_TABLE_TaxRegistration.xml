@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_TABLE_TaxRegistration</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// SKS_TABLE_TaxRegistration used for storing PRA queue table
+/// </summary>
+class SKS_TABLE_TaxRegistration
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>TaxRegistration_onInserted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Inserted data into PRA queue table if any tax registration record created
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [DataEventHandler(tableStr(TaxRegistration), DataEventType::Inserted),
+        SuppressBPWarning('BPParameterNotUsed', 'DataEventArgs e required in signature')]
+    public static void TaxRegistration_onInserted(Common sender, DataEventArgs e)
+    {
+        TaxRegistration locTaxRegistration;
+        CustTable locCustTable;
+        DirPartyTable locDirPartyTable;
+        DirPartyLocation locDirPartyLocation;
+        DirPartyLocationRole locDirPartyLocationRole;
+        LogisticsLocationRole locLogisticsLocationRole;
+
+        locTaxRegistration = sender as TaxRegistration;
+
+        //Queue up any PRIMARY customer who uses this as a primary address
+        select firstonly locCustTable
+            join RecId from locDirPartyTable
+                where locDirPartyTable.RecId == locCustTable.Party
+            Join RecId, Location, IsPrimary, Party from locDirPartyLocation
+                where locDirPartyTable.RECID == locDirPartyLocation.party
+                    && locDirPartyLocation.RecId == locTaxRegistration.DirPartyLocation
+            join PartyLocation, RecId, LocationRole from locDirPartyLocationRole
+                where locDirPartyLocationRole.PartyLocation == locDirPartyLocation.recid
+            join Type, RecId from locLogisticsLocationRole
+                where locLogisticsLocationRole.RecId == locDirPartyLocationRole.LocationRole
+            && locDirPartyLocation.IsPrimary == NoYes::Yes;
+
+        if(locCustTable)
+        {
+            SKS_Table_CustTable::PRAQueueCustomer(locCustTable, SKS_PRA_Status::Updated);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>TaxRegistration_onUpdated</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Inserted data into PRA queue table if any tax registration record updated
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [DataEventHandler(tableStr(TaxRegistration), DataEventType::Updated),
+        SuppressBPWarning('BPParameterNotUsed', 'DataEventArgs e required in signature')]
+    public static void TaxRegistration_onUpdated(Common sender, DataEventArgs e)
+    {
+        TaxRegistration locTaxRegistration;
+
+        locTaxRegistration = sender as TaxRegistration;
+
+        SKS_TABLE_TaxRegistration::UpdateTaxRegistrationInfoPRA(locTaxRegistration);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>UpdateTaxRegistrationInfoPRA</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Inserting data into PRA queue table if any tax registration number has been c
+    /// </summary>
+    /// <param name = "_TaxRegistration">TaxRegistration</param>
+    private static void UpdateTaxRegistrationInfoPRA(TaxRegistration _TaxRegistration)
+    {
+        TaxRegistration locOrigTaxRegistration;
+        CustTable locCustTable;
+        DirPartyTable locDirPartyTable;
+        DirPartyLocation locDirPartyLocation;
+        DirPartyLocationRole locDirPartyLocationRole;
+        LogisticsLocationRole locLogisticsLocationRole;
+
+        locOrigTaxRegistration = _TaxRegistration.orig();
+
+        if(locOrigTaxRegistration.RegistrationNumber == _TaxRegistration.RegistrationNumber)
+        {
+            return;
+        }
+
+        //Queue up any PRIMARY customer who uses this as a primary address
+        select firstonly locCustTable
+            join RecId from locDirPartyTable
+                where locDirPartyTable.RecId == locCustTable.Party
+            Join RecId, Location, IsPrimary, Party from locDirPartyLocation
+                where locDirPartyTable.RECID == locDirPartyLocation.party
+                    && locDirPartyLocation.LOCATION == _TaxRegistration.DirPartyLocation
+            join PartyLocation, RecId, LocationRole from locDirPartyLocationRole
+                where locDirPartyLocationRole.PartyLocation == locDirPartyLocation.recid
+            join Type, RecId from locLogisticsLocationRole
+                where locLogisticsLocationRole.RecId == locDirPartyLocationRole.LocationRole
+            && locDirPartyLocation.IsPrimary == NoYes::Yes;
+
+        if(locCustTable)
+        {
+            SKS_Table_CustTable::PRAQueueCustomer(locCustTable, SKS_PRA_Status::Updated);
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

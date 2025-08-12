@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_CC_UpdateCreditCardTypeBatch</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+class SKS_CC_UpdateCreditCardTypeBatch extends RunBaseBatch
+{
+    #DEFINE.CurrentVersion(1)
+   
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>canGoBatchJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Indicates whether the batch task can be seen in the batch journal.
+    /// </summary>
+    /// <returns>
+    ///    Always returns true.
+    /// </returns>
+    public boolean canGoBatchJournal()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>pack</Name>
+				<Source><![CDATA[
+    public container pack()
+    {
+        return [#CurrentVersion];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    public void run()
+    {
+        //SKS_CC_UpdateCCType::UpdateNewCreditCardType();
+        SKS_CC_UpdateCreditCardTypeBatch::UpdateNewCreditCardType();
+        Info('Credit card update complete!');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>unpack</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Unpacks the values in the <c>Container</c> parameter.
+    /// </summary>
+    /// <param name="_packedClass">
+    /// A <c>container</c> with a packed version of the class.
+    /// </param>
+    /// <returns>
+    /// true if the class was unpacked using the container; otherwise, false.
+    /// </returns>
+    public boolean unpack(container _packedClass)
+    {
+        Integer version = RunBase::getVersion(_packedClass);
+    
+        [version] = _packedClass;
+    
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>UpdateNewCreditCardType</Name>
+				<Source><![CDATA[
+    public static void UpdateNewCreditCardType()
+    {
+        CreditCardCust creditCardCust;
+
+        CreditCardPaymentProperty property;
+        str xmlString;
+        str lastCLRExceptionMsg;
+       
+        // sync the credit card from payfabric by re-reading
+      
+        int ccCount = 0;
+        System.Diagnostics.Stopwatch stopWatch = System.Diagnostics.Stopwatch::StartNew();
+            
+        while select creditCardCust
+            where creditCardCust.SKS_CC_CreditCardType == SKS_CC_CreditCardType::Blank
+        {
+            try
+            {
+                          
+                ttsbegin;
+                SKS_CC_eCommIntegrationHandler::SKS_CC_eCommInteg_CardSynch(creditCardCust.DataAreaId,
+                        creditCardCust.CustAccount,
+                        creditCardCust.UniqueCardId,
+                        creditCardCust.SKS_CC_OneTimeCustRefTableId,
+                        creditCardCust.SKS_CC_OneTimeCustRefRecId);
+                ttscommit;
+
+                ccCount++;
+            }
+            catch (Exception::CLRError)
+            {
+                System.Exception ex = CLRInterop::getLastException();
+                error(ex.Message);
+                continue;
+            }
+            catch (Exception::Error)
+            {
+                System.Exception ex = CLRInterop::getLastException();
+                error(ex.Message);
+                continue;
+            }
+            catch
+            {
+                // catch error
+                System.Exception ex = CLRInterop::getLastException();
+                error(ex.Message);
+                continue;
+            }
+        }
+        stopWatch.Stop();
+
+        Info(strFmt('Records updated: %1; Elapsed time: %2', ccCount, stopWatch.Elapsed.ToString()));
+        
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

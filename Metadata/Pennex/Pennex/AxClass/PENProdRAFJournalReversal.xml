@@ -1,0 +1,631 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENProdRAFJournalReversal</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Class for performing the reversal of production RAF journal
+/// </summary>
+internal final class PENProdRAFJournalReversal extends RunBaseBatch implements BatchRetryable
+{
+    private ProdJournalTable    origRAFJour;
+
+    private ProdReportedGood    journalQtyGood;
+    private ProdReportedError   journalQtyError;
+    private PdsCWBatchGood      journalCWQtyGood;
+    private PdsCWBatchErr       journalCWQtyError;
+
+    private ProdTable           prodTable;
+    private InventDim           inventDimProdTable;
+
+    // CS Developed by Shruntha for Bug 52596 dated 12/02/2025
+    //private InventJournalTable  createdInvTransferJour;
+    // CE Developed by Shruntha for Bug 52596 dated 12/02/2025
+
+    private ProdJournalTable    createdRAFJour;
+
+    #define.CurrentVersion(1)
+    #localmacro.CurrentList
+        origRAFJour
+    #endmacro
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>parmOrigRAFJour</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Getter and setter for the original RAF journal buffer
+    /// </summary>
+    /// <param name = "_origRAFJour">Original RAF journal buffer to set</param>
+    /// <returns>The original RAF journal buffer</returns>
+    ProdJournalTable parmOrigRAFJour(ProdJournalTable _origRAFJour = origRAFJour)
+    {
+        origRAFJour = _origRAFJour;
+        return origRAFJour;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createPostInventoryTransferJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates the inventory transfer journal required before creating the reversal production journals
+    /// </summary>
+    private void createPostInventoryTransferJournal()
+    {
+        PENInventoryJournalPostFacade   invJourFacade;
+        ProdJournalProd                 origProdJourProd;
+        InventDim                       inventDimProdJourProd;
+        WHSWorkTable                    wrkTable;
+        WHSWorkLine                     wrkLinePut, wrkLinePick;
+        InventDim                       inventDimFrom, inventDimTo;
+        InventTransOriginId             invTransOrigId;
+        // NS Developed by Shruntha for Bug 52596 dated 12/02/2025
+        InventOnhand                    inventOnhand;
+        InventDimParm                   inventDimParm;
+        // NE Developed by Shruntha for Bug 52596 dated 12/02/2025
+
+
+        str                             reversedJourDesc = strFmt("@PEN:ReversalRAFTransferJournalDesc", origRAFJour.JournalId);
+
+        ttsbegin;
+        
+        ///fetching first RAF journal line
+        select firstonly origProdJourProd
+            where origProdJourProd.JournalId == origRAFJour.JournalId;
+
+        inventDimProdJourProd = origProdJourProd.inventDim();
+
+        ///fetching work based on first RAF journal line license plate
+        select firstonly wrkTable
+            where wrkTable.OrderNum == prodTable.ProdId
+            && wrkTable.TargetLicensePlateId == inventDimProdJourProd.LicensePlateId
+            && wrkTable.WorkTransType == WHSWorkTransType::ProdPut;
+
+        wrkLinePut                      = WHSWorkTable::getFirstPutWorkLine(wrkTable.WorkId);   ///put work line
+        wrkLinePick                     = WHSWorkTable::getFirstPickWorkLine(wrkTable.WorkId);  ///pick work line
+
+        inventDimFrom                   = inventDimProdTable;
+        inventDimFrom.wmsLocationId     = wrkLinePut.WMSLocationId;
+        inventDimFrom.LicensePlateId    = wrkTable.TargetLicensePlateId;
+        inventDimFrom.inventBatchId     = inventDimProdJourProd.inventBatchId;
+        inventDimFrom                   = InventDim::findOrCreate(inventDimFrom);
+
+        // NS Developed by Shruntha for Bug 52596 dated 12/02/2025
+        inventDimParm.initFromInventDim(inventDimFrom);
+        inventOnhand = InventOnhand::newParameters(prodTable.ItemId, inventDimFrom, inventDimParm);
+
+        if (inventOnhand.availPhysical() > 0)
+        {
+            inventDimTo                     = inventDimProdTable;
+            inventDimTo.wmsLocationId       = wrkLinePick.WMSLocationId;
+            inventDimTo.LicensePlateId      = wrkTable.TargetLicensePlateId;
+            inventDimTo.inventBatchId       = inventDimProdJourProd.inventBatchId;
+            inventDimTo                     = InventDim::findOrCreate(inventDimTo);
+
+            invJourFacade = PENInventoryJournalPostFacade::construct(InventJournalName::standardJournalName(InventJournalType::Transfer), origRAFJour.TableId, origRAFJour.RecId);
+            invJourFacade.createJournalHeader(reversedJourDesc);
+
+            invTransOrigId                  = invJourFacade.createJournalLine(
+                                            prodTable.ItemId,
+                                            -journalCWQtyGood,
+                                            -journalQtyGood,
+                                            LedgerDimensionDefaultFacade::serviceMergeDefaultDimensions(prodTable.DefaultDimension, InventTable::find(prodTable.ItemId).DefaultDimension),
+                                            0,  //LedgerDimension,
+                                            inventDimFrom.inventDimId,
+                                            inventDimTo.inventDimId);
+          
+            if(invTransOrigId) //Create and post journal only if lines are there
+            {
+                invJourFacade.endPost();
+            }
+
+            // CS Developed by Shruntha for Bug 52596 dated 12/02/2025
+            // ttscommit;
+            // createdInvTransferJour  = InventJournalTable::find(invJourFacade.parmJournalId());
+            // return createdInvTransferJour.Posted == NoYes::Yes;
+            // CE Developed by Shruntha for Bug 52596 dated 12/02/2025
+
+        }
+
+        ttscommit;
+        // NE Developed by Shruntha for Bug 52596 dated 12/02/2025
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>do</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the actual business logic for reversing a production journal
+    /// </summary>
+    protected void do ()
+    {
+        // NS Developed by Shruntha for Bug 52596 dated 12/02/2025
+        //Removed if condition as RAF journal reversal creation should run unconditionaly as per 52596
+        this.createPostInventoryTransferJournal();
+        // NE Developed by Shruntha for Bug 52596 dated 12/02/2025
+
+        if(this.performRAFJournalReversal())
+        {
+            this.updateOrigRAFJour();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>performRAFJournalReversal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates the reversal entries for the production journals
+    /// </summary>
+    /// <returns>True, if the reversal entries for the production journals are created and posted, otherwise false</returns>
+    private boolean performRAFJournalReversal()
+    {
+        ProdJournalId               createdRAFJourId;
+        PENProdJournalEntryFacade   rafJourEntryfacade, relatedJourEntryfacade;
+        ProdJournalTable            origRelatedProdJour;
+        ProdJournalProd             origJourProd;
+        ProdJournalBOM              origJourBOM;
+        ProdJournalRoute            origJourRoute;
+        Map                         overrideMap;
+
+        str                         reversedJourDesc = strFmt("@PEN:ReversalRAFProdJournalDesc", origRAFJour.JournalId);
+        Counter                     lineCounter = 0;
+
+        ttsbegin;
+
+        ///<RAF_journal_reversal_entry>
+        ttsbegin;
+        rafJourEntryfacade = PENProdJournalEntryFacade::construct(origRAFJour.ProdId, origRAFJour.JournalNameId);
+        rafJourEntryfacade.createJournalHeader(reversedJourDesc);
+
+        overrideMap = new Map(Types::Integer, Types::AnyType);
+
+        while select origJourProd
+            where origJourProd.JournalId == origRAFJour.JournalId
+        {
+            overrideMap.insert(fieldNum(ProdJournalProd, QtyError),         (-1)*origJourProd.QtyError);
+            overrideMap.insert(fieldNum(ProdJournalProd, QtyGood),          (-1)*origJourProd.QtyGood);
+            overrideMap.insert(fieldNum(ProdJournalProd, PdsCWBatchErr),    (-1)*origJourProd.PdsCWBatchErr);
+            overrideMap.insert(fieldNum(ProdJournalProd, PdsCWBatchGood),   (-1)*origJourProd.PdsCWBatchGood);
+
+            rafJourEntryfacade.createJournalLine(origJourProd, overrideMap);
+            lineCounter++;
+        }
+
+        if(lineCounter) //Create and post journal only if lines are there
+        {
+            rafJourEntryfacade.endPost();
+            createdRAFJourId = rafJourEntryfacade.parmJournalId();
+        }
+        ttscommit;
+        ///</RAF_journal_reversal_entry>
+
+        ///<Related_prod_journal_reversal_entry>
+        while select origRelatedProdJour
+            where origRelatedProdJour.PENProdJournalIdRAF == origRAFJour.JournalId
+            && origRelatedProdJour.ProdId == origRAFJour.ProdId
+        {
+            lineCounter = 0;
+
+            ttsbegin;
+
+            relatedJourEntryfacade = PENProdJournalEntryFacade::construct(origRelatedProdJour.ProdId, origRelatedProdJour.JournalNameId);
+            relatedJourEntryfacade.createJournalHeader(reversedJourDesc);
+
+            ///<Picklist_journal_reversal_entry>
+            if(origRelatedProdJour.JournalType == ProdJournalType::Picklist)
+            {
+                overrideMap = new Map(Types::Integer, Types::AnyType); //resetting map
+
+                while select origJourBOM
+                    where origJourBOM.JournalId == origRelatedProdJour.JournalId
+                {
+                    overrideMap.insert(fieldNum(ProdJournalBOM, BOMConsump),            (-1)*origJourBOM.BOMConsump);
+                    overrideMap.insert(fieldNum(ProdJournalBOM, BOMProposal),           (-1)*origJourBOM.BOMProposal);
+                    overrideMap.insert(fieldNum(ProdJournalBOM, InventConsump),         (-1)*origJourBOM.InventConsump);
+                    overrideMap.insert(fieldNum(ProdJournalBOM, InventProposal),        (-1)*origJourBOM.InventProposal);
+                    overrideMap.insert(fieldNum(ProdJournalBOM, PdsCWInventConsump),    (-1)*origJourBOM.PdsCWInventConsump);
+                    overrideMap.insert(fieldNum(ProdJournalBOM, PdsCWInventProposal),   (-1)*origJourBOM.PdsCWInventProposal);
+
+                    relatedJourEntryfacade.createJournalLine(origJourBOM, overrideMap);
+                    lineCounter++;
+                }
+            }
+            ///</Picklist_journal_reversal_entry>
+            
+            ///<RouteCard_journal_reversal_entry>
+            else if(origRelatedProdJour.JournalType == ProdJournalType::RouteCard)
+            {
+                overrideMap = new Map(Types::Integer, Types::AnyType); //resetting map
+
+                while select origJourRoute
+                    where origJourRoute.JournalId == origRelatedProdJour.JournalId
+                {
+                    overrideMap.insert(fieldNum(ProdJournalRoute, Hours),           (-1)*origJourRoute.Hours);
+                    overrideMap.insert(fieldNum(ProdJournalRoute, QtyGood),         (-1)*origJourRoute.QtyGood);
+                    overrideMap.insert(fieldNum(ProdJournalRoute, QtyError),        (-1)*origJourRoute.QtyError);
+                    overrideMap.insert(fieldNum(ProdJournalRoute, PdsCWQtyGood),    (-1)*origJourRoute.PdsCWQtyGood);
+                    overrideMap.insert(fieldNum(ProdJournalRoute, PdsCWQtyError),   (-1)*origJourRoute.PdsCWQtyError);
+                    overrideMap.insert(fieldNum(ProdJournalRoute, ExecutedPct),     (-1)*origJourRoute.ExecutedPct);
+
+                    relatedJourEntryfacade.createJournalLine(origJourRoute, overrideMap);
+                    lineCounter++;
+                }
+            }
+            ///</RouteCard_journal_reversal_entry>
+            
+            if(lineCounter) //Create and post journal only if lines are there
+            {
+                relatedJourEntryfacade.endPost();
+            }
+            ttscommit;
+        }
+        ///</Related_prod_journal_reversal_entry>
+
+        ttscommit;
+
+        createdRAFJour  = ProdJournalTable::find(createdRAFJourId);
+
+        return createdRAFJour.Posted == NoYes::Yes;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateOrigRAFJour</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the original RAF journal after reversal is completed
+    /// </summary>
+    private void updateOrigRAFJour()
+    {
+        ttsbegin;
+        ProdJournalTable createdRAFJourUpd  = ProdJournalTable::find(createdRAFJour.JournalId, true);
+        ProdJournalTable origRAFJourUpd     = ProdJournalTable::find(origRAFJour.JournalId, true);
+
+        if(createdRAFJourUpd)
+        {
+            createdRAFJourUpd.PENReversedAgainstProdJournalIdRAF = origRAFJourUpd.JournalId;
+            createdRAFJourUpd.doUpdate();
+
+            if(origRAFJourUpd)
+            {
+                origRAFJourUpd.PENReversed = createdRAFJourUpd.JournalId ? NoYes::Yes : NoYes::No;
+                origRAFJourUpd.doUpdate();
+            }
+        }
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeForReversal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes required global instance variables
+    /// </summary>
+    void initializeForReversal()
+    {
+        prodTable           = ProdTable::find(origRAFJour.ProdId);
+        inventDimProdTable  = prodTable.inventDim();
+
+        [journalQtyGood, journalQtyError, journalCWQtyGood, journalCWQtyError] = PENProdRAFJournalReversal::sumQtyGoodQtyErrorFromProdJournal(origRAFJour.ProdId, origRAFJour.JournalId);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Runs the reversal business logic inside try-catch blocks for standard error handling
+    /// </summary>
+    void run()
+    {
+        #OCCRetryCount
+
+        try
+        {
+            this.initializeForReversal();
+            if(this.validate())
+            {
+                ttsbegin;
+                this.do();
+                ttscommit;
+            }
+        }
+        catch (Exception::Deadlock)
+        {
+            if (xSession::currentRetryCount() >= #RetryNum)
+            {
+                throw Exception::Deadlock;
+            }
+            else
+            {
+                retry;
+            }
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch (Exception::DuplicateKeyException)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::DuplicateKeyExceptionNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::DuplicateKeyException;
+            }
+        }
+        catch (Exception::Warning)
+        {
+            exceptionTextFallThrough();
+        }
+        catch (Exception::CLRError)
+        {
+            System.Exception ex = CLRInterop::getLastException();
+            if(ex)
+            {
+                Error(ex.Message);
+            }
+            exceptionTextFallThrough();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Class entry point and the main method
+    /// </summary>
+    /// <param name = "_args">Arguments passed from the caller</param>
+    public server static void main(Args _args)
+    {
+        if (!_args)
+        {
+            throw error(strFmt("@SPS1272", funcName()));
+        }
+
+        PENProdRAFJournalReversal    runBase = PENProdRAFJournalReversal::construct();
+        PENProdRAFJournalReversal::initFromForm(runBase, _args);
+
+        //if (runBase.prompt()) //if batch dialog is required just un-comment this and override the <c>caption</c> method
+        //{
+        runBase.runOperation();
+        runBase.refreshCallerDs(_args);
+        //}
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initFromForm</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the batch instance with the required arguments from the form
+    /// </summary>
+    /// <param name = "batch">Batch instance</param>
+    /// <param name = "args">Required arguments</param>
+    private static void initFromForm(PENProdRAFJournalReversal batch, Args args)
+    {
+        Common  record;
+        
+        if (args && args.dataset() && FormDataUtil::getFormDataSource(args.record()))
+        {
+            record = args.record();
+
+            if(record.TableId == tableNum(ProdJournalTable))
+            {
+                batch.parmOrigRAFJour(record);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Constructor for the class
+    /// </summary>
+    /// <returns>An instance of the class object</returns>
+    public static PENProdRAFJournalReversal construct()
+    {
+        PENProdRAFJournalReversal opr = new PENProdRAFJournalReversal();
+        return opr;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>refreshCallerDs</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Refreshes the caller datasource
+    /// </summary>
+    /// <param name = "_args">Passed argument that have the datasource reference</param>
+    private void refreshCallerDs(Args _args)
+    {
+        if(FormDataUtil::isFormDataSource(_args.record()))
+        {
+            FormDataUtil::getFormDataSource(_args.record()).research(true);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overriding the base validate method
+    /// </summary>
+    /// <param name = "calledFrom">The object/form which calls the method</param>
+    /// <returns>True, if the validations are passed, otherwise false</returns>
+    public boolean validate(Object calledFrom = null)
+    {
+        boolean ret;
+
+        ret = super(calledFrom);
+
+        ret = ret
+            && origRAFJour.JournalId
+            && origRAFJour.JournalType == ProdJournalType::ReportFinished
+            && journalQtyGood > 0
+            && origRAFJour.PENReversed == NoYes::No
+            && Box::yesNo(strFmt("@PEN:ReversalRAFBox", origRAFJour.JournalId), DialogButton::No) == DialogButton::Yes; //BOX api to give the user option to confirm or cancel the reversal
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canGoBatchJournal</Name>
+				<Source><![CDATA[
+    [Hookable(false)]
+    public boolean canGoBatchJournal()
+    {
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canRunInNewSession</Name>
+				<Source><![CDATA[
+    [Hookable(false)]
+    protected boolean canRunInNewSession()
+    {
+        return this.isInBatch();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runsImpersonated</Name>
+				<Source><![CDATA[
+    [Hookable(false)]
+    public boolean runsImpersonated()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>allowSaveLast</Name>
+				<Source><![CDATA[
+    public boolean allowSaveLast()
+    {
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>pack</Name>
+				<Source><![CDATA[
+    [Hookable(false)]
+    public container pack()
+    {
+        return [#CurrentVersion,#CurrentList];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>unpack</Name>
+				<Source><![CDATA[
+    [Hookable(false)]
+    public boolean unpack(container packedClass)
+    {
+        Version version = RunBase::getVersion(packedClass);
+
+        switch (version)
+        {
+            case #CurrentVersion:
+                [version, #CurrentList] = packedClass;
+                break;
+            default:
+                return false;
+        }
+
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isRetryable</Name>
+				<Source><![CDATA[
+    [Hookable(false)]
+    public final boolean isRetryable()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>sumQtyGoodQtyErrorFromProdJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Retrieves the sum of good and error quantities from the production journal.
+    /// </summary>
+    /// <param name = "_prodId"> The production order ID. </param>
+    /// <param name = "_journalId"> The journal ID. </param>
+    /// <returns> Returns a container with good and error quantities. </returns>
+    internal static container sumQtyGoodQtyErrorFromProdJournal(ProdId _prodId, JournalId _journalId)
+    {
+        ProdJournalProd prodJournalProd;
+        select sum(QtyGood), sum(QtyError), sum(PdsCWBatchGood), sum(PdsCWBatchErr)
+                from prodJournalProd
+                where prodJournalProd.ProdId    == _prodId    &&
+                      prodJournalProd.JournalId == _journalId &&
+                      (prodJournalProd.PmfProductType != PmfProductType::By_Product && prodJournalProd.PmfProductType != PmfProductType::Co_Product);
+
+        return [prodJournalProd.QtyGood, prodJournalProd.QtyError, prodJournalProd.PdsCWBatchGood, prodJournalProd.PdsCWBatchErr];
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

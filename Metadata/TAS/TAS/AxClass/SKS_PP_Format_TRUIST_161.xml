@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_PP_Format_TRUIST_161</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// SKS_PP_Format_TRUIST_161
+/// </summary>
+class SKS_PP_Format_TRUIST_161 extends SKS_PP_Format_BankGroup
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>txtDetail</Name>
+				<Source><![CDATA[
+    //  TRUIST Bank CPR
+    //#     Position        Description         length
+    //-------------------------------------------------
+    //1     01-02           Record Code         02
+    //2     03-15           Account Number      13
+    //3     16-25           Check Number        10
+    //4     26-35           Amount              10
+    //5     36-41           Date                06
+    //6     42-121          Payee Data          80
+    //7     122-161         Additional Data     40
+    protected str txtDetail()
+    {
+        //BP Deviation Documented
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        str ItemType;
+        int Mult;
+        Mult = 1;
+
+        if(mSKS_PP_FileDetail.ChkType != SKS_PP_ChequeType::Cheque)
+        {
+            ItemType = '26';
+            If (mSKS_PP_FileDetail.chkcuryamt < 0)
+            {
+                Mult = -1;
+            }
+        }
+        else
+        {
+            ItemType = '10';
+        }
+
+        sb.Append(ItemType);
+        sb.Append(SKS_PP_StringFormats::strFill(13, mSKS_PP_FileDetail.BnkBankAcct, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+        sb.Append(SKS_PP_StringFormats::strFill(10, mSKS_PP_FileDetail.ChkRefNbr, SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+        sb.Append(SKS_PP_StringFormats::strMoney(Mult * mSKS_PP_FileDetail.ChkCuryAmt, 10));
+        sb.Append(SKS_PP_StringFormats::strDateMMDDYY(mSKS_PP_FileDetail.ChkDocDate));
+        sb.Append(SKS_PP_StringFormats::strFill(80, mSKS_PP_FileDetail.VendName, SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+        sb.Append(SKS_PP_StringFormats::strFill(40, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        return sb.ToString();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

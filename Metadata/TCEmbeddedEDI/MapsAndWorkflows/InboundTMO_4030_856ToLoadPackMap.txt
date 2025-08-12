@@ -1,0 +1,276 @@
+(: Module-AP :)
+(: Function-ASNPack :)
+(: SubFunction-LoadPack :)
+(: DocClass-TMO_856_4030Class :)
+(: DataEngine-Default :)
+declare function local:fnTrueFalseToNoYesString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="false" code="No"/>
+		<method name="False" code="No"/>
+		<method name="true" code="Yes"/>
+		<method name="True" code="Yes"/>
+	</methodCodes>
+	return data($methodCodes//method[@name=$inCode]/@code)
+};
+
+declare function local:fnErpChargeCategoryLookupString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="0" code="Fixed"/>
+		<method name="1" code="Pcs"/>
+		<method name="2" code="Percent"/>
+		<method name="3" code="InterCompanyPercent"/>
+	</methodCodes>
+	return data($methodCodes//method[@name=$inCode]/@code)
+};
+
+<TCWHSASNLoad>
+	{
+		if( /TMO_856_4030Class/TS_856/ASN/ASNDataEx/DeliveryDate ) then
+			<EstimatedArrivalDateTime>
+				{
+				xs:date(substring(/TMO_856_4030Class/TS_856/ASN/ASNDataEx/DeliveryDate/text(),1,10))
+				}
+			</EstimatedArrivalDateTime>
+		else ()
+	}
+	{
+		if( /TMO_856_4030Class/TS_856/ASN/ASNDataEx/Dates[Qualifier='068']/Date ) then
+			<LoadSchedShipUTCDateTime>
+				{
+				fn:concat(xs:date(substring(/TMO_856_4030Class/TS_856/ASN/ASNDataEx/Dates[Qualifier='068']/Date,1,10)),' 00:00:00')
+				}
+			</LoadSchedShipUTCDateTime>
+		else ()
+	}
+	{
+		if( /TMO_856_4030Class/TS_856/ASN/LoadTemplateName ) then
+			<LoadTemplateName>
+				{
+				/TMO_856_4030Class/TS_856/ASN/LoadTemplateName/text()
+				}
+			</LoadTemplateName>
+		else ()
+	}
+	<TCWHSASNShipment>
+	{
+		if( /TMO_856_4030Class/TS_856/BSN/ShipmentIdentification ) then
+			<VendorShipmentId>
+				{
+				/TMO_856_4030Class/TS_856/BSN/ShipmentIdentification/text()
+				}
+			</VendorShipmentId>
+		else ()
+	}
+	{
+		for $baseContainer in /TMO_856_4030Class/TS_856/ASN/BaseContainers/ASN_BaseContainer
+		return 
+		<TCBaseContainer>
+			{
+				if( $baseContainer/LicensePlate ) then
+					<LicensePlateNumber>
+						{
+						$baseContainer/LicensePlate/text()
+						}
+					</LicensePlateNumber>
+				else ()
+			}
+			{
+				for $PalletizedContainer in $baseContainer/PalletizedContainers/ASN_PalletizedContainer 
+				return 
+				<TCPalletizedContainer>
+					{
+						if( $PalletizedContainer/LicensePlate ) then
+							<LicensePlateNumber>
+								{
+								$PalletizedContainer/LicensePlate/text()
+								}
+							</LicensePlateNumber>
+						else ()
+					}
+					{
+						for $itemInfo in $PalletizedContainer/ContainerItems/ASN_ContainerItem
+						return
+							(
+								<TCPalletizedContainerItem>
+									{
+										if( $itemInfo/ItemInfo/ASNLineDetails/ItemID ) then
+											<ItemNumber>
+												{
+												$itemInfo/ItemInfo/ASNLineDetails/ItemID/text()
+												}
+											</ItemNumber>
+										else ()
+									}
+									{
+										if( $itemInfo/PONumber ) then
+											<PurchaseOrderNumber>
+												{
+												/TMO_856_4030Class/TS_856/ASN/OrderHdrs[OrderHdrDataEx/VendorPONumber/text() = $itemInfo/PONumber/text()]/ErpPurchaseOrderNumber/text()
+												}
+											</PurchaseOrderNumber>
+										else ()
+									}
+									{
+										if( $itemInfo/ItemInfo/ASNLineDetails/ErpPurchLineNumber ) then
+											<PurchaseOrderLineNumber>
+												{
+												$itemInfo/ItemInfo/ASNLineDetails/ErpPurchLineNumber/text()
+												}
+											</PurchaseOrderLineNumber>
+										else ()
+									}
+									{
+										if( $itemInfo/ItemInfo/ASNLineDetails/ASNLineDataEx/ShippedUM ) then
+											<UnitSymbol>
+												{
+												$itemInfo/ItemInfo/ASNLineDetails/ASNLineDataEx/ShippedUM/text()
+												}
+											</UnitSymbol>
+										else ()
+									}
+									{
+										if( $itemInfo/ItemInfo/ASNLineDetails/QuantityShipped ) then
+											<Quantity>
+												{
+												$itemInfo/ItemInfo/ASNLineDetails/QuantityShipped/text()
+												}
+											</Quantity>
+										else ()
+									}
+									{
+										if( $itemInfo/ItemInfo/ASNLineDetails/ItemDetailData/LotNumber ) then
+											<ItemBatchNumber>
+												{
+												$itemInfo/ItemInfo/ASNLineDetails/ItemDetailData/LotNumber/text()
+												}
+											</ItemBatchNumber>
+										else ()
+									}
+									{
+										if( $itemInfo/ItemInfo/ASNLineDetails/ItemDetailData/SerialNumber ) then
+											<ItemSerialNumber>
+												{
+												$itemInfo/ItemInfo/ASNLineDetails/ItemDetailData/SerialNumber/text()
+												}
+											</ItemSerialNumber>
+										else ()
+									}
+									{
+										if( $itemInfo/ItemInfo/ASNLineDetails/ASNLineDataEx/Dates[Qualifier='208']/Date ) then
+											<PdsVendExpiryDate>
+												{
+												xs:date(substring($itemInfo/ItemInfo/ASNLineDetails/ASNLineDataEx/Dates[Qualifier='208']/Date,1,10))
+												}
+											</PdsVendExpiryDate>
+										else ()
+									}
+									{
+										if( $itemInfo/ItemInfo/ASNLineDetails/ASNLineDataEx/Dates[Qualifier='094']/Date ) then
+											<PdsVendBatchDate>
+												{
+												xs:date(substring($itemInfo/ItemInfo/ASNLineDetails/ASNLineDataEx/Dates[Qualifier='094']/Date,1,10))
+												}
+											</PdsVendBatchDate>
+										else ()
+									}
+								</TCPalletizedContainerItem>
+							)
+					}
+				</TCPalletizedContainer>
+			}
+			{
+				for $baseItemInfo in $baseContainer/BaseContainerItems/ASN_ContainerItem
+				return
+					(
+						<TCBaseContainerItem>
+							{
+								if( $baseItemInfo/ItemInfo/ASNLineDetails/ItemID ) then
+									<ItemNumber>
+										{
+										$baseItemInfo/ItemInfo/ASNLineDetails/ItemID/text()
+										}
+									</ItemNumber>
+								else ()
+							}
+							{
+								if( $baseItemInfo/PONumber ) then
+									<PurchaseOrderNumber>
+										{
+										/TMO_856_4030Class/TS_856/ASN/OrderHdrs[OrderHdrDataEx/VendorPONumber/text() = $baseItemInfo/PONumber/text()]/ErpPurchaseOrderNumber/text()
+										}
+									</PurchaseOrderNumber>
+								else ()
+							}
+							{
+								if( $baseItemInfo/ItemInfo/ASNLineDetails/ErpPurchLineNumber ) then
+									<PurchaseOrderLineNumber>
+										{
+										$baseItemInfo/ItemInfo/ASNLineDetails/ErpPurchLineNumber/text()
+										}
+									</PurchaseOrderLineNumber>
+								else ()
+							}
+							{
+								if( $baseItemInfo/ItemInfo/ASNLineDetails/ASNLineDataEx/ShippedUM ) then
+									<UnitSymbol>
+										{
+										$baseItemInfo/ItemInfo/ASNLineDetails/ASNLineDataEx/ShippedUM/text()
+										}
+									</UnitSymbol>
+								else ()
+							}
+							{
+								if( $baseItemInfo/ItemInfo/ASNLineDetails/QuantityShipped ) then
+									<Quantity>
+										{
+										$baseItemInfo/ItemInfo/ASNLineDetails/QuantityShipped/text()
+										}
+									</Quantity>
+								else ()
+							}
+							{
+								if( $baseItemInfo/ItemInfo/ASNLineDetails/ItemDetailData/LotNumber ) then
+									<ItemBatchNumber>
+										{
+										$baseItemInfo/ItemInfo/ASNLineDetails/ItemDetailData/LotNumber/text()
+										}
+									</ItemBatchNumber>
+								else ()
+							}
+							{
+								if( $baseItemInfo/ItemInfo/ASNLineDetails/ItemDetailData/SerialNumber ) then
+									<ItemSerialNumber>
+										{
+										$baseItemInfo/ItemInfo/ASNLineDetails/ItemDetailData/SerialNumber/text()
+										}
+									</ItemSerialNumber>
+								else ()
+							}
+							{
+								if( $baseItemInfo/ItemInfo/ASNLineDetails/ASNLineDataEx/Dates[Qualifier='208']/Date ) then
+									<PdsVendExpiryDate>
+										{
+										xs:date(substring($baseItemInfo/ItemInfo/ASNLineDetails/ASNLineDataEx/Dates[Qualifier='208']/Date,1,10))
+										}
+									</PdsVendExpiryDate>
+								else ()
+							}
+							{
+								if( $baseItemInfo/ItemInfo/ASNLineDetails/ASNLineDataEx/Dates[Qualifier='094']/Date ) then
+									<PdsVendBatchDate>
+										{
+										xs:date(substring($baseItemInfo/ItemInfo/ASNLineDetails/ASNLineDataEx/Dates[Qualifier='094']/Date,1,10))
+										}
+									</PdsVendBatchDate>
+								else ()
+							}
+						</TCBaseContainerItem>
+					)
+			}
+
+		</TCBaseContainer>
+	}
+	</TCWHSASNShipment>
+</TCWHSASNLoad>

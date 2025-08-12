@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAShippingToleranceHelper</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+public class AVAShippingToleranceHelper
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getShippingTolerance</Name>
+				<Source><![CDATA[
+    public static AVAShippingToleranceTable getShippingTolerance(CustAccount _customer,ItemId _itemid,InventDimId _inventDimId, AmountQty _qty,Date _shipDate)
+    {
+        AVAShippingToleranceTable shippingToleranceTable;
+        InventDim inventDim;
+        EcoResItemVersionName productVersion = InventDim::find(_inventDimId).InventVersionId;
+
+        //Table-table
+        select shippingToleranceTable
+            order by 
+            AccountCode,CustomerRelation,ItemCode,ItemRelation,inventDimId,FromDate,ToDate,QuantityFrom desc
+            where shippingToleranceTable.CustomerRelation == _customer &&
+            shippingToleranceTable.ItemRelation == _itemId &&
+            shippingToleranceTable.FromDate <= _shipDate &&
+            shippingToleranceTable.ToDate >= _shipDate &&
+            shippingToleranceTable.QuantityFrom <= _qty
+            join inventDim where inventDim.inventDimId == shippingToleranceTable.InventDimId &&
+            (inventDim.InventVersionId == productVersion || inventDim.InventVersionId == '');
+
+        
+        if(!shippingToleranceTable)
+        {
+             //table-all
+            select shippingToleranceTable
+            order by
+            AccountCode,CustomerRelation,ItemCode,ItemRelation,inventDimId,FromDate,ToDate,QuantityFrom desc
+            where shippingToleranceTable.CustomerRelation == _customer &&
+            shippingToleranceTable.ItemCode == 2 &&
+            shippingToleranceTable.FromDate <= _shipDate &&
+            shippingToleranceTable.ToDate >= _shipDate &&
+            shippingToleranceTable.QuantityFrom <= _qty;
+        }
+        if(!shippingToleranceTable)
+        {
+            //all-table
+            select shippingToleranceTable
+            order by
+            AccountCode,CustomerRelation,ItemCode,ItemRelation,inventDimId,FromDate,ToDate,QuantityFrom desc
+            where shippingToleranceTable.AccountCode == 2 &&
+            shippingToleranceTable.ItemRelation == _itemId &&
+            shippingToleranceTable.FromDate <= _shipDate &&
+            shippingToleranceTable.ToDate >= _shipDate &&
+            shippingToleranceTable.QuantityFrom <= _qty
+            join inventDim where inventDim.inventDimId == shippingToleranceTable.InventDimId &&
+            (inventDim.InventVersionId == productVersion || inventDim.InventVersionId == '');
+        }
+        
+        if(!shippingToleranceTable)
+        {
+            //all-all
+            select shippingToleranceTable
+            order by
+            AccountCode,CustomerRelation,ItemCode,ItemRelation,inventDimId,FromDate,ToDate,QuantityFrom desc
+            where shippingToleranceTable.AccountCode == 2 &&
+            shippingToleranceTable.ItemCode == 2 &&
+            shippingToleranceTable.FromDate <= _shipDate &&
+            shippingToleranceTable.ToDate >= _shipDate &&
+            shippingToleranceTable.QuantityFrom <= _qty;
+        }
+        
+        return shippingToleranceTable;        
+
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

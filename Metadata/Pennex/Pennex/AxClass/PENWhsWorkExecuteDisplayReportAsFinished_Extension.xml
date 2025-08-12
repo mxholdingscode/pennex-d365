@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENWhsWorkExecuteDisplayReportAsFinished_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// COC of <c>WhsWorkExecuteDisplayReportAsFinished</c> class
+/// </summary>
+[ExtensionOf(classStr(WhsWorkExecuteDisplayReportAsFinished))]
+internal final class PENWhsWorkExecuteDisplayReportAsFinished_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>displayForm</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds form controls to be displayed based on the passed state of the previous form.
+    /// </summary>
+    /// <param name = "_con">Container containing the state of the previous form.</param>
+    /// <param name = "_buttonClicked">
+    /// Clicked button in the previous form, empty string by default.
+    /// </param>
+    /// <returns>
+    /// Container containing the state of the form to be displayed.
+    /// </returns>
+    container displayForm(container _con, str _buttonClicked)
+    {
+        #WHSWorkExecuteControlElements
+        #WHSWorkExecuteDisplayCases
+        #WHSRF
+
+        container con = next displayForm(_con, _buttonClicked);
+
+        WHSMenuItemName menuItemName = pass.lookupStr(#MenuItem);
+        WHSRFMenuItemTable menuItem = WHSRFMenuItemTable::find(menuItemName);
+
+        // CS 43874-> Prevent user from editing LP while RAF process: 07/05/2024 MKS start
+        if (menuItem.PENDisableLP == NoYes::Yes)
+        {
+            // gets the location of the license plate control inside the Main container
+            int controlLocation = this.getControlLocation(con, #LicensePlateId);
+
+            if (controlLocation > 0)
+            {
+                container control = conPeek(con, controlLocation);//Fetches the Child container containing license plate control details
+                control = conPoke(control, 10, false);//Disbales the License plate control in mobile warehouse device screen
+                con = conPoke(con, controlLocation, control);
+            }
+        }
+        // CS 43874 End
+
+        return con;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeWHSWorkCreateProdPut</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes an instance of the <c>WHSWorkCreateProdPut</c> class for creating the warehouse production put.
+    /// </summary>
+    /// <param name = "_productionDimensions">The dimensions for the production.</param>
+    /// <returns>The new <c>WHSWorkCreateProdPut</c> instance.</returns>
+    /// <remarks>
+    /// N Developed by Deepika for Change Request 51904: PEP print license plate without work on RAF dated 11/10/2024
+    /// </remarks>
+    protected WHSWorkCreateProdPut initializeWHSWorkCreateProdPut(InventDim _productionDimensions)
+    {
+        #WHSWorkExecuteControlElements
+        #WHSWorkExecuteDisplayCases
+        #WHSRF
+
+        WHSWorkCreateProdPut workCreateProdPut = next initializeWHSWorkCreateProdPut(_productionDimensions);
+
+        workCreateProdPut.PENParmPrintLPWithoutWork(WHSRFMenuItemTable::find(pass.lookup(#MenuItem)).PENPrintLPWithoutWork);
+
+        return workCreateProdPut;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

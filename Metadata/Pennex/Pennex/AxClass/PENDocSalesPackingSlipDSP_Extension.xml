@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENDocSalesPackingSlipDSP_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for the <c>DocSalesPackingSlipDSP</c> class.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 49163: Add customer address notes as a field to use on the docentric packing slip report dated 31/07/2024
+/// </remarks>
+[ExtensionOf(classStr(DocSalesPackingSlipDSP))]
+final class PENDocSalesPackingSlipDSP_Extension
+{
+    private InventQty salesPackingSlipTotalWeight;
+    private int salesPackingSlipTotalLP;
+    private container lpCon;
+    private int i = 1;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>addDataFieldsForRdpTableRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adding new field packing slip notes to the report to display the customer notes.
+    /// </summary>
+    /// <param name = "_addingRecord">addingRecord</param>
+    /// <param name = "_rdpTableRecord">rdpTableRecord</param>
+    /// <param name = "_rdpTableName">rdpTableName</param>
+    protected void addDataFieldsForRdpTableRecord(DocXmlRecord _addingRecord, Common _rdpTableRecord, TableName _rdpTableName)
+    {
+        #define.newLine('\n')
+        #define.space('  ')
+
+        next addDataFieldsForRdpTableRecord(_addingRecord, _rdpTableRecord, _rdpTableName);
+
+        if (_rdpTableName == tableStr(SalesPackingSlipDetailsTmp))
+        {
+            SalesPackingSlipDetailsTmp details = _rdpTableRecord;
+            SalesTable salesTableLoc = CustPackingSlipJour::findRecId(details.JournalRecId).salesTable();
+
+            Notes notes = PENSalesInvoiceNotes::salesPackingSlipNotes(salesTableLoc);
+
+            _addingRecord.addCalculatedField("@PEN:PENPackingSlipNotes", notes);
+
+            // NS Developed by Deepika for Change Request 52535: Docentric development request - new calculations on packing slip lines dated 17/02/2025.
+            CustPackingSlipVersion custPackSlipVersion = this.custPackingSlipVersion();
+            CustPackingSlipTrans custPackSlipTrans = this.custPackingSlipTrans(details.CustPackingSlipTrans);
+
+            str qty, licensePlate, batchId, inventQty, lbsQty;
+            InventQty totalInventQty, totalWeightQty;
+            [qty, licensePlate, batchId, inventQty, lbsQty, totalInventQty, totalWeightQty] = this.PENSalesOrderLPDetails(custPackSlipVersion, custPackSlipTrans, details.SalesUnitTxt, details.ItemId);
+           
+            // NS Developed by Shrunitha for Change Request 52535: Docentric development request - new calculations on packing slip lines dated 19/02/2025.
+            salesPackingSliptotalWeight += totalWeightQty;
+            salesPackingSlipTotalLP = conLen(lpCon);
+            // NE Developed by Shrunitha for Change Request 52535: Docentric development request - new calculations on packing slip lines dated 19/02/2025.
+
+            _addingRecord.addCalculatedField("@PEN:PENQty", qty);
+            _addingRecord.addCalculatedField("@PEN:PENLP", licensePlate);
+            _addingRecord.addCalculatedField("@PEN:PENBatchId", batchId);
+            _addingRecord.addCalculatedField("@PEN:PENInventQty", inventQty);
+            _addingRecord.addCalculatedField("@PEN:PENLbsQty", lbsQty);
+            // NE Developed by Deepika for Change Request 52535: Docentric development request - new calculations on packing slip lines dated 17/02/2025.
+
+            // NS Developed by Shrunitha for Change Request 52535: Docentric development request - new calculations on packing slip lines dated 19/02/2025.
+            _addingRecord.addCalculatedField("@PEN:PENTotalPcsQty", totalInventQty);
+            _addingRecord.addCalculatedField("@PEN:PENTotalWeightQty", totalWeightQty);
+            _addingRecord.addCalculatedField("@PEN:PENSalesPackingSlipTotalWeight", salesPackingSliptotalWeight);
+            _addingRecord.addCalculatedField("@PEN:PENSalesPackingTotalLP", salesPackingSlipTotalLP);
+            // NE Developed by Shrunitha for Change Request 52535: Docentric development request - new calculations on packing slip lines dated 19/02/2025.
+
+            // NS Developed by Shrunitha for Change Request 52680: Docentric packing slip - new field for line number dated 03/06/2025.
+            _addingRecord.addCalculatedField("@PEN:PENLineNumber", custPackSlipTrans.salesLine().LineNum);
+            // NE Developed by Shrunitha for Change Request 52680: Docentric packing slip - new field for line number dated 03/06/2025.
+
+        }        
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENSalesOrderLPDetails</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Concatenates quantity, inventory quantity, weight, license plate and batch number into a string and stores in a container.
+    /// </summary>
+    /// <param name = "_custPackingSlipVersion">CustPackingSlipVersion</param>
+    /// <param name = "_custPackingSlipTrans">CustPackingSlipTrans</param>
+    /// <param name = "_salesUnit">Sales unit</param>
+    /// <param name = "_itemId">Item id</param>
+    /// <returns>Container having quantity, inventory quantity, weight, license plate and batch number</returns>
+    /// <remarks>
+    /// N Developed by Deepika for Change Request 52535: Docentric development request - new calculations on packing slip lines dated 17/02/2025.
+    /// </remarks>
+    private container PENSalesOrderLPDetails(CustPackingSlipVersion _custPackingSlipVersion, CustPackingSlipTrans _custPackingSlipTrans, UnitOfMeasureSymbol _salesUnit, ItemId _itemId)
+    {
+        InventReportDimHistory  inventReportDimHistory;
+        InventDim               inventDim;
+        InventQty               inventoryQty, weightQty, totalInventQty, totalWeightQty, quantity;
+        str                     licensePlate;
+        str                     batchId;
+        str                     qty;
+        str                     inventQty;
+        str                     lbsQty;
+
+        #define.newLine('\n')
+
+        while select Qty from inventReportDimHistory
+            where inventReportDimHistory.TransRefId         == _custPackingSlipVersion.InternalPackingSlipId
+                && inventReportDimHistory.InventTransId      == _custPackingSlipTrans.InventTransId
+                && inventReportDimHistory.TransactionLogType == InventReportDimHistoryLogType::SalesPackingSlip
+            join inventDim
+                where inventDim.InventDimId == inventReportDimHistory.InventDimId
+        {
+            // NS Developed by Deepika for Change Request 52535: Docentric development request - new calculations on packing slip lines dated 03/03/2025.
+            quantity = this.PENInventoryQuantity(inventReportDimHistory.Qty, inventDim.inventDimId, _custPackingSlipTrans);
+            // NE Developed by Deepika for Change Request 52535: Docentric development request - new calculations on packing slip lines dated 03/03/2025.
+
+            [inventoryQty, weightQty] = this.PENUnitOfMeasureConvert(quantity, _salesUnit, _itemId);
+            // NS Developed by Shrunitha for Change Request 52535: Docentric development request - new calculations on packing slip lines dated 19/02/2025.
+            totalInventQty += real2int(round(inventoryQty, 1));
+            totalWeightQty += real2int(round(weightQty, 1));
+            // NS Developed by Shrunitha for Change Request 52535: Docentric development request - new calculations on packing slip lines dated 19/02/2025.
+
+            qty          += any2Str(real2int(round(quantity, 1))) + #newLine + #newLine;
+            inventQty    += any2Str(real2int(round(inventoryQty, 1))) + #newLine + #newLine;
+            lbsQty       += any2Str(real2int(round(weightQty, 1))) + #newLine + #newLine;
+            licensePlate += inventDim.LicensePlateId + #newLine + #newLine;
+            if (!conFind(lpCon, inventDim.LicensePlateId))
+            {
+                lpCon = conIns(lpCon, i, inventDim.LicensePlateId);
+                i++;
+            }
+            batchId      += inventDim.inventBatchId + #newLine + #newLine;
+        }
+
+        return [qty, licensePlate, batchId, inventQty, lbsQty, totalInventQty, totalWeightQty];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENInventoryQuantity</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Converts a quantity to the custpackingslip trans sales unit.
+    /// </summary>
+    /// <param name = "_qty">Quantity</param>
+    /// <param name = "_inventDimId">Invent Dim id</param>
+    /// <param name = "_custPackingSlipTrans">Cust packing slip trans</param>
+    /// <returns>Quantity</returns>
+    /// <remarks>
+    /// N Developed by Deepika for Change Request 52535: Docentric development request - new calculations on packing slip lines dated 03/03/2025.
+    /// </remarks>
+    private InventQty PENInventoryQuantity(Qty _qty, InventDimId _inventDimId, CustPackingSlipTrans _custPackingSlipTrans)
+    {
+        if (_custPackingSlipTrans.StockedProduct)
+        {
+            InventTable inventTable = InventTable::find(_custPackingSlipTrans.ItemId);
+
+            return EcoResProductUnitConverter::convertGivenUnitSymbolsForReleasedProduct(inventTable.ItemId,
+                                                                                     _inventDimId,
+                                                                                     _qty,
+                                                                                     inventTable.inventUnitId(),
+                                                                                     _custPackingSlipTrans.SalesUnit,
+                                                                                     NoYes::Yes);
+        }
+        return _qty;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENUnitOfMeasureConvert</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Converts license plate quantity to Inventory unit and to weight from sales unit.
+    /// </summary>
+    /// <param name = "_qty">LP quantity</param>
+    /// <param name = "_salesUnit">Sales unit</param>
+    /// <param name = "_itemId">Item id</param>
+    /// <returns>Container having Pcs and weight</returns>
+    /// <remarks>
+    /// N Developed by Deepika for Change Request 52535: Docentric development request - new calculations on packing slip lines dated 17/02/2025.
+    /// </remarks>
+    public container PENUnitOfMeasureConvert(InventQty _qty, UnitOfMeasureSymbol _salesUnit, ItemId _itemId)
+    {
+        InventQty inventoryQty, weightQty;
+        UnitOfMeasureConverter_Product  unitConverter   = UnitOfMeasureConverter_Product::construct();
+        UnitOfMeasureSymbol weightSymbol = SalesParameters::find().PENUnitOfMeasureSymbol;
+        if (!weightSymbol)
+        {
+            warning("@PEN:WeightUnitNotMentioned");
+        }
+        UnitOfMeasureSymbol itemUnit = InventTableModule::find(_itemId, ModuleInventPurchSales::Invent).UnitId;
+        
+        UnitOfMeasure itemUnitOfMeasure = UnitOfMeasure::findBySymbol(itemUnit);
+        UnitOfMeasure salesUnitOfMeasure = UnitOfMeasure::findBySymbol(_salesUnit);
+        UnitOfMeasure weightUnitOfMeasure = UnitOfMeasure::findBySymbol(weightSymbol);
+
+        UnitOfMeasureRecId InventoryUnitOfMeasureRecId = itemUnitOfMeasure.RecId;
+        UnitOfMeasureRecId salesUnitOfMeasureRecId = salesUnitOfMeasure.RecId;
+        UnitOfMeasureRecId weightUnitOfMeasureRecId = weightUnitOfMeasure.RecId;
+
+        EcoResProductRecId productRecId = InventTable::find(_itemId).Product;
+
+        if (itemUnit == _salesUnit)
+        {
+            inventoryQty = _qty;
+        }
+        else if (itemUnitOfMeasure.UnitOfMeasureClass != salesUnitOfMeasure.UnitOfMeasureClass)
+        {
+            UnitOfMeasureConversion unitOfMeasureConversion = UnitOfMeasureConversion::findByConversion(salesUnitOfMeasureRecId, InventoryUnitOfMeasureRecId, productRecId);
+            if (unitOfMeasureConversion.RecId)
+            {
+                unitConverter.parmProduct(productRecId);
+                unitConverter.parmFromUnitOfMeasure(salesUnitOfMeasureRecId);
+                unitConverter.parmToUnitOfMeasure(InventoryUnitOfMeasureRecId);
+                unitConverter.parmRoundAbsoluteValue(NoYes::Yes);
+                unitConverter.parmApplyRounding(NoYes::Yes);
+
+                inventoryQty = unitConverter.convertValue(_qty);
+            }
+            else
+            {
+                UnitOfMeasureConversion unitOfMeasureConversionInv = UnitOfMeasureConversion::findByConversion(InventoryUnitOfMeasureRecId, salesUnitOfMeasureRecId, productRecId);
+
+                if (unitOfMeasureConversionInv.RecId && unitOfMeasureConversionInv.Factor != 0)
+                {
+                    inventoryQty = _qty / unitOfMeasureConversionInv.Factor;
+                }
+                else
+                {
+                    inventoryQty = 0;
+                }
+            }
+        }
+        else
+        {
+            inventoryQty = 0;
+        }
+
+        if (_salesUnit == weightSymbol)
+        {
+            weightQty = _qty;
+        }
+        else if (inventoryQty != 0 && weightSymbol && itemUnitOfMeasure.UnitOfMeasureClass != weightUnitOfMeasure.UnitOfMeasureClass)
+        {
+            UnitOfMeasureConversion unitOfMeasureConversion = UnitOfMeasureConversion::findByConversion(InventoryUnitOfMeasureRecId, weightUnitOfMeasureRecId, productRecId);
+            if (unitOfMeasureConversion.RecId)
+            {
+                unitConverter.parmProduct(productRecId);
+                unitConverter.parmFromUnitOfMeasure(InventoryUnitOfMeasureRecId);
+                unitConverter.parmToUnitOfMeasure(weightUnitOfMeasureRecId);
+                unitConverter.parmRoundAbsoluteValue(NoYes::Yes);
+                unitConverter.parmApplyRounding(NoYes::Yes);
+
+                weightQty = unitConverter.convertValue(inventoryQty);
+            }
+            else
+            {
+                UnitOfMeasureConversion unitOfMeasureConversionWeight = UnitOfMeasureConversion::findByConversion(weightUnitOfMeasureRecId, InventoryUnitOfMeasureRecId, productRecId);
+
+                if (unitOfMeasureConversionWeight.RecId && unitOfMeasureConversionWeight.Factor != 0)
+                {
+                    weightQty = inventoryQty / unitOfMeasureConversionWeight.Factor;
+                }
+                else
+                {
+                    weightQty = 0;
+                }
+            }
+        }
+        else
+        {
+            weightQty = 0;
+        }
+        return [inventoryQty, weightQty];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addCustomLabels</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adding notes custom label to the DDSP to use them in template designer.
+    /// </summary>
+    /// <param name = "_labelMap">labelMap</param>
+    protected void addCustomLabels(Map _labelMap)
+    {
+        next addCustomLabels(_labelMap);
+
+        //_labelMap.insert(literalStr("@PEN:ManifestNote"), 'Manifest note');
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

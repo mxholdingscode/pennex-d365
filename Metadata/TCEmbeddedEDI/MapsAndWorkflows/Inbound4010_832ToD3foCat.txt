@@ -1,0 +1,286 @@
+﻿(: Module-AP :)
+(: Function-CatalogCreation :)
+(: SubFunction-Catalog :)
+(: DocClass-X12_832_4010Class :)
+(: DataEngine-Default :)
+(: Description-Default-Inbound4010_832ToErpCat :)
+declare function local:fnTrueFalseToNoYesString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="false" code="No"/>
+		<method name="False" code="No"/>
+		<method name="true" code="Yes"/>
+		<method name="True" code="Yes"/>
+	</methodCodes>
+	return data($methodCodes//method[@name=$inCode]/@code)
+};
+
+declare function local:fnErpChargeCategoryLookupString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="0" code="Fixed"/>
+		<method name="1" code="Pcs"/>
+		<method name="2" code="Percent"/>
+		<method name="3" code="InterCompanyPercent"/>
+	</methodCodes>
+	return data($methodCodes//method[@name=$inCode]/@code)
+};
+
+<Document>
+	<CatVendorCatalogMaintenanceRequestEntity>
+	{
+	for $LINGrp in /X12_832_4010Class/TS_832/BaseLINGrp 
+	let $CatalogLineDetails := $LINGrp/LineDetails
+	return
+		(
+		for $CatalogLineDetail in $CatalogLineDetails 
+		return 
+		<CatVendorProductCandidateEntity>
+			{
+				if (/X12_832_4010Class/TS_832/Catalog/HierarchyName) then
+				<ProductCategoryHierarchyName>
+				{
+					/X12_832_4010Class/TS_832/Catalog/HierarchyName/text()
+				}
+				</ProductCategoryHierarchyName>
+				else
+				(<ProductCategoryHierarchyName>Procurement - Office Supplies</ProductCategoryHierarchyName>)
+			}	
+			{
+				if( $CatalogLineDetail/ProcurmntCat ) then
+					<ProductCategoryName>
+						{
+						$CatalogLineDetail/ProcurmntCat/text()
+						}
+					</ProductCategoryName>
+				else (<ProductCategoryName>Computers</ProductCategoryName>)
+			}
+			<ProductNumber>
+				{
+				$CatalogLineDetail/CatalogLineDataEx/ExternalItemId/text()
+				}
+			</ProductNumber>
+			<ProductSubtype>Product</ProductSubtype>
+			{
+				if (xs:boolean($CatalogLineDetail/UpdateCatalogLine)) then
+				<ActionType>Update</ActionType>
+				else(<ActionType>Add</ActionType>)
+			}
+			<SearchName>
+				{
+				$CatalogLineDetail/CatalogLineDataEx/EdiGTINCode/text()
+				}
+			</SearchName>
+			<BarCode>
+				{
+				$CatalogLineDetail/CatalogLineDataEx/EdiGTINCode/text()
+				}
+			</BarCode>
+			<ProductColorId>
+				{
+				$CatalogLineDetail/CatalogLineDataEx/EdiColorCode/text()
+				}
+			</ProductColorId>
+			<ProductSizeId>
+				{
+				$CatalogLineDetail/CatalogLineDataEx/EdiSizeCode/text()
+				}
+			</ProductSizeId>
+			<ProductStyleId>
+				{
+				$CatalogLineDetail/CatalogLineDataEx/EdiR2StyleCode/text()
+				}
+			</ProductStyleId>
+			<ProductConfigurationId>
+				{
+				$CatalogLineDetail/CatalogLineDataEx/EdiStyleCode/text()
+				}
+			</ProductConfigurationId>
+			{
+			if ($CatalogLineDetail//CatalogLinePrice[PriceType='PurchasePrice']) then
+			<CatVendorProductCandidatePurchasePriceEntity>
+				{
+					if (/X12_832_4010Class/TS_832/Catalog/HeaderCurrency) then
+					<CurrencyCode>
+					{
+						/X12_832_4010Class/TS_832/Catalog/HeaderCurrency/text()
+					}
+					</CurrencyCode>
+					else
+					(<CurrencyCode>USD</CurrencyCode>)
+				}
+				{
+					if( $CatalogLineDetail//CatalogLinePrice[PriceType='PurchasePrice']/Amnt ) then
+						<Price>
+							{
+							$CatalogLineDetail//CatalogLinePrice[PriceType='PurchasePrice']/Amnt/text()
+							}
+						</Price>
+					else ()
+				}
+				{
+					if( $CatalogLineDetail//CatalogLinePrice[PriceType='PurchasePrice']/UorBforM ) then
+						<UnitSymbol>
+							{
+							$CatalogLineDetail//CatalogLinePrice[PriceType='PurchasePrice']/UorBforM/text()
+							}
+						</UnitSymbol>
+					else ( <UnitSymbol>EA</UnitSymbol>)
+				}
+			</CatVendorProductCandidatePurchasePriceEntity>
+			else ()
+			}
+			{
+			if ($CatalogLineDetail//CatalogLinePrice[PriceType='SalesPrice'] or $CatalogLineDetail//CatalogLinePrice[PriceType='SuggestedSalesPrice']) then
+			<CatVendorProductCandidateSalesPriceEntity>
+				{
+					if (/X12_832_4010Class/TS_832/Catalog/HeaderCurrency) then
+					<CurrencyCode>
+					{
+						/X12_832_4010Class/TS_832/Catalog/HeaderCurrency/text()
+					}
+					</CurrencyCode>
+					else
+					(<CurrencyCode>USD</CurrencyCode>)
+				}
+				{
+					if( $CatalogLineDetail//CatalogLinePrice[PriceType='SalesPrice']/Amnt ) then
+						<Price>
+							{
+							$CatalogLineDetail//CatalogLinePrice[PriceType='SalesPrice']/Amnt/text()
+							}
+						</Price>
+					else 
+					(
+					if( $CatalogLineDetail//CatalogLinePrice[PriceType='SuggestedSalesPrice']/Amnt ) then
+						<Price>
+							{
+							$CatalogLineDetail//CatalogLinePrice[PriceType='SuggestedSalesPrice']/Amnt/text()
+							}
+						</Price>
+					else ()
+					)
+				}
+				{
+					if( $CatalogLineDetail//CatalogLinePrice[PriceType='SalesPrice']/UorBforM ) then
+						<UnitSymbol>
+							{
+							$CatalogLineDetail//CatalogLinePrice[PriceType='SalesPrice']/UorBforM/text()
+							}
+						</UnitSymbol>
+						else
+						(
+						if( $CatalogLineDetail//CatalogLinePrice[PriceType='SuggestedSalesPrice']/UorBforM ) then
+						<UnitSymbol>
+							{
+							$CatalogLineDetail//CatalogLinePrice[PriceType='SuggestedSalesPrice']/UorBforM/text()
+							}
+						</UnitSymbol>
+						else
+						( <UnitSymbol>EA</UnitSymbol>)
+						)
+				}
+				{
+				if( $CatalogLineDetail//CatalogLinePrice[PriceType='SuggestedSalesPrice']/Amnt ) then
+						<SuggestedPrice>
+							{
+							$CatalogLineDetail//CatalogLinePrice[PriceType='SuggestedSalesPrice']/Amnt/text()
+							}
+						</SuggestedPrice>
+					else ()
+				}
+			</CatVendorProductCandidateSalesPriceEntity>
+			else ()
+			}
+			
+			<CatVendorProductCandidateDefaultOrderSettingsEntity>
+				{
+					if( $LINGrp/MEA[MsmntQual='UOM']/CompUofM/UorBforM ) then
+						<UnitSymbol>
+							{
+							$LINGrp/MEA[MsmntQual='UOM']/CompUofM/UorBforM/text()
+							}
+						</UnitSymbol>
+					else ()
+				}
+				
+				{
+					if ($CatalogLineDetail/CatalogLineDataEx/LeadTimeDays) then
+						<LeadTime>
+						{
+							$CatalogLineDetail/CatalogLineDataEx/LeadTimeDays/text()
+						}
+						</LeadTime>
+					else( )
+				}
+				
+				{
+					if ($CatalogLineDetail/CatalogLineDataEx/LeadTimeDays) then
+						<OrderQuantityMultiples>
+						{
+							$CatalogLineDetail/CatalogLineDataEx/OrderMultipleQty/text()
+						}
+						</OrderQuantityMultiples>
+					else( )
+				}
+				
+				{
+					if ($CatalogLineDetail/CatalogLineDataEx/MaxOrderQuantity) then
+						<MaximumOrderQuantity>
+						{
+							$CatalogLineDetail/CatalogLineDataEx/MaxOrderQuantity/text()
+						}
+						</MaximumOrderQuantity>
+					else( )
+				}
+				
+				{
+					if ($CatalogLineDetail/CatalogLineDataEx/MinOrderQuantity) then
+						<MinimumOrderQuantity>
+						{
+							$CatalogLineDetail/CatalogLineDataEx/MinOrderQuantity/text()
+						}
+						</MinimumOrderQuantity>
+					else( )
+				}
+				
+				{
+					if ($CatalogLineDetail/CatalogLineDataEx/StdnOrderQuantity) then
+						<StandardOrderQuantity>
+						{
+							$CatalogLineDetail/CatalogLineDataEx/StdnOrderQuantity/text()
+						}
+						</StandardOrderQuantity>
+					else( )
+				}
+			</CatVendorProductCandidateDefaultOrderSettingsEntity>
+			
+
+			{
+				for $LineDescr in $CatalogLineDetail/CatalogLineDataEx/ItmDescData
+				return
+					(
+						<CatVendorProductCandidateTranslationEntity>
+							<ProductName>
+							{
+								$LineDescr/ItemDesc/text()
+							}
+							</ProductName>
+							<Description>
+							{
+								$LineDescr/ItemDesc/text()
+							}
+							</Description>
+							<LanguageId>
+							{
+								$LineDescr/ItemLanguage/text()
+							}
+							</LanguageId>
+						</CatVendorProductCandidateTranslationEntity>
+					)
+			}
+		</CatVendorProductCandidateEntity>
+		)
+	}
+	</CatVendorCatalogMaintenanceRequestEntity>
+</Document>

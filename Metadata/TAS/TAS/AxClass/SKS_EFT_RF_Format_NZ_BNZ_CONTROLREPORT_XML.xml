@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_EFT_RF_Format_NZ_BNZ_CONTROLREPORT_XML</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// SKS_EFT_RF_Format_NZ_BNZ_CONTROLREPORT_XML
+/// </summary>
+class SKS_EFT_RF_Format_NZ_BNZ_CONTROLREPORT_XML extends SKS_EFT_RF_Format
+{
+    
+    boolean fileReasonFound = false;
+    boolean firstRec = true;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getFile</Name>
+				<Source><![CDATA[
+    //OUTBOUND:  NZ_BNZ_CSV
+    public SKS_EFT_RF_File getFile(str _filename, boolean _serverPath, SKS_BF_BankIntType _SKS_BF_BankIntType = SKS_BF_BankIntType::FileHubLocal)
+    {
+        SKS_EB_FileHub locSKS_EB_FileHub = SKS_EB_FileHub::construct(_SKS_BF_BankIntType);
+        System.Xml.XmlDocument locXmlDocument;
+        System.Xml.XmlNode locXMLNode;
+        str locTempTagName;
+
+        locXmlDocument = new System.Xml.XmlDocument();
+        locSKS_EB_FileHub.runFileLoad(_filename);
+        locXmlDocument.LoadXML(locSKS_EB_FileHub.fileBody());
+
+        if(!mSKS_EFT_RF_File)
+        {
+            mSKS_EFT_RF_File = new SKS_EFT_RF_File();
+        }
+
+
+        if(locXmlDocument.get_HasChildNodes())
+        {
+            locXMLNode = locXmlDocument.get_FirstChild(); //<?XML ... node.
+            locXMLNode = locXMLNode.get_NextSibling();
+            locTempTagName = locXMLNode.get_Name();
+
+            if(strUpr(locTempTagName) == 'ControlReport')
+            {
+                this.processNode(locXMLNode);
+            }
+           
+            //cleanup an pending nodes
+            if(mSKS_EFT_RF_Transaction != null)
+            {
+                mSKS_EFT_RF_SentFile.addTransaction(mSKS_EFT_RF_Transaction);
+            }
+
+            if(mSKS_EFT_RF_SentFile != null)
+            {
+                mSKS_EFT_RF_File.addSentFile(mSKS_EFT_RF_SentFile);
+            }
+
+        }
+        return mSKS_EFT_RF_File;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getFormatId</Name>
+				<Source><![CDATA[
+    public str getFormatId(str _filename, boolean _serverPath, SKS_BF_BankIntType _SKS_BF_BankIntType = SKS_BF_BankIntType::FileHubLocal)
+    {
+        //OUTBOUND:  US_WF_PMS_XML_R1201212
+        SKS_EB_FileHub locSKS_EB_FileHub = SKS_EB_FileHub::construct(_SKS_BF_BankIntType);
+        str rtnval = '';
+        int classId;
+        //BEGIN VALIDATION VARIABLES
+        //BEGIN QUALIFIERS
+        boolean locXMlTagFound = false;
+        boolean locWFPaymentAckFound = false;
+        boolean locReportSummaryFound = false;
+        //none
+        //END VALIDATION VARIABLES
+
+        System.String locString;
+
+        locSKS_EB_FileHub.setFileName(_filename);
+        locSKS_EB_FileHub.runFileInquire();
+        if(!locSKS_EB_FileHub.attrFileExists())
+        {
+            // The file %1 does not exist.
+            error(strfmt("@SYS62207", _filename));
+            return null;
+        }
+        locSKS_EB_FileHub.runFileLoad(_filename);
+        locSKS_EB_FileHub.StreamInit();
+        System.IO.StreamReader locStreamReader = new System.IO.StreamReader(locSKS_EB_FileHub.streamGet());
+        
+        //priming read
+        locString = locStreamReader.ReadLine();
+        locString = locString.ToUpper();
+        while(locString != null)
+        {
+            locString = locString.Trim();
+            locString = locString.ToUpper();
+            if(!System.String::IsNullOrWhiteSpace(locString))
+            {
+                if(!locXMLTagFound)
+                {
+                    if(locString.StartsWith(strUpr('<?xml')))
+                    {
+                        locXmlTagFound = true;
+                    }
+                    else
+                    {
+                        //NOT AN XML DOCUMENT
+                        break;
+                    }
+
+                }
+                if(locString.Contains(strUpr('<ControlReport')))
+                {
+                    locWFPaymentAckFound = true;
+                }
+                if(locString.Contains(strUpr('<ReportSummary')))
+                {
+                    locReportSummaryFound = true;
+                }
+            }
+            locString = locStreamReader.ReadLine();
+
+            if(!System.String::IsNullOrEmpty(locString))
+            {
+                locString = locString.ToUpper();
+            }
+        }
+        if(locWFPaymentAckFound &&
+           locReportSummaryFound)
+        {
+            classId = classIdGet(this);
+            rtnval = classId2Name(ClassId);
+        }
+        locStreamReader.Close();
+        return rtnval;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processNode</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// processNode
+    /// </summary>
+    /// <param name = "_XmlNode">_XmlNode</param>
+    public void processNode(System.Xml.XmlNode _XmlNode)
+    {
+        System.Xml.XmlNode locXMLNode;
+        System.Xml.XmlNodeList locXMLNodeList;
+        System.Collections.IEnumerator locXMLNodeListEnum;
+        System.Xml.XmlElement locXmlParent;
+        str locNodeName;
+        str locTempNodeName;
+
+        locTempNodeName = _XmlNode.get_Name();
+        switch(strUpr(locTempNodeName))
+        {
+            case 'ReportSummary':
+                mSKS_EFT_RF_SentFile = new SKS_EFT_RF_SentFile();
+                break;
+            case 'FileName':
+                mSKS_EFT_RF_SentFile.setID(_XmlNode.get_InnerText());
+                break;
+            case 'ProcessingStatus':
+                mSKS_EFT_RF_SentFile.setStatus(_XmlNode.get_InnerText());
+                break;
+            case 'RecordLineNumber':
+                locXmlParent = _XmlNode.get_ParentNode();
+                
+                if(_XmlNode.get_InnerText() == '1')
+                {
+                    fileReasonFound = true;
+                }
+                else
+                {
+                    if(mSKS_EFT_RF_Transaction != null)
+                    {
+                        mSKS_EFT_RF_SentFile.addTransaction(mSKS_EFT_RF_Transaction);
+                        mSKS_EFT_RF_Transaction = null;
+                    }
+                    mSKS_EFT_RF_Transaction = new SKS_EFT_RF_Transaction();
+
+                    if(locXmlParent.get_Name() == 'RedirectedAccountRecordGroup')
+                    {
+                        mSKS_EFT_RF_Transaction.setID(_XmlNode.get_InnerText());
+                        mSKS_EFT_RF_Transaction.setStatus('Rejected');
+                        mSKS_EFT_RF_Transaction.setStatusReason('Invalid Account Number');
+                    }
+                    else if(locXmlParent.get_Name() == 'RecordFatalErrorGroup')
+                    {
+                        if(_XmlNode.get_InnerText())
+                        {
+                            mSKS_EFT_RF_Transaction.setID(_XmlNode.get_InnerText());
+                        }
+                    }
+                }
+                break;
+            case 'ErrorCode':
+                locXmlParent = _XmlNode.get_ParentNode();
+                if(locXmlParent.get_Name() == 'ErrorGroup')
+                {
+                    if(fileReasonFound && firstRec && _XmlNode.get_InnerText())
+                    {
+                        mSKS_EFT_RF_SentFile.setStatusReason(_XmlNode.get_InnerText());
+                        firstRec = false;
+                    }
+                    else if(_XmlNode.get_InnerText())
+                    {
+                        mSKS_EFT_RF_Transaction.setStatus('Rejected');
+                        mSKS_EFT_RF_Transaction.setStatusReason(_XmlNode.get_InnerText());
+                    }
+                }
+                break;
+        }
+
+        if(_XmlNode.get_HasChildNodes())
+        {
+            //priming read
+            locXMLNodeList = _XmlNode.get_ChildNodes();
+            locXMLNodeListEnum = locXMLNodeList.GetEnumerator();
+            locXMLNodeListEnum.Reset();
+            while(locXMLNodeListEnum.MoveNext())
+            {
+                locXMLNode  = locXMLNodeListEnum.get_Current();
+                locNodeName = locXMLNode.get_Name();
+                if(strUpr(locNodeName) != '#TEXT')
+                {
+                    this.processNode(locXMLNode);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setFilekey</Name>
+				<Source><![CDATA[
+    protected void setFilekey(str _InboundFileKey)
+    {
+        mSKS_EFT_RF_SentFile.setID(_InboundFileKey);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>outboundFileKeyGen</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// outboundFileKeyGen
+    /// </summary>
+    /// <param name = "_OutFilename">_OutFilename</param>
+    /// <param name = "locSKS_EFTAP_File">locSKS_EFTAP_File</param>
+    /// <returns>true</returns>
+    [SuppressBPWarning('BPParameterNotUsed', 'Parameter required by the event interface.')]
+    public static str outboundFileKeyGen(str _OutFilename, SKS_EFTAP_File locSKS_EFTAP_File = null)
+    {
+        str fileName;
+        ;
+
+        fileName = subStr(locSKS_EFTAP_File.FileName, 1, strLen(locSKS_EFTAP_File.FileName)-8);
+
+        return fileName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>outboundTransKeyGen</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// outboundTransKeyGen
+    /// </summary>
+    /// <param name = "_FileName">_FileName</param>
+    /// <param name = "_SKS_EFT_FileDetail">_SKS_EFT_FileDetail</param>
+    /// <param name = "_SKS_EFTAP_FILE">_SKS_EFTAP_FILE</param>
+    /// <returns>true</returns>
+    [SuppressBPWarning('BPParameterNotUsed', 'Parameter required by the event interface.')]
+    public static str outboundTransKeyGen(str _FileName = '', SKS_EFT_FileDetail _SKS_EFT_FileDetail = null, SKS_EFTAP_File _SKS_EFTAP_FILE = null)
+    {
+        str rtnval;
+        SKS_EFT_FileData locSKS_EFT_FileData;
+
+        Select firstonly FieldValue from locSKS_EFT_FileData
+                where locSKS_EFT_FileData.RefRecId == _SKS_EFT_FileDetail.RecId
+                && locSKS_EFT_FileData.FieldName == 'OutboundLineNumber';
+
+        rtnval = locSKS_EFT_FileData.FieldValue;
+
+        return rtnval;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

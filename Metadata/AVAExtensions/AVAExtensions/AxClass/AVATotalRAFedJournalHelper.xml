@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVATotalRAFedJournalHelper</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Total RAF journal helper
+/// </summary>
+internal final class AVATotalRAFedJournalHelper
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getTotalRAFQty</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get total RAF Qty 
+    /// </summary>
+    /// <param name = "_prodId">_prodId</param>
+    /// <param name = "_prodJournalProd">_prodJournalProd</param>
+    /// <returns>Qty</returns>
+    public static Qty getTotalRAFQty(ProdId _prodId, ProdJournalProd _prodJournalProd = null)
+    {
+        ProdJournalProd prodJournalProd;
+        Qty             goodQty, errorQty, totQty;
+
+        if (_prodJournalProd)
+        {
+            goodQty = ProdTableJour::reportedFinishedGood(_prodId);
+            errorQty =   ProdTableJour::reportedFinishedError(_prodId);
+
+            totQty = goodQty +  errorQty;
+        }
+        else
+        {
+            select Sum(QtyGood) from prodJournalProd where prodJournalProd.ProdId == _prodId;
+
+            goodQty =   prodJournalProd.QtyGood;
+
+            select Sum(QtyError) from prodJournalProd where prodJournalProd.ProdId == _prodId;
+
+            errorQty =   prodJournalProd.QtyError;
+
+            totQty = goodQty +  errorQty;
+        }
+
+        return   totQty;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getConsumptionRatio</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get consumption ratio 
+    /// </summary>
+    /// <param name = "_orderQty">_orderQty</param>
+    /// <param name = "_bomQty">_bomQty</param>
+    /// <returns>BOMQty</returns>
+    public static BOMQty getConsumptionRatio(ProdQtySched _orderQty, BOMQty _bomQty)
+    {
+        return (_bomQty != 0) ? (_orderQty/_bomQty) : 0;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getItemPicked</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get item picked 
+    /// </summary>
+    /// <param name = "_prodId">_prodId</param>
+    /// <returns>Qty</returns>
+    public static Qty getItemPicked(ProdId _prodId, ItemId _itemId)
+    {
+        ProdJournalBOM prodJournalBOM;
+        Qty             goodQty;
+
+        select sum(BOMConsump) from prodJournalBOM
+            where prodJournalBOM.ProdId ==  _prodId
+                && prodJournalBOM.ItemId == _itemId;
+
+        return prodJournalBOM.BOMConsump;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>calcTolerance</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calculate Max RAF
+    /// </summary>
+    /// <param name = "_currentQty">_currentQty</param>
+    /// <param name = "_prodBOM">_prodBOM</param>
+    /// <param name = "_prodJournalProd">_prodJournalProd</param>
+    /// <returns>BOMQty</returns>
+    public static BOMQty calcTolerance(BOMQty _currentQty, ProdBOM _prodBOM, ProdJournalProd _prodJournalProd, BOMQty _totalPicked)
+    {
+        BOMQty totalPickedQty     =  _totalPicked; //AVATotalRAFedJournalHelper::getItemPicked(_prodBOM.ProdId);
+        BOMQty totalPickTolerance;
+        BOMQty tolerance;
+
+        if (_prodBOM.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::Percentage)
+        {
+            tolerance = (_prodBOM.AVAPercent/100);
+        }
+        else if(_prodBOM.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::Quantity)
+        {
+            tolerance = _prodBOM.AVAQty;
+        }
+        else
+        {
+            tolerance = (_prodBOM.AVAPercent != 0) ? (_prodBOM.AVAPercent/100) : _prodBOM.AVAQty;
+        }
+
+        return  tolerance;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>calcMinRAF</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calculate min RAF 
+    /// </summary>
+    /// <param name = "_currentQty">_currentQty</param>
+    /// <param name = "_prodBOM">_prodBOM</param>
+    /// <param name = "_prodJournalProd">_prodJournalProd</param>
+    /// <returns>BOMQty</returns>
+    public static BOMQty calcMinRAF(BOMQty _currentQty, ProdBOM _prodBOM, ProdJournalProd _prodJournalProd)
+    {
+        BOMQty totalRAFQty        =  AVATotalRAFedJournalHelper::getTotalRAFQty(_prodBOM.ProdId, _prodJournalProd) + _currentQty;
+        BOMQty totalPickTolerance =  AVATotalRAFedJournalHelper::getItemPicked(_prodBOM.ProdId, _prodBOM.ItemId);
+
+        if (_prodBOM.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::Percentage)
+        {
+            totalPickTolerance = totalPickTolerance + (totalPickTolerance * (_prodBOM.AVAPercent/100));
+        }
+        else if(_prodBOM.AVAPickToleranceCalcMethod == AVAOverproductionLimitType::Quantity)
+        {
+            totalPickTolerance = totalPickTolerance +  _prodBOM.AVAQty;
+        }
+        else
+        {
+            totalPickTolerance = (_prodBOM.AVAPercent != 0) ?   (totalPickTolerance + (totalPickTolerance * (_prodBOM.AVAPercent/100))) :  totalPickTolerance + _prodBOM.AVAQty;
+        }
+
+        return (totalPickTolerance != 0) ? (totalRAFQty/totalPickTolerance) : 0;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

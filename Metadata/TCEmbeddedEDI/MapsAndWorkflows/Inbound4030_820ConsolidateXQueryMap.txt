@@ -1,0 +1,2346 @@
+﻿(: Module-AR :)
+(: Function-RemittanceAdvice :)
+(: SubFunction-RemittanceAdv :)
+(: DocClass-X12_820_4030Class :)
+(: DataEngine-Default :)
+declare function local:fnTrueFalseToNoYesString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="false" code="No"/>
+		<method name="False" code="No"/>
+		<method name="true" code="Yes"/>
+		<method name="True" code="Yes"/>
+	</methodCodes>
+	return data($methodCodes//method[@name=$inCode]/@code)
+};
+
+declare function local:fnCreditDebitLookupString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="0" code="Unknown"/>
+		<method name="1" code="Credit"/>
+		<method name="2" code="Debit"/>
+	</methodCodes>
+	return data($methodCodes//method[@name=$inCode]/@code)
+};
+
+<TCInRemitAdvDoc>
+	<TCLedgerJournalTable>
+		{
+			if( /X12_820_4030Class/TS_820/CustPayment/CurrencyCode ) then
+				<CurrencyCode>
+					{
+					/X12_820_4030Class/TS_820/CustPayment/CurrencyCode/text()
+					}
+				</CurrencyCode>
+			else ()
+		}
+		{
+			if( /X12_820_4030Class/TS_820/CustPayment/JournalName ) then
+				<JournalName>
+					{
+					/X12_820_4030Class/TS_820/CustPayment/JournalName/text()
+					}
+				</JournalName>
+			else ()
+		}
+		{
+			if( /X12_820_4030Class/TS_820/CustPayment/TotalCredit ) then
+				<JournalTotalCredit>
+					{
+					/X12_820_4030Class/TS_820/CustPayment/TotalCredit/text()
+					}
+				</JournalTotalCredit>
+			else ()
+		}
+		{
+			if( /X12_820_4030Class/TS_820/CustPayment/TotalDebit ) then
+				<JournalTotalDebit>
+					{
+					/X12_820_4030Class/TS_820/CustPayment/TotalDebit/text()
+					}
+				</JournalTotalDebit>
+			else ()
+		}
+		{
+			if( /X12_820_4030Class/TS_820/CustPayment/TotalOffset ) then
+				<JournalTotalOffsetBalance>
+					{
+					/X12_820_4030Class/TS_820/CustPayment/TotalOffset/text()
+					}
+				</JournalTotalOffsetBalance>
+			else ()
+		}
+		{
+			if( /X12_820_4030Class/TS_820/CustPayment/DocumentNumber ) then
+				<Name>
+					{
+					/X12_820_4030Class/TS_820/CustPayment/DocumentNumber/text()
+					}
+				</Name>
+			else ()
+		}
+
+		{
+			for $ADXGrp in /X12_820_4030Class/TS_820/BaseENTGrp/ENTGrpADXGrp 
+			let $CustPaymLine := $ADXGrp/PaymentLine
+			where xs:boolean($CustPaymLine/IncludeOnPaymnt)
+			return 
+			<TCLedgerJournalTrans>
+				{
+					if( $CustPaymLine/AccountNum ) then
+					(
+							<AccountDisplayValue>
+								{
+								fn:replace($CustPaymLine/AccountNum/text(), '-', '\\-')
+								}
+							</AccountDisplayValue>,
+							<AccountValue>
+								{
+								fn:replace($CustPaymLine/AccountNum/text(), '-', '\\-')
+								}
+							</AccountValue>
+					)
+					else ()
+				}
+				<AccountType>Cust</AccountType>
+				{
+					if( /X12_820_4030Class/TS_820/CustPayment/DocumentNumber ) then
+						<DocumentNum>
+							{
+							/X12_820_4030Class/TS_820/CustPayment/DocumentNumber/text()
+							}
+						</DocumentNum>
+					else ()
+				}
+				{
+					if( $CustPaymLine/CreditAmount ) then
+						<AmountCurCredit>
+							{
+							$CustPaymLine/CreditAmount/text()
+							}
+						</AmountCurCredit>
+					else ()
+				}
+				{
+					if( $CustPaymLine/DebitAmount ) then
+						<AmountCurDebit>
+							{
+							$CustPaymLine/DebitAmount/text()
+							}
+						</AmountCurDebit>
+					else ()
+				}
+				{
+					if( $CustPaymLine/CompanyID ) then
+						<Company>
+							{
+							$CustPaymLine/CompanyID/text()
+							}
+						</Company>
+					else ()
+				}
+				{
+					if( $CustPaymLine/OffsetCompanyID ) then
+						<OffsetCompany>
+							{
+							$CustPaymLine/OffsetCompanyID/text()
+							}
+						</OffsetCompany>
+					else if( $CustPaymLine/CompanyID ) then
+						<OffsetCompany>
+							{
+							$CustPaymLine/CompanyID/text()
+							}
+						</OffsetCompany>
+					else ()
+				}
+				{
+					if( $CustPaymLine/OffsetAccountType ) then
+						<OffsetAccountType>
+							{
+							$CustPaymLine/OffsetAccountType/text()
+							}
+						</OffsetAccountType>
+					else ()
+				}
+				{
+					if( $CustPaymLine/OffsetAccountNum ) then
+					(
+							<OffsetAccountDisplayValue>
+								{
+								fn:replace($CustPaymLine/OffsetAccountNum/text(),'-','\\-')
+								}
+							</OffsetAccountDisplayValue>,
+							<OffsetAccountValue>
+								{
+								fn:replace($CustPaymLine/OffsetAccountNum/text(),'-','\\-')
+								}
+							</OffsetAccountValue>
+					)
+					else ()
+				}
+				{
+					if( $CustPaymLine/PaymentMode ) then
+						<PaymMode>
+							{
+							$CustPaymLine/PaymentMode/text()
+							}
+						</PaymMode>
+					else ()
+				}
+				{
+					if( $CustPaymLine/Description ) then
+						<Txt>
+							{
+							$CustPaymLine/Description/text()
+							}
+						</Txt>
+					else ()
+				}	
+				{
+					if( $CustPaymLine/PaymentReference ) then
+						<PaymReference>
+							{
+							$CustPaymLine/PaymentReference/text()
+							}
+						</PaymReference>
+					else ()
+				}
+				{
+					if( $CustPaymLine/InvoiceNum ) then
+						<MarkedInvoice>
+							{
+							$CustPaymLine/InvoiceNum/text()
+							}
+						</MarkedInvoice>
+					else ()
+				}
+				{
+					if( $CustPaymLine/CurrencyCode ) then
+					<CurrencyCode>
+						{
+						$CustPaymLine/CurrencyCode/text()
+						}
+					</CurrencyCode>
+					else()
+				}
+				{
+				let $LineDataEx := $CustPaymLine/RemittanceAdviceLineDataEx/TransmittedRemittanceAdviceLine
+				return 
+				<TCCustPaymJourTransEx>
+					{
+						if( $LineDataEx/EntityID ) then
+						<EntityID>
+							{
+							$LineDataEx/EntityID/text()
+							}
+						</EntityID>
+						else()
+					}
+					{
+						if( $LineDataEx/EntitySeqNumber ) then
+						<EntitySeqNumber>
+							{
+							$LineDataEx/EntitySeqNumber/text()
+							}
+						</EntitySeqNumber>
+						else()
+					}
+					{
+						if( $LineDataEx/InvoicedAmount ) then
+						<InvoicedAmount>
+							{
+							$LineDataEx/InvoicedAmount/text()
+							}
+						</InvoicedAmount>
+						else()
+					}
+					{
+						if( $LineDataEx/InvoiceNum ) then
+						<InvoiceNum>
+							{
+							$LineDataEx/InvoiceNum/text()
+							}
+						</InvoiceNum>
+						else()
+					}
+					{
+						if( $LineDataEx/PaymentAmount ) then
+						<PaymentAmount>
+							{
+							$LineDataEx/PaymentAmount/text()
+							}
+						</PaymentAmount>
+						else()
+					}
+					
+					{
+					for $Adj in $LineDataEx/EdiPaymntAdjs
+					return
+					<TCPaymAdjustmentsEx>
+						{
+							if( $Adj/AdjustmentReasonCode ) then
+								<AdjustmentReasonCode>
+									{
+									$Adj/AdjustmentReasonCode/text()
+									}
+								</AdjustmentReasonCode>
+							else ()
+						}
+						{
+							if( $Adj/CreditDebitFlag ) then
+								<CreditDebitFlag>
+									{
+									$Adj/CreditDebitFlag/text()
+									}
+								</CreditDebitFlag>
+							else ()
+						}
+						{
+							if( $Adj/AdjustmentIDQualifier ) then
+								<AdjustmentIDQualifier>
+									{
+									$Adj/AdjustmentIDQualifier/text()
+									}
+								</AdjustmentIDQualifier>
+							else ()
+						}
+						{
+							if( $Adj/AdjustmentID ) then
+								<AdjustmentID>
+									{
+									$Adj/AdjustmentID/text()
+									}
+								</AdjustmentID>
+							else ()
+						}
+						{
+							if( $Adj/AdjustmentAmount ) then
+								<AdjustmentAmount>
+									{
+									$Adj/AdjustmentAmount/text()
+									}
+								</AdjustmentAmount>
+							else ()
+						}
+						{
+							if( $Adj/AdjustmentQty ) then
+								<AdjustmentQty>
+									{
+									$Adj/AdjustmentQty/text()
+									}
+								</AdjustmentQty>
+							else ()
+						}
+						{
+							if( $Adj/UnitOfMeasure ) then
+								<UnitOfMeasure>
+									{
+									$Adj/UnitOfMeasure/text()
+									}
+								</UnitOfMeasure>
+							else ()
+						}
+						{
+							if( $Adj/UnitPriceDifference ) then
+								<UnitPriceDifference>
+									{
+									$Adj/UnitPriceDifference/text()
+									}
+								</UnitPriceDifference>
+							else ()
+						}
+
+						{
+						for $AddrInfoEx in $Adj/AddrInfoEx
+						return
+						<TCAddrInfoEx_3>
+							<AddrId>
+								{
+								$AddrInfoEx/AddressTypeCode/text()
+								}
+							</AddrId>
+							<AddrName>
+								{
+								$AddrInfoEx/AddressName/text()
+								}
+							</AddrName>
+							<City>
+								{
+								$AddrInfoEx/City/text()
+								}
+							</City>
+							<Contact1>
+								{
+								$AddrInfoEx/Contact1/text()
+								}
+							</Contact1>
+							<Contact2>
+								{
+								$AddrInfoEx/Contact2/text()
+								}
+							</Contact2>
+							<Country>
+								{
+								$AddrInfoEx/Nation/text()
+								}
+							</Country>
+							<LocCode>
+								{
+								$AddrInfoEx/LocationCode/text()
+								}
+							</LocCode>
+							<LocCodeQual>
+								{
+								$AddrInfoEx/LocationCodeQualifier/text()
+								}
+							</LocCodeQual>
+							<StAddr1>
+								{
+								$AddrInfoEx/StreetAddr1/text()
+								}
+							</StAddr1>
+							<StAddr2>
+								{
+								$AddrInfoEx/StreetAddr2/text()
+								}
+							</StAddr2>
+							<State>
+								{
+								$AddrInfoEx/State/text()
+								}
+							</State>
+							<Zip>
+								{
+								$AddrInfoEx/Zip/text()
+								}
+							</Zip>
+						</TCAddrInfoEx_3>
+						}
+						{
+						for $Dates in $Adj/Dates 
+						return 
+						<TCEDIDateEx_3>
+							{
+								if( $Dates/Qualifier ) then
+									<DateQualifier>
+										{
+										$Dates/Qualifier/text()
+										}
+									</DateQualifier>
+								else ()
+							}
+							<EDIDate>
+								{
+								$Dates/RawDate/text()
+								}
+							</EDIDate>
+							{
+								if( $Dates/RawTime ) then
+									<EDITime>
+										{
+										$Dates/RawTime/text()
+										}
+									</EDITime>
+								else ()
+							}
+						</TCEDIDateEx_3>
+						}
+						{
+						for $RefData in $Adj/RefData
+						return
+						<TCEDIRefData_3>
+							{
+								if( $RefData/EdiSegmentName ) then
+									<EdiSegmentName>
+										{
+										$RefData/EdiSegmentName/text()
+										}
+									</EdiSegmentName>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceCode ) then
+									<RefCode>
+										{
+										$RefData/ReferenceCode/text()
+										}
+									</RefCode>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceValue1 ) then
+									<RefValue1>
+										{
+										$RefData/ReferenceValue1/text()
+										}
+									</RefValue1>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceValue2 ) then
+									<RefValue2>
+										{
+										$RefData/ReferenceValue2/text()
+										}
+									</RefValue2>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceValue3 ) then
+									<RefValue3>
+										{
+										$RefData/ReferenceValue3/text()
+										}
+									</RefValue3>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceValue4 ) then
+									<RefValue4>
+										{
+										$RefData/ReferenceValue4/text()
+										}
+									</RefValue4>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceValue5 ) then
+									<RefValue5>
+										{
+										$RefData/ReferenceValue5/text()
+										}
+									</RefValue5>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceValue6 ) then
+									<RefValue6>
+										{
+										$RefData/ReferenceValue6/text()
+										}
+									</RefValue6>
+								else ()
+							}
+						</TCEDIRefData_3>
+						}
+						{
+						for $NotesData in $Adj/Notes
+						return
+						<TCEDINotesEx_3>
+							<EdiNote>
+								{
+								$NotesData/EdiNote/text()
+								}
+							</EdiNote>
+						</TCEDINotesEx_3>
+						}
+					</TCPaymAdjustmentsEx>
+					}
+					
+					{
+					for $AddrInfoEx in $LineDataEx/AddrInfoEx
+					return
+					<TCAddrInfoEx_2>
+						<AddrId>
+							{
+							$AddrInfoEx/AddressTypeCode/text()
+							}
+						</AddrId>
+						<AddrName>
+							{
+							$AddrInfoEx/AddressName/text()
+							}
+						</AddrName>
+						<City>
+							{
+							$AddrInfoEx/City/text()
+							}
+						</City>
+						<Contact1>
+							{
+							$AddrInfoEx/Contact1/text()
+							}
+						</Contact1>
+						<Contact2>
+							{
+							$AddrInfoEx/Contact2/text()
+							}
+						</Contact2>
+						<Country>
+							{
+							$AddrInfoEx/Nation/text()
+							}
+						</Country>
+						<LocCode>
+							{
+							$AddrInfoEx/LocationCode/text()
+							}
+						</LocCode>
+						<LocCodeQual>
+							{
+							$AddrInfoEx/LocationCodeQualifier/text()
+							}
+						</LocCodeQual>
+						<StAddr1>
+							{
+							$AddrInfoEx/StreetAddr1/text()
+							}
+						</StAddr1>
+						<StAddr2>
+							{
+							$AddrInfoEx/StreetAddr2/text()
+							}
+						</StAddr2>
+						<State>
+							{
+							$AddrInfoEx/State/text()
+							}
+						</State>
+						<Zip>
+							{
+							$AddrInfoEx/Zip/text()
+							}
+						</Zip>
+					</TCAddrInfoEx_2>
+					}
+					{
+					for $Dates in $LineDataEx/Dates 
+					return 
+					<TCEDIDateEx_2>
+						{
+							if( $Dates/Qualifier ) then
+								<DateQualifier>
+									{
+									$Dates/Qualifier/text()
+									}
+								</DateQualifier>
+							else ()
+						}
+						<EDIDate>
+							{
+							$Dates/RawDate/text()
+							}
+						</EDIDate>
+						{
+							if( $Dates/RawTime ) then
+								<EDITime>
+									{
+									$Dates/RawTime/text()
+									}
+								</EDITime>
+							else ()
+						}
+					</TCEDIDateEx_2>
+					}
+					{
+					for $RefData in $LineDataEx/RefData
+					return
+					<TCEDIRefData_2>
+						{
+							if( $RefData/EdiSegmentName ) then
+								<EdiSegmentName>
+									{
+									$RefData/EdiSegmentName/text()
+									}
+								</EdiSegmentName>
+							else ()
+						}
+						{
+							if( $RefData/ReferenceCode ) then
+								<RefCode>
+									{
+									$RefData/ReferenceCode/text()
+									}
+								</RefCode>
+							else ()
+						}
+						{
+							if( $RefData/ReferenceValue1 ) then
+								<RefValue1>
+									{
+									$RefData/ReferenceValue1/text()
+									}
+								</RefValue1>
+							else ()
+						}
+						{
+							if( $RefData/ReferenceValue2 ) then
+								<RefValue2>
+									{
+									$RefData/ReferenceValue2/text()
+									}
+								</RefValue2>
+							else ()
+						}
+						{
+							if( $RefData/ReferenceValue3 ) then
+								<RefValue3>
+									{
+									$RefData/ReferenceValue3/text()
+									}
+								</RefValue3>
+							else ()
+						}
+						{
+							if( $RefData/ReferenceValue4 ) then
+								<RefValue4>
+									{
+									$RefData/ReferenceValue4/text()
+									}
+								</RefValue4>
+							else ()
+						}
+						{
+							if( $RefData/ReferenceValue5 ) then
+								<RefValue5>
+									{
+									$RefData/ReferenceValue5/text()
+									}
+								</RefValue5>
+							else ()
+						}
+						{
+							if( $RefData/ReferenceValue6 ) then
+								<RefValue6>
+									{
+									$RefData/ReferenceValue6/text()
+									}
+								</RefValue6>
+							else ()
+						}
+					</TCEDIRefData_2>
+					}
+					{
+					for $NotesData in $LineDataEx/Notes
+					return
+					<TCEdiNotesEx_2>
+						<TCEdiNote>
+							{
+							$NotesData/EdiNote/text()
+							}
+						</TCEdiNote>
+					</TCEdiNotesEx_2>
+					}
+				</TCCustPaymJourTransEx>
+				}
+			</TCLedgerJournalTrans>
+		}
+
+
+		{
+			for $accountNum in distinct-values(/X12_820_4030Class/TS_820/BaseENTGrp/PaymentLine/AccountNum)
+			order by $accountNum
+			return 
+			(
+				let $CustPaymLine := (/X12_820_4030Class/TS_820/BaseENTGrp/PaymentLine[IncludeOnPaymnt="true" and AccountNum = $accountNum])[1]
+				return 
+					<TCLedgerJournalTrans>
+						{
+							if( $CustPaymLine/AccountNum ) then
+							(
+								<AccountDisplayValue>
+									{
+									fn:replace($CustPaymLine/AccountNum/text(),'-','\\-')
+									}
+								</AccountDisplayValue>,
+								<AccountValue>
+									{
+									fn:replace($CustPaymLine/AccountNum/text(),'-','\\-')
+									}
+								</AccountValue>
+							)
+							else ()
+						}
+						<AccountType>Cust</AccountType>
+						{
+							if( /X12_820_4030Class/TS_820/CustPayment/DocumentNumber ) then
+								<DocumentNum>
+									{
+									/X12_820_4030Class/TS_820/CustPayment/DocumentNumber/text()
+									}
+								</DocumentNum>
+							else ()
+						}
+					{
+						let $MatchedCustPaymLines := /X12_820_4030Class/TS_820/BaseENTGrp/PaymentLine[IncludeOnPaymnt="true" and AccountNum = $accountNum]
+						return
+						(
+							if( $MatchedCustPaymLines/CreditAmount ) then
+								<AmountCurCredit>
+									{
+									fn:sum($MatchedCustPaymLines/CreditAmount[number(.) = number(.)])
+									}
+								</AmountCurCredit>
+							else ()
+						,
+							if( $MatchedCustPaymLines/DebitAmount ) then
+								<AmountCurDebit>
+									{
+									fn:sum($MatchedCustPaymLines/DebitAmount[number(.) = number(.)])
+									}
+								</AmountCurDebit>
+							else ()
+						)
+					}
+					{
+						if( $CustPaymLine/CompanyID ) then
+							<Company>
+								{
+								$CustPaymLine/CompanyID/text()
+								}
+							</Company>
+						else ()
+					}
+					{
+						if( $CustPaymLine/OffsetCompanyID ) then
+							<OffsetCompany>
+								{
+								$CustPaymLine/OffsetCompanyID/text()
+								}
+							</OffsetCompany>
+						else if( $CustPaymLine/CompanyID ) then
+							<OffsetCompany>
+								{
+								$CustPaymLine/CompanyID/text()
+								}
+							</OffsetCompany>
+						else ()
+					}
+					{
+						if( $CustPaymLine/OffsetAccountType ) then
+							<OffsetAccountType>
+								{
+								$CustPaymLine/OffsetAccountType/text()
+								}
+							</OffsetAccountType>
+						else ()
+					}
+					{
+						if( $CustPaymLine/OffsetAccountNum ) then
+						(
+							<OffsetAccountValue>
+								{
+								fn:replace($CustPaymLine/OffsetAccountNum/text(),'-','\\-')
+								}
+							</OffsetAccountValue>
+						)
+						else ()
+					}
+					{
+						if( $CustPaymLine/PaymentMode ) then
+							<PaymMode>
+								{
+								$CustPaymLine/PaymentMode/text()
+								}
+							</PaymMode>
+						else ()
+					}
+					{
+						if( $CustPaymLine/Description ) then
+							<Txt>
+								{
+								$CustPaymLine/Description/text()
+								}
+							</Txt>
+						else ()
+					}	
+					{
+						if( $CustPaymLine/PaymentReference ) then
+							<PaymReference>
+								{
+								$CustPaymLine/PaymentReference/text()
+								}
+							</PaymReference>
+						else ()
+					}
+			
+					{
+            for $ENTGrp in /X12_820_4030Class/TS_820/BaseENTGrp
+            where xs:boolean($ENTGrp/PaymentLine/IncludeOnPaymnt) and $ENTGrp/PaymentLine/AccountNum = $accountNum
+            return
+            (
+            for $OpenLineData in $ENTGrp/PaymentLine/CustomerPaymentLineDetails/CustomerPaymentLineDetails
+            return
+            <TCCustPaymJourOpenTransEx>
+              {
+              if( $OpenLineData/CustTransOpenRecId ) then
+              <CustOpenTransRecID>
+                {
+                $OpenLineData/CustTransOpenRecId/text()
+                }
+              </CustOpenTransRecID>
+              else()
+              }
+              {
+              if( $OpenLineData/CustTransOpenTableId ) then
+              <CustOpenTransTableId>
+                {
+                $OpenLineData/CustTransOpenTableId/text()
+                }
+              </CustOpenTransTableId>
+              else()
+              }
+              {
+              if( $OpenLineData/TransactionAmount ) then
+              <PaymentAmount>
+                {
+                $OpenLineData/TransactionAmount/text()
+                }
+              </PaymentAmount>
+              else()
+              }
+              {
+              if ( $ENTGrp/PaymentLine/ReferencedPayment ) then
+              <ReferencedPayment>
+	              {
+	              $ENTGrp/PaymentLine/ReferencedPayment/text()
+	              }
+              </ReferencedPayment>
+              else()
+              }
+            </TCCustPaymJourOpenTransEx>
+            )
+            }
+
+					{
+					for $ENTGrp in /X12_820_4030Class/TS_820/BaseENTGrp 
+					let $LineDataEx := $ENTGrp/PaymentLine/RemittanceAdviceLineDataEx/TransmittedRemittanceAdviceLine
+					where xs:boolean($ENTGrp/PaymentLine/IncludeOnPaymnt) and $ENTGrp/PaymentLine/AccountNum = $accountNum
+					return 
+					<TCCustPaymJourTransEx>
+						{
+							if( $LineDataEx/EntityID ) then
+								<EntityID>
+									{
+									$LineDataEx/EntityID/text()
+									}
+								</EntityID>
+							else()
+						}
+						{
+							if( $LineDataEx/EntitySeqNumber ) then
+								<EntitySeqNumber>
+									{
+									$LineDataEx/EntitySeqNumber/text()
+									}
+								</EntitySeqNumber>
+							else()
+						}
+						{
+							if( $LineDataEx/InvoicedAmount ) then
+								<InvoicedAmount>
+									{
+									$LineDataEx/InvoicedAmount/text()
+									}
+								</InvoicedAmount>
+							else()
+						}
+						{
+							if( $LineDataEx/InvoiceNum ) then
+								<InvoiceNum>
+									{
+									$LineDataEx/InvoiceNum/text()
+									}
+								</InvoiceNum>
+							else()
+						}
+						{
+							if( $LineDataEx/PaymentAmount ) then
+								<PaymentAmount>
+									{
+									$LineDataEx/PaymentAmount/text()
+									}
+								</PaymentAmount>
+							else()
+						}
+						{
+							if( $LineDataEx/DiscountAmount ) then
+							<DiscountAmount>
+								{
+								$LineDataEx/DiscountAmount/text()
+								}
+							</DiscountAmount>
+							else()
+						}
+						{
+							if( $LineDataEx/ReferencePayment ) then
+								<PaymReference>
+									{
+									$LineDataEx/ReferencePayment/text()
+									}
+								</PaymReference>
+							else()
+						}
+						
+						{
+						for $Adj in $LineDataEx/EdiPaymntAdjs
+						return
+						<TCPaymAdjustmentsEx>
+							{
+							if( $Adj/AdjustmentReasonCode ) then
+								<AdjustmentReasonCode>
+									{
+									$Adj/AdjustmentReasonCode/text()
+									}
+								</AdjustmentReasonCode>
+							else ()
+							}
+							{
+							if( $Adj/CreditDebitFlag ) then
+								<CreditDebitFlag>
+									{
+									$Adj/CreditDebitFlag/text()
+									}
+								</CreditDebitFlag>
+							else ()
+							}
+							{
+							if( $Adj/AdjustmentIDQualifier ) then
+								<AdjustmentIDQualifier>
+									{
+									$Adj/AdjustmentIDQualifier/text()
+									}
+								</AdjustmentIDQualifier>
+							else ()
+							}
+							{
+							if( $Adj/AdjustmentID ) then
+								<AdjustmentID>
+									{
+									$Adj/AdjustmentID/text()
+									}
+								</AdjustmentID>
+							else ()
+							}
+							{
+							if( $Adj/AdjustmentAmount ) then
+								<AdjustmentAmount>
+									{
+									$Adj/AdjustmentAmount/text()
+									}
+								</AdjustmentAmount>
+							else ()
+							}
+							{
+							if( $Adj/AdjustmentQty ) then
+								<AdjustmentQty>
+									{
+									$Adj/AdjustmentQty/text()
+									}
+								</AdjustmentQty>
+							else ()
+							}
+							{
+							if( $Adj/UnitOfMeasure ) then
+								<UnitOfMeasure>
+									{
+									$Adj/UnitOfMeasure/text()
+									}
+								</UnitOfMeasure>
+							else ()
+							}
+							{
+							if( $Adj/UnitPriceDifference ) then
+								<UnitPriceDifference>
+									{
+									$Adj/UnitPriceDifference/text()
+									}
+								</UnitPriceDifference>
+							else ()
+							}
+
+							{
+							for $AddrInfoEx in $Adj/AddrInfoEx
+							return
+							<TCAddrInfoEx_3>
+								<AddrId>
+									{
+									$AddrInfoEx/AddressTypeCode/text()
+									}
+								</AddrId>
+								<AddrName>
+									{
+									$AddrInfoEx/AddressName/text()
+									}
+								</AddrName>
+								<City>
+									{
+									$AddrInfoEx/City/text()
+									}
+								</City>
+								<Contact1>
+									{
+									$AddrInfoEx/Contact1/text()
+									}
+								</Contact1>
+								<Contact2>
+									{
+									$AddrInfoEx/Contact2/text()
+									}
+								</Contact2>
+								<Country>
+									{
+									$AddrInfoEx/Nation/text()
+									}
+								</Country>
+								<LocCode>
+									{
+									$AddrInfoEx/LocationCode/text()
+									}
+								</LocCode>
+								<LocCodeQual>
+									{
+									$AddrInfoEx/LocationCodeQualifier/text()
+									}
+								</LocCodeQual>
+								<StAddr1>
+									{
+									$AddrInfoEx/StreetAddr1/text()
+									}
+								</StAddr1>
+								<StAddr2>
+									{
+									$AddrInfoEx/StreetAddr2/text()
+									}
+								</StAddr2>
+								<State>
+									{
+									$AddrInfoEx/State/text()
+									}
+								</State>
+								<Zip>
+									{
+									$AddrInfoEx/Zip/text()
+									}
+								</Zip>
+							</TCAddrInfoEx_3>
+							}
+							{
+							for $Dates in $Adj/Dates 
+							return 
+							<TCEDIDateEx_3>
+								{
+									if( $Dates/Qualifier ) then
+										<DateQualifier>
+											{
+											$Dates/Qualifier/text()
+											}
+										</DateQualifier>
+									else ()
+								}
+								<EDIDate>
+									{
+									$Dates/RawDate/text()
+									}
+								</EDIDate>
+								{
+									if( $Dates/RawTime ) then
+										<EDITime>
+											{
+											$Dates/RawTime/text()
+											}
+										</EDITime>
+									else ()
+								}
+							</TCEDIDateEx_3>
+							}
+							{
+							for $RefData in $Adj/RefData
+							return
+							<TCEDIRefData_3>
+								{
+								if( $RefData/EdiSegmentName ) then
+									<EdiSegmentName>
+										{
+										$RefData/EdiSegmentName/text()
+										}
+									</EdiSegmentName>
+								else ()
+								}
+								{
+								if( $RefData/ReferenceCode ) then
+									<RefCode>
+										{
+										$RefData/ReferenceCode/text()
+										}
+									</RefCode>
+								else ()
+								}
+								{
+								if( $RefData/ReferenceValue1 ) then
+									<RefValue1>
+										{
+										$RefData/ReferenceValue1/text()
+										}
+									</RefValue1>
+								else ()
+								}
+								{
+								if( $RefData/ReferenceValue2 ) then
+									<RefValue2>
+										{
+										$RefData/ReferenceValue2/text()
+										}
+									</RefValue2>
+								else ()
+								}
+								{
+								if( $RefData/ReferenceValue3 ) then
+									<RefValue3>
+										{
+										$RefData/ReferenceValue3/text()
+										}
+									</RefValue3>
+								else ()
+								}
+								{
+								if( $RefData/ReferenceValue4 ) then
+									<RefValue4>
+										{
+										$RefData/ReferenceValue4/text()
+										}
+									</RefValue4>
+								else ()
+								}
+								{
+								if( $RefData/ReferenceValue5 ) then
+									<RefValue5>
+										{
+										$RefData/ReferenceValue5/text()
+										}
+									</RefValue5>
+								else ()
+								}
+								{
+								if( $RefData/ReferenceValue6 ) then
+									<RefValue6>
+										{
+										$RefData/ReferenceValue6/text()
+										}
+									</RefValue6>
+								else ()
+								}
+							</TCEDIRefData_3>
+							}
+							{
+							for $NotesData in $Adj/Notes
+							return
+							<TCEdiNotesEx_3>
+								<EdiNote>
+									{
+									$NotesData/EdiNote/text()
+									}
+								</EdiNote>
+							</TCEdiNotesEx_3>
+							}
+						</TCPaymAdjustmentsEx>
+						}
+							
+						{
+						for $AddrInfoEx in $LineDataEx/AddrInfoEx
+						return
+						<TCAddrInfoEx_2>
+							<AddrId>
+								{
+								$AddrInfoEx/AddressTypeCode/text()
+								}
+							</AddrId>
+							<AddrName>
+								{
+								$AddrInfoEx/AddressName/text()
+								}
+							</AddrName>
+							<City>
+								{
+								$AddrInfoEx/City/text()
+								}
+							</City>
+							<Contact1>
+								{
+								$AddrInfoEx/Contact1/text()
+								}
+							</Contact1>
+							<Contact2>
+								{
+								$AddrInfoEx/Contact2/text()
+								}
+							</Contact2>
+							<Country>
+								{
+								$AddrInfoEx/Nation/text()
+								}
+							</Country>
+							<LocCode>
+								{
+								$AddrInfoEx/LocationCode/text()
+								}
+							</LocCode>
+							<LocCodeQual>
+								{
+								$AddrInfoEx/LocationCodeQualifier/text()
+								}
+							</LocCodeQual>
+							<StAddr1>
+								{
+								$AddrInfoEx/StreetAddr1/text()
+								}
+							</StAddr1>
+							<StAddr2>
+								{
+								$AddrInfoEx/StreetAddr2/text()
+								}
+							</StAddr2>
+							<State>
+								{
+								$AddrInfoEx/State/text()
+								}
+							</State>
+							<Zip>
+								{
+								$AddrInfoEx/Zip/text()
+								}
+							</Zip>
+						</TCAddrInfoEx_2>
+						}
+						{
+						for $Dates in $LineDataEx/Dates 
+						return 
+						<TCEDIDateEx_2>
+							{
+								if( $Dates/Qualifier ) then
+									<DateQualifier>
+										{
+										$Dates/Qualifier/text()
+										}
+									</DateQualifier>
+								else ()
+							}
+							<EDIDate>
+								{
+								$Dates/RawDate/text()
+								}
+							</EDIDate>
+							{
+								if( $Dates/RawTime ) then
+									<EDITime>
+										{
+										$Dates/RawTime/text()
+										}
+									</EDITime>
+								else ()
+							}
+						</TCEDIDateEx_2>
+						}
+						{
+						for $RefData in $LineDataEx/RefData
+						return
+						<TCEDIRefData_2>
+							{
+								if( $RefData/EdiSegmentName ) then
+									<EdiSegmentName>
+										{
+										$RefData/EdiSegmentName/text()
+										}
+									</EdiSegmentName>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceCode ) then
+									<RefCode>
+										{
+										$RefData/ReferenceCode/text()
+										}
+									</RefCode>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceValue1 ) then
+									<RefValue1>
+										{
+										$RefData/ReferenceValue1/text()
+										}
+									</RefValue1>
+								else ()
+							}
+							{
+							if( $RefData/ReferenceValue2 ) then
+								<RefValue2>
+									{
+									$RefData/ReferenceValue2/text()
+									}
+								</RefValue2>
+							else ()
+							}
+							{
+							if( $RefData/ReferenceValue3 ) then
+							<RefValue3>
+								{
+								$RefData/ReferenceValue3/text()
+								}
+							</RefValue3>
+							else ()
+							}
+							{
+							if( $RefData/ReferenceValue4 ) then
+							<RefValue4>
+								{
+								$RefData/ReferenceValue4/text()
+								}
+							</RefValue4>
+							else ()
+							}
+							{
+							if( $RefData/ReferenceValue5 ) then
+							<RefValue5>
+								{
+								$RefData/ReferenceValue5/text()
+								}
+							</RefValue5>
+							else ()
+							}
+							{
+							if( $RefData/ReferenceValue6 ) then
+							<RefValue6>
+								{
+								$RefData/ReferenceValue6/text()
+								}
+							</RefValue6>
+							else ()
+							}
+						</TCEDIRefData_2>
+						}
+						{
+						for $NotesData in $LineDataEx/Notes
+						return
+						<TCEdiNotesEx_2>
+							<EdiNote>
+								{
+								$NotesData/EdiNote/text()
+								}
+							</EdiNote>
+						</TCEdiNotesEx_2>
+						}
+					</TCCustPaymJourTransEx>
+					}
+				</TCLedgerJournalTrans>
+			)
+		}
+
+		{
+			for $ENTGrp in /X12_820_4030Class/TS_820/BaseENTGrp 
+			let $ENTPaymLine := $ENTGrp/PaymentLine
+			where xs:boolean($ENTPaymLine/IncludeOnPaymnt)
+			return 
+			(
+				for $ADXGrp in $ENTGrp/ENTGrpRMRGrp/ENTGrpRMRGrpADXGrp
+				let $CustPaymLine := $ADXGrp/PaymentLine
+				where xs:boolean($CustPaymLine/IncludeOnPaymnt)
+				return 
+				<TCLedgerJournalTrans>
+					{
+						if( $CustPaymLine/AccountNum ) then
+						(
+							<AccountDisplayValue>
+								{
+								fn:replace($CustPaymLine/AccountNum/text(),'-','\\-')
+								}
+							</AccountDisplayValue>,
+							<AccountValue>
+								{
+								fn:replace($CustPaymLine/AccountNum/text(),'-','\\-')
+								}
+							</AccountValue>
+						)
+						else ()
+					}
+					<AccountType>Cust</AccountType>
+					{
+						if( /X12_820_4030Class/TS_820/CustPayment/DocumentNumber ) then
+							<DocumentNum>
+								{
+								/X12_820_4030Class/TS_820/CustPayment/DocumentNumber/text()
+								}
+							</DocumentNum>
+						else ()
+					}
+					{
+						if( $CustPaymLine/CreditAmount ) then
+							<AmountCurCredit>
+								{
+								$CustPaymLine/CreditAmount/text()
+								}
+							</AmountCurCredit>
+						else ()
+					}
+					{
+						if( $CustPaymLine/DebitAmount ) then
+							<AmountCurDebit>
+								{
+								$CustPaymLine/DebitAmount/text()
+								}
+							</AmountCurDebit>
+						else ()
+					}
+					{
+						if( $CustPaymLine/CompanyID ) then
+							<Company>
+								{
+								$CustPaymLine/CompanyID/text()
+								}
+							</Company>
+						else ()
+					}
+					{
+						if( $CustPaymLine/OffsetCompanyID ) then
+							<OffsetCompany>
+								{
+								$CustPaymLine/OffsetCompanyID/text()
+								}
+							</OffsetCompany>
+						else if( $CustPaymLine/CompanyID ) then
+							<OffsetCompany>
+								{
+								$CustPaymLine/CompanyID/text()
+								}
+							</OffsetCompany>
+						else ()
+					}
+					{
+						if( $CustPaymLine/OffsetAccountType ) then
+							<OffsetAccountType>
+								{
+								$CustPaymLine/OffsetAccountType/text()
+								}
+							</OffsetAccountType>
+						else ()
+					}
+					{
+						if( $CustPaymLine/OffsetAccountNum ) then
+						(
+							<OffsetAccountValue>
+								{
+								fn:replace($CustPaymLine/OffsetAccountNum/text(),'-','\\-')
+								}
+							</OffsetAccountValue>
+						)
+						else ()
+					}
+					{
+						if( $CustPaymLine/PaymentMode ) then
+							<PaymMode>
+								{
+								$CustPaymLine/PaymentMode/text()
+								}
+							</PaymMode>
+						else ()
+					}
+					{
+						if( $CustPaymLine/Description ) then
+							<Txt>
+								{
+								$CustPaymLine/Description/text()
+								}
+							</Txt>
+						else ()
+					}	
+					{
+						if( $CustPaymLine/PaymentReference ) then
+							<PaymReference>
+								{
+								$CustPaymLine/PaymentReference/text()
+								}
+							</PaymReference>
+						else ()
+					}
+					{
+						if( $CustPaymLine/InvoiceNum ) then
+							<MarkedInvoice>
+								{
+								$CustPaymLine/InvoiceNum/text()
+								}
+							</MarkedInvoice>
+						else ()
+					}
+					{
+					let $LineDataEx := $CustPaymLine/RemittanceAdviceLineDataEx/TransmittedRemittanceAdviceLine
+					return 
+					<TCCustPaymJourTransEx>
+						{
+							if( $LineDataEx/EntityID ) then
+								<EntityID>
+									{
+									$LineDataEx/EntityID/text()
+									}
+								</EntityID>
+							else()
+						}
+						{
+							if( $LineDataEx/EntitySeqNumber ) then
+								<EntitySeqNumber>
+									{
+									$LineDataEx/EntitySeqNumber/text()
+									}
+								</EntitySeqNumber>
+							else()
+						}
+						{
+							if( $LineDataEx/InvoicedAmount ) then
+								<InvoicedAmount>
+									{
+									$LineDataEx/InvoicedAmount/text()
+									}
+								</InvoicedAmount>
+							else()
+						}
+						{
+							if( $LineDataEx/InvoiceNum ) then
+								<InvoiceNum>
+									{
+									$LineDataEx/InvoiceNum/text()
+									}
+								</InvoiceNum>
+							else()
+						}
+						{
+							if( $LineDataEx/PaymentAmount ) then
+								<PaymentAmount>
+									{
+									$LineDataEx/PaymentAmount/text()
+									}
+								</PaymentAmount>
+							else()
+						}
+						
+						{
+						for $Adj in $LineDataEx/EdiPaymntAdjs
+						return
+						<TCPaymAdjustmentsEx>
+							{
+							if( $Adj/AdjustmentReasonCode ) then
+								<AdjustmentReasonCode>
+									{
+									$Adj/AdjustmentReasonCode/text()
+									}
+								</AdjustmentReasonCode>
+							else ()
+							}
+							{
+							if( $Adj/CreditDebitFlag ) then
+								<CreditDebitFlag>
+									{
+									$Adj/CreditDebitFlag/text()
+									}
+								</CreditDebitFlag>
+							else ()
+							}
+							{
+							if( $Adj/AdjustmentIDQualifier ) then
+								<AdjustmentIDQualifier>
+									{
+									$Adj/AdjustmentIDQualifier/text()
+									}
+								</AdjustmentIDQualifier>
+							else ()
+							}
+							{
+							if( $Adj/AdjustmentID ) then
+								<AdjustmentID>
+									{
+									$Adj/AdjustmentID/text()
+									}
+								</AdjustmentID>
+							else ()
+							}
+							{
+							if( $Adj/AdjustmentAmount ) then
+								<AdjustmentAmount>
+									{
+									$Adj/AdjustmentAmount/text()
+									}
+								</AdjustmentAmount>
+							else ()
+							}
+							{
+							if( $Adj/AdjustmentQty ) then
+								<AdjustmentQty>
+									{
+									$Adj/AdjustmentQty/text()
+									}
+								</AdjustmentQty>
+							else ()
+							}
+							{
+							if( $Adj/UnitOfMeasure ) then
+								<UnitOfMeasure>
+									{
+									$Adj/UnitOfMeasure/text()
+									}
+								</UnitOfMeasure>
+							else ()
+							}
+							{
+							if( $Adj/UnitPriceDifference ) then
+								<UnitPriceDifference>
+									{
+									$Adj/UnitPriceDifference/text()
+									}
+								</UnitPriceDifference>
+							else ()
+							}
+							
+							{
+							for $AddrInfoEx in $Adj/AddrInfoEx
+							return
+							<TCAddrInfoEx_3>
+								<AddrId>
+									{
+									$AddrInfoEx/AddressTypeCode/text()
+									}
+								</AddrId>
+								<AddrName>
+									{
+									$AddrInfoEx/AddressName/text()
+									}
+								</AddrName>
+								<City>
+									{
+									$AddrInfoEx/City/text()
+									}
+								</City>
+								<Contact1>
+									{
+									$AddrInfoEx/Contact1/text()
+									}
+								</Contact1>
+								<Contact2>
+									{
+									$AddrInfoEx/Contact2/text()
+									}
+								</Contact2>
+								<Country>
+									{
+									$AddrInfoEx/Nation/text()
+									}
+								</Country>
+								<LocCode>
+									{
+									$AddrInfoEx/LocationCode/text()
+									}
+								</LocCode>
+								<LocCodeQual>
+									{
+									$AddrInfoEx/LocationCodeQualifier/text()
+									}
+								</LocCodeQual>
+								<StAddr1>
+									{
+									$AddrInfoEx/StreetAddr1/text()
+									}
+								</StAddr1>
+								<StAddr2>
+									{
+									$AddrInfoEx/StreetAddr2/text()
+									}
+								</StAddr2>
+								<State>
+									{
+									$AddrInfoEx/State/text()
+									}
+								</State>
+								<Zip>
+									{
+									$AddrInfoEx/Zip/text()
+									}
+								</Zip>
+							</TCAddrInfoEx_3>
+							}
+							{
+							for $Dates in $Adj/Dates 
+							return 
+							<TCEDIDateEx_3>
+								{
+									if( $Dates/Qualifier ) then
+										<DateQualifier>
+											{
+											$Dates/Qualifier/text()
+											}
+										</DateQualifier>
+									else ()
+								}
+								<EDIDate>
+									{
+									$Dates/RawDate/text()
+									}
+								</EDIDate>
+								{
+									if( $Dates/RawTime ) then
+										<EDITime>
+											{
+											$Dates/RawTime/text()
+											}
+										</EDITime>
+									else ()
+								}
+							</TCEDIDateEx_3>
+							}
+							{
+							for $RefData in $Adj/RefData
+							return
+							<TCEDIRefData_3>
+								{
+									if( $RefData/EdiSegmentName ) then
+										<EdiSegmentName>
+											{
+											$RefData/EdiSegmentName/text()
+											}
+										</EdiSegmentName>
+									else ()
+								}
+								{
+									if( $RefData/ReferenceCode ) then
+										<RefCode>
+											{
+											$RefData/ReferenceCode/text()
+											}
+										</RefCode>
+									else ()
+								}
+								{
+									if( $RefData/ReferenceValue1 ) then
+										<RefValue1>
+											{
+											$RefData/ReferenceValue1/text()
+											}
+										</RefValue1>
+									else ()
+								}
+								{
+									if( $RefData/ReferenceValue2 ) then
+										<RefValue2>
+											{
+											$RefData/ReferenceValue2/text()
+											}
+										</RefValue2>
+									else ()
+								}
+								{
+									if( $RefData/ReferenceValue3 ) then
+										<RefValue3>
+											{
+											$RefData/ReferenceValue3/text()
+											}
+										</RefValue3>
+									else ()
+								}
+								{
+									if( $RefData/ReferenceValue4 ) then
+										<RefValue4>
+											{
+											$RefData/ReferenceValue4/text()
+											}
+										</RefValue4>
+									else ()
+								}
+								{
+									if( $RefData/ReferenceValue5 ) then
+										<RefValue5>
+											{
+											$RefData/ReferenceValue5/text()
+											}
+										</RefValue5>
+									else ()
+								}
+								{
+									if( $RefData/ReferenceValue6 ) then
+										<RefValue6>
+											{
+											$RefData/ReferenceValue6/text()
+											}
+										</RefValue6>
+									else ()
+								}
+							</TCEDIRefData_3>
+							}
+							{
+							for $NotesData in $Adj/Notes
+							return
+							<TCEdiNotesEx_3>
+								<EdiNote>
+									{
+									$NotesData/EdiNote/text()
+									}
+								</EdiNote>
+							</TCEdiNotesEx_3>
+							}
+						</TCPaymAdjustmentsEx>
+						}
+						
+						{
+						for $AddrInfoEx in $LineDataEx/AddrInfoEx
+						return
+						<TCAddrInfoEx_2>
+							<AddrId>
+								{
+								$AddrInfoEx/AddressTypeCode/text()
+								}
+							</AddrId>
+							<AddrName>
+								{
+								$AddrInfoEx/AddressName/text()
+								}
+							</AddrName>
+							<City>
+								{
+								$AddrInfoEx/City/text()
+								}
+							</City>
+							<Contact1>
+								{
+								$AddrInfoEx/Contact1/text()
+								}
+							</Contact1>
+							<Contact2>
+								{
+								$AddrInfoEx/Contact2/text()
+								}
+							</Contact2>
+							<Country>
+								{
+								$AddrInfoEx/Nation/text()
+								}
+							</Country>
+							<LocCode>
+								{
+								$AddrInfoEx/LocationCode/text()
+								}
+							</LocCode>
+							<LocCodeQual>
+								{
+								$AddrInfoEx/LocationCodeQualifier/text()
+								}
+							</LocCodeQual>
+							<StAddr1>
+								{
+								$AddrInfoEx/StreetAddr1/text()
+								}
+							</StAddr1>
+							<StAddr2>
+								{
+								$AddrInfoEx/StreetAddr2/text()
+								}
+							</StAddr2>
+							<State>
+								{
+								$AddrInfoEx/State/text()
+								}
+							</State>
+							<Zip>
+								{
+								$AddrInfoEx/Zip/text()
+								}
+							</Zip>
+						</TCAddrInfoEx_2>
+						}
+						{
+						for $Dates in $LineDataEx/Dates 
+						return 
+						<TCEDIDateEx_2>
+							{
+								if( $Dates/Qualifier ) then
+									<DateQualifier>
+										{
+										$Dates/Qualifier/text()
+										}
+									</DateQualifier>
+								else ()
+							}
+							<EDIDate>
+								{
+								$Dates/RawDate/text()
+								}
+							</EDIDate>
+							{
+								if( $Dates/RawTime ) then
+									<EDITime>
+										{
+										$Dates/RawTime/text()
+										}
+									</EDITime>
+								else ()
+							}
+						</TCEDIDateEx_2>
+						}
+						{
+						for $RefData in $LineDataEx/RefData
+						return
+						<TCEDIRefData_2>
+							{
+								if( $RefData/EdiSegmentName ) then
+									<EdiSegmentName>
+										{
+										$RefData/EdiSegmentName/text()
+										}
+									</EdiSegmentName>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceCode ) then
+									<RefCode>
+										{
+										$RefData/ReferenceCode/text()
+										}
+									</RefCode>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceValue1 ) then
+									<RefValue1>
+										{
+										$RefData/ReferenceValue1/text()
+										}
+									</RefValue1>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceValue2 ) then
+									<RefValue2>
+										{
+										$RefData/ReferenceValue2/text()
+										}
+									</RefValue2>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceValue3 ) then
+									<RefValue3>
+										{
+										$RefData/ReferenceValue3/text()
+										}
+									</RefValue3>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceValue4 ) then
+									<RefValue4>
+										{
+										$RefData/ReferenceValue4/text()
+										}
+									</RefValue4>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceValue5 ) then
+									<RefValue5>
+										{
+										$RefData/ReferenceValue5/text()
+										}
+									</RefValue5>
+								else ()
+							}
+							{
+								if( $RefData/ReferenceValue6 ) then
+									<RefValue6>
+										{
+										$RefData/ReferenceValue6/text()
+										}
+									</RefValue6>
+								else ()
+							}
+						</TCEDIRefData_2>
+						}
+						{
+						for $NotesData in $LineDataEx/Notes
+						return
+						<TCEdiNotesEx_2>
+							<EdiNote>
+								{
+								$NotesData/EdiNote/text()
+								}
+							</EdiNote>
+						</TCEdiNotesEx_2>
+						}
+					</TCCustPaymJourTransEx>
+					}
+				</TCLedgerJournalTrans>		
+			)
+		}
+		
+		<TCCustPaymJourEx>
+			<AppServerGuid>
+				{
+				/X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/AppServerGuid/text()
+				}
+			</AppServerGuid>
+			<AppServerRecID>
+				{
+				/X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/AppServerRecID/text()
+				}
+			</AppServerRecID>
+			<InboundMessageId>
+				{
+				/X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/MailboxMessageID/text()
+				}
+			</InboundMessageId>
+			{
+				if( /X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/ProfileID ) then
+					<ProfileID>
+						{
+						/X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/ProfileID/text()
+						}
+					</ProfileID>
+				else ()
+			}
+			{
+				if( /X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/CreditDebitFlag ) then
+					<CreditDebitFlag>
+						{
+						/X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/CreditDebitFlag/text()
+						}
+					</CreditDebitFlag>
+				else ()
+			}
+			{
+				if( /X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/CurrencyCode ) then
+					<CurrencyCode>
+						{
+						/X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/CurrencyCode/text()
+						}
+					</CurrencyCode>
+				else ()
+			}
+			{
+				if( /X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/LocationID ) then
+					<LocationID>
+						{
+						/X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/LocationID/text()
+						}
+					</LocationID>
+				else ()
+			}
+			{
+				if( /X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/DocumentDate ) then
+					<DocumentDate>
+						{
+						/X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/DocumentDate/text()
+						}
+					</DocumentDate>
+				else ()
+			}
+			{
+				if( /X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/PaymentAmount ) then
+					<PaymentAmount>
+						{
+						/X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/PaymentAmount/text()
+						}
+					</PaymentAmount>
+				else ()
+			}
+			{
+				if( /X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/PaymentMethodCode ) then
+					<PaymentMethodCode>
+						{
+						/X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/PaymentMethodCode/text()
+						}
+					</PaymentMethodCode>
+				else ()
+			}
+			{
+				if( /X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/PaymentReferenceNum ) then
+					<PaymentReferenceNum>
+						{
+						/X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/PaymentReferenceNum/text()
+						}
+					</PaymentReferenceNum>
+				else ()
+			}
+			
+			{
+			for $AddrInfoEx in /X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/AddrInfoEx
+			return
+			<TCAddrInfoEx_1>
+				<AddrId>
+					{
+					$AddrInfoEx/AddressTypeCode/text()
+					}
+				</AddrId>
+				<AddrName>
+					{
+					$AddrInfoEx/AddressName/text()
+					}
+				</AddrName>
+				<City>
+					{
+					$AddrInfoEx/City/text()
+					}
+				</City>
+				<Contact1>
+					{
+					$AddrInfoEx/Contact1/text()
+					}
+				</Contact1>
+				<Contact2>
+					{
+					$AddrInfoEx/Contact2/text()
+					}
+				</Contact2>
+				<Country>
+					{
+					$AddrInfoEx/Nation/text()
+					}
+				</Country>
+				<LocCode>
+					{
+					$AddrInfoEx/LocationCode/text()
+					}
+				</LocCode>
+				<LocCodeQual>
+					{
+					$AddrInfoEx/LocationCodeQualifier/text()
+					}
+				</LocCodeQual>
+				<StAddr1>
+					{
+					$AddrInfoEx/StreetAddr1/text()
+					}
+				</StAddr1>
+				<StAddr2>
+					{
+					$AddrInfoEx/StreetAddr2/text()
+					}
+				</StAddr2>
+				<State>
+					{
+					$AddrInfoEx/State/text()
+					}
+				</State>
+				<Zip>
+					{
+					$AddrInfoEx/Zip/text()
+					}
+				</Zip>
+			</TCAddrInfoEx_1>
+			}
+			{
+			for $Dates in /X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/Dates 
+			return 
+			<TCEDIDateEx_1>
+				{
+					if( $Dates/Qualifier ) then
+						<DateQualifier>
+							{
+							$Dates/Qualifier/text()
+							}
+						</DateQualifier>
+					else ()
+				}
+				<EDIDate>
+					{
+					$Dates/RawDate/text()
+					}
+				</EDIDate>
+				{
+					if( $Dates/RawTime ) then
+						<EDITime>
+							{
+							$Dates/RawTime/text()
+							}
+						</EDITime>
+					else ()
+				}
+			</TCEDIDateEx_1>
+			}
+			{
+			for $RefData in /X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/RefData
+			return
+			<TCEDIRefData_1>
+				{
+					if( $RefData/EdiSegmentName ) then
+						<EdiSegmentName>
+							{
+							$RefData/EdiSegmentName/text()
+							}
+						</EdiSegmentName>
+					else ()
+				}
+				{
+					if( $RefData/ReferenceCode ) then
+						<RefCode>
+							{
+							$RefData/ReferenceCode/text()
+							}
+						</RefCode>
+					else ()
+				}
+				{
+					if( $RefData/ReferenceValue1 ) then
+						<RefValue1>
+							{
+							$RefData/ReferenceValue1/text()
+							}
+						</RefValue1>
+					else ()
+				}
+				{
+					if( $RefData/ReferenceValue2 ) then
+						<RefValue2>
+							{
+							$RefData/ReferenceValue2/text()
+							}
+						</RefValue2>
+					else ()
+				}
+				{
+					if( $RefData/ReferenceValue3 ) then
+						<RefValue3>
+							{
+							$RefData/ReferenceValue3/text()
+							}
+						</RefValue3>
+					else ()
+				}
+				{
+					if( $RefData/ReferenceValue4 ) then
+						<RefValue4>
+							{
+							$RefData/ReferenceValue4/text()
+							}
+						</RefValue4>
+					else ()
+				}
+				{
+					if( $RefData/ReferenceValue5 ) then
+						<RefValue5>
+							{
+							$RefData/ReferenceValue5/text()
+							}
+						</RefValue5>
+					else ()
+				}
+				{
+					if( $RefData/ReferenceValue6 ) then
+						<RefValue6>
+							{
+							$RefData/ReferenceValue6/text()
+							}
+						</RefValue6>
+					else ()
+				}
+			</TCEDIRefData_1>
+			}
+			{
+			for $NotesData in /X12_820_4030Class/TS_820/CustPayment/RemittanceAdviceDataEx/Notes
+			return
+			<TCEdiNotesEx_1>
+				<EdiNote>
+					{
+					$NotesData/EdiNote/text()
+					}
+				</EdiNote>
+			</TCEdiNotesEx_1>
+			}
+		</TCCustPaymJourEx>
+
+	</TCLedgerJournalTable>
+</TCInRemitAdvDoc>

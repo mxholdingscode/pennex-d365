@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SysQueryBuilder_DC_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The class SysQueryBuilder_DC_Extension is an extension of class SysQueryBuilder.
+/// </summary>
+[ExtensionOf(classStr(SysQueryBuilder))]
+public final class SysQueryBuilder_DC_Extension
+{
+    #define.NotExist('NotExist')
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>addDataSourceTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds the selected table join to the specified data source.
+    /// </summary>
+    /// <param name = "_dataSource">An instance of the QueryBuildDataSource object</param>
+    /// <param name = "_tmpSysQuery">The TmpSysQuery table buffer</param>
+    /// <param name = "_tmpCompanyRange">The TmpSysQueryCompanyRange table buffer</param>
+    /// <param name = "_addDataSourceTmpTable">The TmpSysQueryAddDataSource table buffer</param>
+    /// <returns>The data source ID of the added table join</returns>
+    public DataSourceNumber addDataSourceTable(QueryBuildDataSource _dataSource, TmpSysQuery _tmpSysQuery, TmpSysQueryCompanyRange _tmpCompanyRange, TmpSysQueryAddDataSource _addDataSourceTmpTable)
+    {
+        SysDataSourceId sysDataSourceId = next addDataSourceTable(_dataSource, _tmpSysQuery, _tmpCompanyRange, _addDataSourceTmpTable);
+
+        // Check whether the Docentric extension is enabled
+        if (sysQueryForm.getClientSysQueryEdit_DC().getDocentricExtensionEnabled_DC())
+        {
+            // Change the join mode of the added data source.
+            if (sysDataSourceId > 0)
+            {
+                QueryBuildDataSource qbDataSource = sysQueryForm.query().dataSourceUniqueId(sysDataSourceId);
+                qbDataSource.joinMode(_addDataSourceTmpTable.JoinMode_DC);
+            }
+        }
+
+        return sysDataSourceId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>populateAddDatasourceTables</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Populates the temporary table TmpSysQueryAddDataSource with a list of tables that can be joined 
+    /// to the specified table.
+    /// </summary>
+    /// <param name = "_tableId">Table ID</param>
+    /// <param name = "_addDataSourceTmpTable">The TmpSysQueryAddDataSource table buffer</param>
+    /// <returns>True if the cross-reference system is up to date; otherwise false</returns>
+    public boolean populateAddDatasourceTables(tableId _tableId, TmpSysQueryAddDataSource _addDataSourceTmpTable)
+    {
+        valid = next populateAddDatasourceTables(_tableId, _addDataSourceTmpTable);
+
+        // Check whether the Docentric extension is enabled
+        if (sysQueryForm.getClientSysQueryEdit_DC().getDocentricExtensionEnabled_DC())
+        {
+            // Update the JoinMode_DC field depending on the value of the field JoinMode
+            update_recordset _addDataSourceTmpTable
+                setting JoinMode_DC = JoinMode::NoExistsJoin
+                    where _addDataSourceTmpTable.JoinMode == #NotExist;
+
+            update_recordset _addDataSourceTmpTable
+                setting JoinMode_DC = JoinMode::ExistsJoin
+                    where _addDataSourceTmpTable.JoinMode != #NotExist;
+
+            // Check if the user is allowed to change the table joins for the query data sources
+            if (sysQueryForm.getClientSysQueryEdit_DC().getTableJoinsParam_DC() == DocSysQueryFormTableJoinsParam::CanUpdate)
+            {
+                // Update the JoinMode_DC field to OuterJoin if the user is allowed to change the table joins
+                update_recordset _addDataSourceTmpTable
+                    setting JoinMode_DC = JoinMode::OuterJoin;
+
+                // Delete the tables with NotExist join mode from the temporary table
+                delete_from _addDataSourceTmpTable
+                    where _addDataSourceTmpTable.JoinMode == #NotExist;
+            }
+        }
+
+        return valid;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

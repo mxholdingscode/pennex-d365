@@ -1,0 +1,326 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_PRA_ProcessAPIs</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+class SKS_PRA_ProcessAPIs extends SKS_EB_Batch // SKS_EFT_APIBatchInbound
+{
+    #DEFINE.CurrentVersion(1)
+    #define.Empty('<Empty>')
+    SKS_BR_BankTran                     sks_br_banktran;
+    SKS_PP_Bank                         locSKS_PP_Bank;
+    List                                customerList;
+    SKS_LB_MatchType                    sks_LB_MatchType;
+
+    SKS_EFTAP_File gSKS_EFTAP_File;
+    SKS_EFT_FileDetail gSKS_EFT_FileDetail;
+    SKS_EFT_Bank gSKS_EFT_Bank;
+    SKS_EB_CommProcess locSKS_EB_CommProcess;
+    SKS_EFT_InboundFileFormat gInboundFileFormat;
+    SKS_EFT_InboundFileGroups   gInboundFileGroup;
+    SKG_BF.Models.PaymentRemitAutomationResponse remitStatusResponse = new SKG_BF.Models.PaymentRemitAutomationResponse();
+
+
+    
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    [SuppressBPWarning('BPCheckNestedLoopinCode','Nested data access loop is required in the method')]
+    public void run()
+    {
+        Batch bat;
+        RefRecId locRefRecID;
+
+        SKS_EFT_FileFormat          fileFormat;
+        SKG_BF.Models.PaymentRemitAutomationSource  remitStatusImpSrc;
+        SKS_PP_Setup    locSKS_PP_Setup;
+
+        bat = this.parmCurrentBatch();
+        locRefRecID = bat.RecId;
+
+        // find communication id for the batch
+        while select crossCompany locSKS_EB_CommProcess 
+            where locSKS_EB_CommProcess.BatchJobId == locRefRecID
+        {
+            // get PRA data for all the companies for which PRA is enabled
+            while select crosscompany PRAInBankFabricLocation,PRAInCommID, DataAreaId, PRAUnlinkedRemitRetentionDays from locSKS_PP_Setup
+                where locSKS_PP_Setup.PRAInCommID == locSKS_EB_CommProcess.CommID  && locSKS_PP_Setup.ModPRA
+            {
+                if(locSKS_PP_Setup.PRAInBankFabricLocation) 
+                {                      
+                    changecompany(locSKS_PP_Setup.DataAreaId)
+                    {
+                        int       numrecords;
+                        int       counter;
+
+                        // create contract and make the call 
+                        this.getPaymRemitStatus(locSKS_EB_CommProcess, locSKS_PP_Setup.PRAInBankFabricLocation);
+                    
+                        numrecords = remitStatusResponse.PaymentRemitAutomationSources.get_count();
+
+                        Info(strFmt("Seller %1, received %2 records", locSKS_PP_Setup.DataAreaId, numrecords));
+
+                        for(counter = 0; counter < numrecords; Counter++)
+                        {
+                            remitStatusImpSrc = remitStatusResponse.PaymentRemitAutomationSources.get_item(Counter);
+                            if(remitStatusImpSrc != null)
+                            {
+                                if (remitStatusImpSrc.Success)
+                                {
+                                    Info("Inserting data into tables");
+                                    this.importPaymRemitStatus(remitStatusImpSrc);
+                                }
+                                else
+                                {
+                                    info(remitStatusImpSrc.Reason);
+                                }
+                            }
+                        }                      
+
+                        // delete unlinked old payment remit details 
+                        this.deleteUnlinkedOutdatedPaymentRemitDetails(locSKS_PP_Setup.PRAUnlinkedRemitRetentionDays);
+
+                        // find settlement/matching
+                        SKS_PRA_ProcessAPIs::SettlePRATransactions();
+                    }
+                }
+                else
+                {
+                    info(strFmt("@SKS:SKGBFInboundFileLocationMissing",locSKS_PP_Setup.DataAreaId));
+                }
+            }
+        }      
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>SettlePRATransactions</Name>
+				<Source><![CDATA[
+    [SuppressBPWarning('BPCheckNestedLoopinCode','Nested data access loop is required in the method')]
+    public static void SettlePRATransactions()
+    {
+        SKS_LB_MatchingRules                sKS_LB_MatchingRules;
+        SKS_BR_BankTran                     sks_br_banktran;
+        SKS_PP_Bank                         locSKS_PP_Bank;
+
+        while select locSKS_PP_Bank where locSKS_PP_Bank.MatchingRulesGroupIdCustSettle != ''
+        {
+            while select sKS_LB_MatchingRules
+                        order by Step
+                        where sKS_LB_MatchingRules.GroupID == locSKS_PP_Bank.MatchingRulesGroupIdCustSettle
+                        && sKS_LB_MatchingRules.lookupType == SKS_LB_MatchType::PRA
+            {
+                
+                while select sks_br_banktran
+                   where (sks_br_banktran.GLMatchOrCreate == SKS_BR_GLMatchOrCreate::CustomerSettlement
+                        && sks_br_banktran.MatchIndicator == SKS_BR_MatchIndicator::Red
+                        && sks_br_banktran.AccountId == locSKS_PP_Bank.BankAccountId )
+                {
+                    boolean updateFlag = false;
+
+                    // find matching
+                    SKS_BR_GLProcessing::ProcessPaymRemitDataRule(sKS_LB_MatchingRules, sks_br_banktran);
+
+                    //    Settle for the assigned amount and move on
+                    SKS_LB_JournalARApplic sks_lb_JournalARApplic;
+                    select sks_lb_JournalARApplic
+                            where sks_lb_JournalARApplic.SKS_BR_BankTran == sks_br_banktran.RecId;
+                            
+                    if(sks_lb_JournalARApplic)
+                    {
+                        delete_from sks_lb_JournalARApplic
+                            where sks_lb_JournalARApplic.SKS_BR_BankTran == sks_br_banktran.RecId
+                            && sks_lb_JournalARApplic.TransactionAmount == 0;
+
+                        // set linked status
+                        SKS_BR_BankTran sks_br_banktranUpd;
+                        select forupdate sks_br_banktranUpd where sks_br_banktranUpd.RecId == sks_br_banktran.RecId;
+
+                        if (sks_br_banktranUpd.RecId)
+                        {
+                            select sum(TransactionAmount) from sks_lb_JournalARApplic
+                                where sks_lb_JournalARApplic.SKS_BR_BankTran == sks_br_banktran.RecId;
+
+                            ttsbegin;
+                            sks_br_banktranUpd.SettledAmount = sks_lb_JournalARApplic.TransactionAmount;
+
+                            if(sks_br_banktranUpd.TranAmount == sks_br_banktranUpd.SettledAmount
+                                ||  (sks_br_banktranUpd.TranAmount > sks_br_banktranUpd.SettledAmount && sks_br_banktranUpd.SettledAmount > 0) )
+                            {
+                                sks_br_banktranUpd.SettlementStatus = SKS_PRA_SettlementStatus::Settled;
+                                sks_br_banktranUpd.LinkStatus = SKS_PRA_LinkStatus::Linked;
+                            }
+                            else if(sks_br_banktranUpd.SettledAmount != 0 &&  sks_br_banktranUpd.SettledAmount != sks_br_banktranUpd.TranAmount)   
+                            {
+                                sks_br_banktranUpd.SettlementStatus = SKS_PRA_SettlementStatus::Partial;
+                            }
+
+                            sks_br_banktranUpd.SettlementDifference = sks_br_banktranUpd.TranAmount - sks_br_banktranUpd.SettledAmount;
+
+                            sks_br_banktranUpd.update();
+                            ttscommit;
+                            updateFlag = true;
+                        }
+                    }
+
+                    if(updateFlag)
+                    {
+                        SKS_BR_GLProcessing::colorImportedPRATransaction(sks_br_banktran.RecId);
+                    }
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getPaymRemitStatus</Name>
+				<Source><![CDATA[
+    private void getPaymRemitStatus(SKS_EB_CommProcess _locSKS_EB_CommProcess, str bankFabricFileLocation)
+    {
+        SKG_BF.Models.PaymentRemitAutomationRequest  remitReqContract = new SKG_BF.Models.PaymentRemitAutomationRequest();
+        SKS_EB_FileHub fileHub = SKS_EB_FileHub::construct(SKS_BF_BankIntType::BankFabric);
+        System.Collections.Generic.List<System.String> paymentIds = new System.Collections.Generic.List<System.String>();
+
+        remitReqContract.BankFabricCommunicationName = _locSKS_EB_CommProcess.BankFabricCommunicationName;  //'CustEnrichSKG' ;//
+        remitReqContract.BankFabricLocation = _locSKS_EB_CommProcess.RelocBankFabricLocation; //TODO: Might have to remove
+        remitReqContract.BankFabricLocation = bankFabricFileLocation;
+        remitReqContract.DNS = SKS_EB_FileHub::getDNS(SKS_BF_BankIntType::BankFabric);
+        remitReqContract.ERPCompany = curExt();
+        remitReqContract.TASVersion = '';
+        remitReqContract.SecretName = '';
+        remitReqContract.RuntimeUrl = '';
+        Info("Connecting to Bank Fabric to retrieve Payment remit data");
+        remitStatusResponse = filehub.callAPIPaymRemitStatus(remitReqContract);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>importPaymRemitStatus</Name>
+				<Source><![CDATA[
+    private void importPaymRemitStatus(SKG_BF.Models.PaymentRemitAutomationSource  _remitStatusImpSrc)
+    {
+        int       numrecords;
+        int       counter;
+        boolean   outboundDetailupdtd;
+        SKS_EFT_InboundFile locInboundFile;
+        SKS_EFTAP_File locOutboundFile;
+        SKG_BF.Models.PaymentRemitAutomationPayment  remitPaym;
+        SKS_PRA_PaymentTable      remitable;
+
+        numrecords = _remitStatusImpSrc.PaymentRemitAutomationPayments.get_count();
+
+        for(counter = 0; counter < numrecords; Counter++)
+        {
+            remitPaym = _remitStatusImpSrc.PaymentRemitAutomationPayments.get_item(Counter);
+            if(remitPaym != null)
+            {               
+                remitable.clear();
+                remitable.CustIBAN = remitPaym.CustIBAN;
+                remitable.CustBBAN = remitPaym.CustBBAN;
+                remitable.CustAccount = remitPaym.CustAccount;
+                remitable.CustName = remitPaym.CustName;
+                remitable.BankBIC = remitPaym.BankBIC;
+                remitable.BankName = remitPaym.BankName;
+                remitable.CustEmail = remitPaym.CustEmail;
+                remitable.OptInfo = remitPaym.OptInfo;
+                remitable.PmtEntryCount = remitPaym.PaymentEntryCount;
+                remitable.PmtAmtSum = remitPaym.PaymentAmountSum;
+                remitable.PmtAmount = remitPaym.PaymentAmount;
+                remitable.PmtDate = remitPaym.PaymentDate;
+                remitable.PmtRef = remitPaym.PaymentRef;
+                remitable.PmtUstrd = remitPaym.PaymentUstrd;
+                remitable.ImageId = remitPaym.ImageId; 
+                remitable.RemitId = remitPaym.RemitId;
+                remitable.Currency = remitPaym.Currency;
+                remitable.CompanyId = curExt();
+
+                remitable.insert();
+
+                this.importRemitDetailLines(remitable, remitPaym);              
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>importRemitDetailLines</Name>
+				<Source><![CDATA[
+    private void importRemitDetailLines(SKS_PRA_PaymentTable _remitPaymTable, SKG_BF.Models.PaymentRemitAutomationPayment _remitPaym)
+    {
+        int       numrecords;
+        int       counter;
+        SKS_EFT_RF locSKS_EFT_RF = new SKS_EFT_RF();
+        SKS_EFT_RF_Transaction locSKS_EFT_RF_Transaction;
+        SKS_EFT_FileDetail locSKS_EFT_FileDetail;
+        SKG_BF.Models.PaymentRemitAutomationDetail    remitDetails;
+        SKS_PRA_DetailsTable  remitDetailsTable;
+        SKS_LB_Importing      sks_lb_Importing;
+        numrecords = _remitPaym.PaymentRemitAutomationDetails.get_count();
+        for(counter = 0; counter < numrecords; Counter++)
+        {
+            remitDetails = _remitPaym.PaymentRemitAutomationDetails.get_item(Counter);
+            if(remitDetails != null)
+            {
+                remitDetailsTable.clear();
+                remitDetailsTable.TxnType = remitDetails.TransactionType;
+                remitDetailsTable.RemitUstrd = remitDetails.RemitUstrd;
+                remitDetailsTable.InvNo = remitDetails.InvoiceNumber;
+                remitDetailsTable.InvDate = remitDetails.InvoiceDate;
+                remitDetailsTable.InvAmtDue = remitDetails.InvoiceAmountDue;
+                remitDetailsTable.DiscAmt = remitDetails.DiscountAmount;
+                remitDetailsTable.TaxAmt = remitDetails.TaxAmount;
+                remitDetailsTable.AmtPaid = remitDetails.AmountPaid;
+                remitDetailsTable.SKS_PRA_PaymentTable = _remitPaymTable.RecId;
+
+                remitDetailsTable.insert();
+              
+                sks_lb_Importing.clear();
+                sks_lb_Importing.invoiceNumber = remitDetailsTable.InvNo;
+                sks_lb_Importing.InvAmount = remitDetailsTable.InvAmtDue;
+                sks_lb_Importing.DiscAmount = remitDetailsTable.DiscAmt;
+                sks_lb_Importing.ParentRecId = remitDetailsTable.SKS_PRA_PaymentTable;
+                sks_lb_Importing.PRADetailsRefRecId = remitDetailsTable.RecId;   
+
+                sks_lb_Importing.Insert();
+            }
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>deleteUnlinkedOutdatedPaymentRemitDetails</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Deleting unlinked PRA Remit details records
+    /// </summary>
+    /// <param name = "_PRAUnlinkedRemitRetentionDays">Days count</param>
+    private void deleteUnlinkedOutdatedPaymentRemitDetails(int _PRAUnlinkedRemitRetentionDays)
+    {
+        SKS_PRA_PaymentTable    lSKS_PRA_PaymentTable;
+        TransDate               locRetentiondate;
+
+        if(_PRAUnlinkedRemitRetentionDays > 0)
+        {
+            locRetentiondate = DateTimeUtil::getSystemDate(DateTimeUtil::getUserPreferredTimeZone()) - _PRAUnlinkedRemitRetentionDays;
+
+            delete_from lSKS_PRA_PaymentTable where
+                lSKS_PRA_PaymentTable.PmtDate < locRetentiondate &&
+                lSKS_PRA_PaymentTable.IsRemitLinked == NoYes::No;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVACreateSODeepLinkScratchService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>AVAActivatePendingItemPriceService</c> is for activating pending item prices
+/// </summary>
+using Microsoft.Dynamics.AX.Framework.Utilities;
+class AVACreateSODeepLinkScratchService extends SysOperationServiceBase
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>buildAXURL</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Build URL
+    /// </summary>
+    /// <param name = "_menuItemName">_menuItemName</param>
+    /// <param name = "_menuItemtype">_menuItemtype</param>
+    /// <param name = "_dataSource">_dataSource</param>
+    /// <param name = "_field">_field</param>
+    /// <param name = "_value">_value</param>
+    /// <returns>str</returns>
+    public str buildAXURL(MenuItemName _menuItemName, MenuItemType _menuItemtype, DataSourceName _dataSource='', FieldName _field='', str _value='' )
+    {
+        UrlHelper.UrlGenerator generator = new UrlHelper.UrlGenerator();
+        System.Uri currentHost = new System.Uri(UrlUtility::getUrl());
+ 
+        generator.HostUrl = currentHost.GetLeftPart(System.UriPartial::Authority);
+        generator.Company = curExt();
+        generator.MenuItemName = _menuItemName;
+        generator.MenuItemType = _menuItemtype;
+        generator.Partition = getCurrentPartition();
+        generator.EncryptRequestQuery = true;
+ 
+        if(_dataSource != '')
+        {
+            UrlHelper.RequestQueryParameterCollection requestQueryParameterCollection;
+ 
+            requestQueryParameterCollection = generator.RequestQueryParameterCollection;
+            requestQueryParameterCollection.UpdateOrAddEntry(_dataSource, _field, _value);
+        }
+ 
+        System.Uri fullURI = generator.GenerateFullUrl();
+ 
+        return fullURI.AbsoluteUri;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    public void processOperation()
+    {
+        #OCCRetryCount
+
+        try
+        {
+            ttsbegin;
+            this.createDeepLink();
+            ttscommit;
+        }
+        catch (Exception::CLRError)
+        {
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch
+        {
+            ttsabort;
+            Error("@AVAExtensions:ExceptionCaught");
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVACreateSODeepLinkScratchService construct()
+    {
+        return new AVACreateSODeepLinkScratchService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createDeepLink</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Create deep link for sales order 
+    /// </summary>
+    public void createDeepLink()
+    {
+        SalesTable  salesTable;
+
+        update_recordset  salesTable setting AVASalesOrderURLCreated = NoYes::No, AVASalesorderURL = '';
+
+        while select forupdate AVASalesorderURL,AVASalesOrderURLCreated,SalesId from salesTable
+            where salesTable.AVASalesOrderURLCreated == NoYes::No
+        {
+            salesTable.AVASalesorderURL = this.buildAXURL(menuItemDisplayStr(SalesTable), MenuItemType::Display, formDataSourceStr(SalesTable, SalesTable), fieldstr(SalesTable, SalesId), salesTable.SalesId);
+
+            salesTable.AVASalesOrderURLCreated = NoYes::Yes;
+            salesTable.doUpdate();
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

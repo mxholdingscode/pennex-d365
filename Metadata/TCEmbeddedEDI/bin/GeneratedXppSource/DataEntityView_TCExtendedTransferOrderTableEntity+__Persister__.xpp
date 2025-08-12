@@ -1,0 +1,726 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.TCExtendedTransferOrderTable_ID(1)
+    #define.TCAppServerList_ID(2)
+    
+    // Data source buffers
+    TCExtendedTransferOrderTable m_TCExtendedTransferOrderTable;
+    TCAppServerList m_TCAppServerList;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('TCExtendedTransferOrderTable'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('TCAppServerList'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(TCAppServerList _tCAppServerList, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_tCAppServerList.isFieldSet(fieldnum(TCAppServerList,Name)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _tCAppServerList) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, TCExtendedTransferOrderTable _tCExtendedTransferOrderTable)
+    {
+        TCAppServerList tCAppServerList_ = _entityCtx.getRuntimeContextByName('TCAppServerList').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('TCAppServerList').conflictDetectionInvoked() || tCAppServerList_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_tCExtendedTransferOrderTable.AppServerRecID != tCAppServerList_.RecId)
+            {
+                _tCExtendedTransferOrderTable.AppServerRecID = tCAppServerList_.RecId;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('TCExtendedTransferOrderTable').getDatabaseOperation();
+        TCExtendedTransferOrderTableEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(TCExtendedTransferOrderTableEntity, AppServerRecID)))
+        {
+            if(!this.validateDataSourceField(dataSourceDBOperation, 'TCExtendedTransferOrderTable.AppServerRecID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, AppServerRecID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [TCExtendedTransferOrderTable].
+            {
+                // handle datasources which are part of extensions and need to be saved before [TCAppServerList]
+                if(!this.preSaveDataSource(_entityCtx, 'TCAppServerList'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCAppServerList');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    TCAppServerList resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        TCAppServerList tCAppServerList_ = _dataSourceCtx.getBuffer();
+                        if((tCAppServerList_.AppServerGUID) || (tCAppServerList_.Name))
+                        {
+                            container dataSourceKeys = ["AppServerGUID", "Name"];
+                            container resolvedRecordValues = [resolvedRecord.AppServerGUID, resolvedRecord.Name];
+                            container dataSourceConflictingValues = [tCAppServerList_.AppServerGUID, tCAppServerList_.Name];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [TCAppServerList].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [TCExtendedTransferOrderTable]
+            if(!this.preSaveDataSource(_entityCtx, 'TCExtendedTransferOrderTable'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCExtendedTransferOrderTable');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [TCExtendedTransferOrderTable].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [TCExtendedTransferOrderTable]
+            if(!this.preSaveDataSource(_entityCtx, 'TCExtendedTransferOrderTable'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCExtendedTransferOrderTable');
+            // deletes data source [TCExtendedTransferOrderTable].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [TCExtendedTransferOrderTable].
+            {
+                // handle datasources which are part of extensions and need to be saved before [TCAppServerList]
+                if(!this.preSaveDataSource(_entityCtx, 'TCAppServerList'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCAppServerList');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [TCAppServerList].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCExtendedTransferOrderTable _tCExtendedTransferOrderTable, TCExtendedTransferOrderTableEntity _tCExtendedTransferOrderTableEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, AppServerGuid), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, AppServerGuid), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, AppServerRecID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, AppServerRecID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, BillToID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BillToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, BillToQualifier), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BillToQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ContractNum), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ContractNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, CustAcct), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, CustAcct), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, CustPONum), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, CustPONum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, DcID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, DcID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, DepartmentID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, DepartmentID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, EdiOrderCreationDate), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, EdiOrderCreationDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, EDIRequestedShipDate), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, EDIRequestedShipDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ErpOrderCreationDate), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ErpOrderCreationDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, InboundMessageID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, InboundMessageID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, IsLocked), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, IsLocked), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, LockCode), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, LockCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, LockExpiration), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, LockExpiration), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, LockingUserID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, LockingUserID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, MarkForID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, MarkForID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, MarkForQualifier), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, MarkForQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, OrderPurposeCode), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, OrderPurposeCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, OrderTypeCode), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, OrderTypeCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ProfileID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ProfileID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, RefRecID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, RefRecID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, RefTableID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, RefTableID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ReleaseNum), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ReleaseNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, RemitToID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, RemitToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ReqShipDateAdjustDays), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ReqShipDateAdjustDays), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ShipLeadTimeDays), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ShipLeadTimeDays), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ShipToID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ShipToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ShipToQualifier), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ShipToQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, StoreID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, StoreID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, VendorID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, VendorID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, WasACKCreated), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, WasACKCreated), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, BuyerID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BuyerID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, BuyerIDQualifier), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BuyerIDQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, PaySvcID), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, PaySvcID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, PaySvcIDQualifier), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, PaySvcIDQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, StoreIDQual), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, StoreIDQual), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, DCIDQual), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, DCIDQual), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _tCExtendedTransferOrderTable, _tCExtendedTransferOrderTableEntity);
+        _tCExtendedTransferOrderTable.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _tCAppServerList, TCExtendedTransferOrderTableEntity _tCExtendedTransferOrderTableEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, TCAppServerList_Name), _tCAppServerList, fieldnum(TCAppServerList, Name), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _tCAppServerList, _tCExtendedTransferOrderTableEntity);
+        _tCAppServerList.trackFieldExternallySet(false);
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCExtendedTransferOrderTable_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #TCAppServerList_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCExtendedTransferOrderTable _tCExtendedTransferOrderTable, TCExtendedTransferOrderTableEntity _tCExtendedTransferOrderTableEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, AppServerGuid), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, AppServerGuid), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, AppServerRecID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, AppServerRecID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BillToID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, BillToID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BillToQualifier), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, BillToQualifier), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ContractNum), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ContractNum), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, CustAcct), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, CustAcct), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, CustPONum), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, CustPONum), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, DcID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, DcID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, DepartmentID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, DepartmentID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, EdiOrderCreationDate), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, EdiOrderCreationDate), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, EDIRequestedShipDate), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, EDIRequestedShipDate), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ErpOrderCreationDate), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ErpOrderCreationDate), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, InboundMessageID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, InboundMessageID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, IsLocked), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, IsLocked), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, LockCode), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, LockCode), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, LockExpiration), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, LockExpiration), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, LockingUserID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, LockingUserID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, MarkForID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, MarkForID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, MarkForQualifier), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, MarkForQualifier), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, OrderPurposeCode), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, OrderPurposeCode), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, OrderTypeCode), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, OrderTypeCode), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ProfileID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ProfileID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, RefRecID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, RefRecID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, RefTableID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, RefTableID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ReleaseNum), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ReleaseNum), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, RemitToID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, RemitToID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ReqShipDateAdjustDays), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ReqShipDateAdjustDays), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ShipLeadTimeDays), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ShipLeadTimeDays), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ShipToID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ShipToID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ShipToQualifier), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ShipToQualifier), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, StoreID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, StoreID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, VendorID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, VendorID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, WasACKCreated), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, WasACKCreated), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BuyerID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, BuyerID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BuyerIDQualifier), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, BuyerIDQualifier), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, PaySvcID), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, PaySvcID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, PaySvcIDQualifier), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, PaySvcIDQualifier), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, StoreIDQual), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, StoreIDQual), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, DCIDQual), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, DCIDQual), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, RecId), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ETOTRecId), true);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _tCExtendedTransferOrderTable, _tCExtendedTransferOrderTableEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCExtendedTransferOrderTableEntity.fromViewDataSource(_dataSourceCtx.id(), _tCExtendedTransferOrderTable);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _tCAppServerList, TCExtendedTransferOrderTableEntity _tCExtendedTransferOrderTableEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_tCAppServerList, fieldnum(TCAppServerList, Name), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, TCAppServerList_Name), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _tCAppServerList, _tCExtendedTransferOrderTableEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCExtendedTransferOrderTableEntity.fromViewDataSource(_dataSourceCtx.id(), _tCAppServerList);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCExtendedTransferOrderTable_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #TCAppServerList_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCExtendedTransferOrderTable_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #TCAppServerList_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(TCExtendedTransferOrderTableEntity _tCExtendedTransferOrderTableEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, AppServerGuid)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, AppServerRecID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, BillToID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, BillToQualifier)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, ContractNum)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, CustAcct)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, CustPONum)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, DcID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, DepartmentID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, EdiOrderCreationDate)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, EDIRequestedShipDate)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, ErpOrderCreationDate)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, InboundMessageID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, IsLocked)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, LockCode)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, LockExpiration)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, LockingUserID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, MarkForID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, MarkForQualifier)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, OrderPurposeCode)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, OrderTypeCode)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, ProfileID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, RefRecID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, RefTableID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, ReleaseNum)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, RemitToID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, ReqShipDateAdjustDays)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, ShipLeadTimeDays)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, ShipToID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, ShipToQualifier)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, StoreID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, VendorID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, WasACKCreated)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, BuyerID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, BuyerIDQualifier)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, PaySvcID)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, PaySvcIDQualifier)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, StoreIDQual)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, DCIDQual)))
+        {
+            return true;
+        }
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, ETOTRecId)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCExtendedTransferOrderTableEntity, 'TCExtendedTransferOrderTable', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(TCExtendedTransferOrderTableEntity _tCExtendedTransferOrderTableEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCExtendedTransferOrderTableEntity.isFieldSet(fieldnum(TCExtendedTransferOrderTableEntity, TCAppServerList_Name)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCExtendedTransferOrderTableEntity, 'TCAppServerList', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCExtendedTransferOrderTable_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #TCAppServerList_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, TCExtendedTransferOrderTableEntity _tCExtendedTransferOrderTableEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCExtendedTransferOrderTable _tCExtendedTransferOrderTable)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, AppServerGuid), 'TCExtendedTransferOrderTableEntity.AppServerGuid', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, AppServerGuid), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, BillToID), 'TCExtendedTransferOrderTableEntity.BillToID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BillToID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, BillToQualifier), 'TCExtendedTransferOrderTableEntity.BillToQualifier', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BillToQualifier), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ContractNum), 'TCExtendedTransferOrderTableEntity.ContractNum', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ContractNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, CustAcct), 'TCExtendedTransferOrderTableEntity.CustAcct', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, CustAcct), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, CustPONum), 'TCExtendedTransferOrderTableEntity.CustPONum', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, CustPONum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, DcID), 'TCExtendedTransferOrderTableEntity.DcID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, DcID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, DepartmentID), 'TCExtendedTransferOrderTableEntity.DepartmentID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, DepartmentID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, EdiOrderCreationDate), 'TCExtendedTransferOrderTableEntity.EdiOrderCreationDate', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, EdiOrderCreationDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, EDIRequestedShipDate), 'TCExtendedTransferOrderTableEntity.EDIRequestedShipDate', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, EDIRequestedShipDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ErpOrderCreationDate), 'TCExtendedTransferOrderTableEntity.ErpOrderCreationDate', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ErpOrderCreationDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, InboundMessageID), 'TCExtendedTransferOrderTableEntity.InboundMessageID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, InboundMessageID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, IsLocked), 'TCExtendedTransferOrderTableEntity.IsLocked', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, IsLocked), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, LockCode), 'TCExtendedTransferOrderTableEntity.LockCode', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, LockCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, LockExpiration), 'TCExtendedTransferOrderTableEntity.LockExpiration', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, LockExpiration), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, LockingUserID), 'TCExtendedTransferOrderTableEntity.LockingUserID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, LockingUserID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, MarkForID), 'TCExtendedTransferOrderTableEntity.MarkForID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, MarkForID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, MarkForQualifier), 'TCExtendedTransferOrderTableEntity.MarkForQualifier', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, MarkForQualifier), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, OrderPurposeCode), 'TCExtendedTransferOrderTableEntity.OrderPurposeCode', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, OrderPurposeCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, OrderTypeCode), 'TCExtendedTransferOrderTableEntity.OrderTypeCode', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, OrderTypeCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ProfileID), 'TCExtendedTransferOrderTableEntity.ProfileID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ProfileID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, RefRecID), 'TCExtendedTransferOrderTableEntity.RefRecID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, RefRecID), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, RefTableID), 'TCExtendedTransferOrderTableEntity.RefTableID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, RefTableID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ReleaseNum), 'TCExtendedTransferOrderTableEntity.ReleaseNum', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ReleaseNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, RemitToID), 'TCExtendedTransferOrderTableEntity.RemitToID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, RemitToID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ReqShipDateAdjustDays), 'TCExtendedTransferOrderTableEntity.ReqShipDateAdjustDays', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ReqShipDateAdjustDays), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ShipLeadTimeDays), 'TCExtendedTransferOrderTableEntity.ShipLeadTimeDays', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ShipLeadTimeDays), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ShipToID), 'TCExtendedTransferOrderTableEntity.ShipToID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ShipToID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, ShipToQualifier), 'TCExtendedTransferOrderTableEntity.ShipToQualifier', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ShipToQualifier), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, StoreID), 'TCExtendedTransferOrderTableEntity.StoreID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, StoreID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, VendorID), 'TCExtendedTransferOrderTableEntity.VendorID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, VendorID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, WasACKCreated), 'TCExtendedTransferOrderTableEntity.WasACKCreated', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, WasACKCreated), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, BuyerID), 'TCExtendedTransferOrderTableEntity.BuyerID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BuyerID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, BuyerIDQualifier), 'TCExtendedTransferOrderTableEntity.BuyerIDQualifier', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BuyerIDQualifier), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, PaySvcID), 'TCExtendedTransferOrderTableEntity.PaySvcID', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, PaySvcID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, PaySvcIDQualifier), 'TCExtendedTransferOrderTableEntity.PaySvcIDQualifier', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, PaySvcIDQualifier), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, StoreIDQual), 'TCExtendedTransferOrderTableEntity.StoreIDQual', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, StoreIDQual), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedTransferOrderTableEntity, fieldnum(TCExtendedTransferOrderTableEntity, DCIDQual), 'TCExtendedTransferOrderTableEntity.DCIDQual', _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, DCIDQual), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _tCExtendedTransferOrderTableEntity, _dataSourceCtx, _tCExtendedTransferOrderTable) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCExtendedTransferOrderTable_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCExtendedTransferOrderTable _tCExtendedTransferOrderTable, TCExtendedTransferOrderTable _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, AppServerGuid), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, AppServerGuid), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, AppServerRecID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, AppServerRecID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BillToID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, BillToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BillToQualifier), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, BillToQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ContractNum), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, ContractNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, CustAcct), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, CustAcct), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, CustPONum), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, CustPONum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, DcID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, DcID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, DepartmentID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, DepartmentID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, EdiOrderCreationDate), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, EdiOrderCreationDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, EDIRequestedShipDate), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, EDIRequestedShipDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ErpOrderCreationDate), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, ErpOrderCreationDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, InboundMessageID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, InboundMessageID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, IsLocked), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, IsLocked), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, LockCode), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, LockCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, LockExpiration), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, LockExpiration), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, LockingUserID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, LockingUserID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, MarkForID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, MarkForID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, MarkForQualifier), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, MarkForQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, OrderPurposeCode), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, OrderPurposeCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, OrderTypeCode), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, OrderTypeCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ProfileID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, ProfileID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, RefRecID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, RefRecID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, RefTableID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, RefTableID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ReleaseNum), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, ReleaseNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, RemitToID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, RemitToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ReqShipDateAdjustDays), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, ReqShipDateAdjustDays), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ShipLeadTimeDays), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, ShipLeadTimeDays), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ShipToID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, ShipToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, ShipToQualifier), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, ShipToQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, StoreID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, StoreID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, VendorID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, VendorID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, WasACKCreated), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, WasACKCreated), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BuyerID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, BuyerID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, BuyerIDQualifier), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, BuyerIDQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, PaySvcID), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, PaySvcID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, PaySvcIDQualifier), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, PaySvcIDQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, StoreIDQual), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, StoreIDQual), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedTransferOrderTable, fieldnum(TCExtendedTransferOrderTable, DCIDQual), _matchingRecord, fieldnum(TCExtendedTransferOrderTable, DCIDQual), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCExtendedTransferOrderTableEntity), _tCExtendedTransferOrderTable, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _tCAppServerList, TCAppServerList _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCAppServerList, fieldnum(TCAppServerList, Name), _matchingRecord, fieldnum(TCAppServerList, Name), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCExtendedTransferOrderTableEntity), _tCAppServerList, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCExtendedTransferOrderTable_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #TCAppServerList_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #TCAppServerList_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS2(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'TCExtendedTransferOrderTable', m_TCExtendedTransferOrderTable, this.getDataSourceId('TCExtendedTransferOrderTable'), this.getDataSourceRuntimeId('TCExtendedTransferOrderTable'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'TCAppServerList', m_TCAppServerList, this.getDataSourceId('TCAppServerList'), this.getDataSourceRuntimeId('TCAppServerList'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS2(TCAppServerList _originalRecord, TCAppServerList _updatedRecord)
+    {
+        if (_originalRecord.Name != _updatedRecord.Name)
+        {
+            return true;
+        }
+        return false;
+    }
+    private TCExtendedTransferOrderTable LookForUniqueKeyMatch_DS1(TCExtendedTransferOrderTableEntity _tCExtendedTransferOrderTableEntity, TCExtendedTransferOrderTable _tCExtendedTransferOrderTable)
+    {
+        TCExtendedTransferOrderTable tCExtendedTransferOrderTable_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                tCExtendedTransferOrderTable_
+        where
+            tCExtendedTransferOrderTable_.RecId == _tCExtendedTransferOrderTable.RecId
+        ;
+        
+        if (tCExtendedTransferOrderTable_)
+        {
+            return tCExtendedTransferOrderTable_;
+        }
+        
+        return tCExtendedTransferOrderTable_;
+    }
+    private TCAppServerList LookForUniqueKeyMatch_DS2(TCExtendedTransferOrderTableEntity _tCExtendedTransferOrderTableEntity, TCAppServerList _tCAppServerList)
+    {
+        TCAppServerList tCAppServerList_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        tCAppServerList_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                Name, RecId
+            from
+                tCAppServerList_
+        where
+            tCAppServerList_.Name == _tCAppServerList.Name
+        ;
+        
+        if (tCAppServerList_)
+        {
+            return tCAppServerList_;
+        }
+        
+        return tCAppServerList_;
+    }
+
+}
+

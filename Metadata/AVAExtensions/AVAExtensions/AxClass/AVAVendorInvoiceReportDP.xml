@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAVendorInvoiceReportDP</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>AVAVendorInvoiceReportDP</c> class declares the variables, tables, enumeration types, and so on
+/// that are used in the <c>AVAVendorInvoiceReport</c> report.
+/// </summary>
+/// <remarks>
+[
+    SRSReportQueryAttribute(queryStr(VendInvoiceInfoListPage))
+]
+public class AVAVendorInvoiceReportDP extends SRSReportDataProviderPreProcessTempDB
+{
+    AVAVendorInvoiceTmp      vendorInvoiceTmp;
+    AVAVendorInvoiceTotalTmp vendorInvoiceTotalTmp;
+    DimensionDisplayValue    dimensionDisplayValue;
+    DimensionDisplayValue    getDimensionDisplayValue;
+
+    #define.emptyString(' ')
+
+    
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getvendorInvoicReportTotalTmp</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Executes the temporary table.
+    /// </summary>
+    /// <returns>
+    ///    The temporary <c>CustAgingReportTmp</c> table.
+    /// </returns>
+    [
+        SRSReportDataSetAttribute('vendorInvoiceTotalTmp')
+    ]
+    public AVAVendorInvoiceTotalTmp getvendorInvoicReportTotalTmp()
+    {
+        select vendorInvoiceTotalTmp;
+        return vendorInvoiceTotalTmp;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getvendorInvoicReportTmp</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Executes the temporary table.
+    /// </summary>
+    /// <returns>
+    ///    The temporary <c>CustAgingReportTmp</c> table.
+    /// </returns>
+    [
+        SRSReportDataSetAttribute('vendorInvoiceTmp')
+    ]
+    public AVAVendorInvoiceTmp getvendorInvoicReportTmp()
+    {
+        select vendorInvoiceTmp;
+        return vendorInvoiceTmp;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>loadAccountingTotal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Loading the accounting total 
+    /// </summary>
+    /// <param name = "_vendInvoiceInfoTable">_vendInvoiceInfoTable</param>
+    public void loadAccountingTotal(VendInvoiceInfoTable _vendInvoiceInfoTable)
+    {
+        SubledgerJournalAccountEntryFormView    subledgerJournalAccountEntryFormView;
+        SubledgerJournalAccountEntryTmpSummary  localSubledgerJournalAccountEntryTmpSummary;
+        AccountingTmpEvent                      activeAccountingTmpEvent;
+        SubledgerJournalAccountEntryViewModel   subledgerJournalAccountEntryViewModel;
+        SourceDocument                          sourceDocument;
+        SubledgerJournalizer                    subledgerJournalizer;
+        SourceDocumentLineList                  sourceDocumentLineList;
+        VendInvoiceInfoTable                    vendInvoiceInfoTable = _vendInvoiceInfoTable;
+        AVAVendorInvoiceTotalTmp                vendorInvoiceTotalTmpLoc;
+        Amount                                  amountDebit, amountCredit;
+        int                                     i;
+
+        Args                                    args = new Args(formStr(SubledgerJournalAccountEntry));
+        FormRun                                 formRun;
+
+       
+        SourceDocumentHeader sourceDocumentHeader = SourceDocumentHeader::find(vendInvoiceInfoTable.SourceDocumentHeader);
+
+        subledgerJournalAccountEntryFormView = new SubledgerJournalAccountEntryFormView();
+
+        args.record(vendInvoiceInfoTable);
+
+        args.menuItemName(menuitemDisplayStr(SubledgerJournalAccountEntries));
+        args.menuItemType(MenuItemType::Display);
+
+        formRun =new FormRun(args);
+
+        subledgerJournalAccountEntryFormView.parmSubledgerFormRun(formRun);
+        subledgerJournalAccountEntryViewModel = new SubledgerJournalAccountEntryViewModel();
+        subledgerJournalAccountEntryViewModel.parmSubledgerJournalAccountEntryFormView(subledgerJournalAccountEntryFormView);
+
+        sourceDocument = SourceDocument::newFromSourceDocumentHeader(sourceDocumentHeader);
+
+        subledgerJournalAccountEntryViewModel.avaSetActiveSourceDocument(sourceDocument);
+
+        subledgerJournalizer = SubledgerJournalizer::newForSourceDocument(sourceDocument);
+        subledgerJournalizer.getSubledgerJournalAcctEntryTmpSummary(sourceDocument, localSubledgerJournalAccountEntryTmpSummary, sourceDocumentLineList, activeAccountingTmpEvent.AccountingEventRecId);
+
+        activeAccountingTmpEvent = subledgerJournalAccountEntryViewModel.parmActiveAccountingTmpEvent();
+
+        while select localSubledgerJournalAccountEntryTmpSummary order by LedgerDimension asc
+            where localSubledgerJournalAccountEntryTmpSummary.AccountingEvent == activeAccountingTmpEvent.AccountingEventRecId
+            &&  localSubledgerJournalAccountEntryTmpSummary.AccountingDate == activeAccountingTmpEvent.AccountingDate
+        {
+            vendorInvoiceTotalTmp.clear();
+           
+            vendorInvoiceTotalTmp.GLAccount          = localSubledgerJournalAccountEntryTmpSummary.LedgerDimension;
+            vendorInvoiceTotalTmp.DisplayValue       = DimensionAttributeValueCombination::find(localSubledgerJournalAccountEntryTmpSummary.LedgerDimension).DisplayValue;
+            vendorInvoiceTotalTmp.AccountDescription = MainAccount::findByLedgerDimension(localSubledgerJournalAccountEntryTmpSummary.LedgerDimension).Name;
+
+            if (localSubledgerJournalAccountEntryTmpSummary.PostingType == LedgerPostingType::VendBalance)
+            {
+                dimensionDisplayValue = vendorInvoiceTotalTmp.DisplayValue;
+            }
+
+            if (localSubledgerJournalAccountEntryTmpSummary.AccountingCurrencyAmount < 0)
+            {
+                vendorInvoiceTotalTmp.AccountingCurrencyAmountCredit = abs(localSubledgerJournalAccountEntryTmpSummary.AccountingCurrencyAmount);
+            }
+            else
+            {
+                vendorInvoiceTotalTmp.AccountingCurrencyAmountDebit  = localSubledgerJournalAccountEntryTmpSummary.AccountingCurrencyAmount;
+            }
+
+            vendorInvoiceTotalTmpLoc.data(vendorInvoiceTotalTmp);
+
+            amountDebit = vendorInvoiceTotalTmp.AccountingCurrencyAmountDebit;
+            amountCredit = vendorInvoiceTotalTmp.AccountingCurrencyAmountCredit;
+
+            if (amountDebit)
+            {
+                select firstonly forupdate vendorInvoiceTotalTmp
+                    where vendorInvoiceTotalTmp.DisplayValue == vendorInvoiceTotalTmpLoc.DisplayValue
+                        && vendorInvoiceTotalTmp.AccountingCurrencyAmountDebit;
+
+                if (vendorInvoiceTotalTmp)
+                {
+                    vendorInvoiceTotalTmp.AccountingCurrencyAmountDebit += amountDebit;
+                   
+                    vendorInvoiceTotalTmp.update();
+                }
+                else
+                {
+                    vendorInvoiceTotalTmp.data(vendorInvoiceTotalTmpLoc);
+                    vendorInvoiceTotalTmp.AccountingCurrencyAmountCredit  = 0;
+                    vendorInvoiceTotalTmp.AccountingCurrencyAmountDebit = amountDebit;
+                    vendorInvoiceTotalTmp.insert();
+                }
+            }
+
+            if (amountCredit)
+            {
+                select firstonly forupdate vendorInvoiceTotalTmp
+                    where vendorInvoiceTotalTmp.DisplayValue == vendorInvoiceTotalTmpLoc.DisplayValue
+                        && vendorInvoiceTotalTmp.AccountingCurrencyAmountCredit;
+
+                if (vendorInvoiceTotalTmp)
+                {
+                    vendorInvoiceTotalTmp.AccountingCurrencyAmountCredit += amountCredit;
+                   
+                    vendorInvoiceTotalTmp.update();
+                }
+                else
+                {
+                    vendorInvoiceTotalTmp.data(vendorInvoiceTotalTmpLoc);
+                    vendorInvoiceTotalTmp.AccountingCurrencyAmountDebit  = 0;
+                    vendorInvoiceTotalTmp.AccountingCurrencyAmountCredit = amountCredit;
+                    vendorInvoiceTotalTmp.insert();
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processReport</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Processes the report business logic.
+    /// </summary>
+    /// <remarks>
+    ///    This method is used to process the report business logic that is used by the <c>CustAgingReport</c>
+    ///    report.
+    /// </remarks>
+    public void processReport()
+    {
+        QueryRun                qr;
+        VendInvoiceInfoTable    vendInvoiceInfoTable, vendInvoiceInfoTableFind;
+        VendInvoiceInfoLine     vendInvoiceInfoLine;
+        AccountingDistribution  accountingDistribution, accountingDistributionLoc;
+        int                     lineNum;
+        Amount                  totalAmount;
+        ItemId                  itemId;
+        PurchId                 purchId;
+        str                     packingSlipId;
+        CompanyInfo             companyInfo = CompanyInfo::find();
+        container               con;
+        AVAVendorInvoiceTmp     vendorInvoiceTmpLoc;
+
+        qr = new QueryRun(this.parmQuery());
+
+        while (qr.next())
+        {
+            totalAmount   = 0;
+            lineNum       = 0;
+            itemId        = "";
+            purchId       = "";
+            packingSlipId = "";
+
+            vendInvoiceInfoTableFind = qr.get(tableNum(VendInvoiceInfoTable));
+
+            select firstonly vendInvoiceInfoTable
+                where vendInvoiceInfoTable.RecId == vendInvoiceInfoTableFind.RecId;
+
+            vendorInvoiceTmpLoc.InvoiceNum     = vendInvoiceInfoTable.Num;
+            vendorInvoiceTmpLoc.PurchName      = vendInvoiceInfoTable.PurchName;
+            vendorInvoiceTmpLoc.InvoiceAccount = vendInvoiceInfoTable.OrderAccount;
+            vendorInvoiceTmpLoc.InvoiceDate    = vendInvoiceInfoTable.TransDate;
+            vendorInvoiceTmpLoc.Terms          = vendInvoiceInfoTable.Payment;
+            vendorInvoiceTmpLoc.PurchId        = vendInvoiceInfoTable.PurchId;
+            vendorInvoiceTmpLoc.CompanyName    = companyInfo.Name;
+            vendorInvoiceTmpLoc.CompanyAddress = companyInfo.postalAddress().Address;
+            vendorInvoiceTmpLoc.LineNum        = lineNum;
+
+            purchId = vendorInvoiceTmpLoc.PurchId;
+
+            while select accountingDistribution
+                            where accountingDistribution.SourceDocumentHeader == vendInvoiceInfoTable.SourceDocumentHeader
+                               && !accountingDistribution.ParentDistribution
+                               && !accountingDistribution.ReferenceDistribution
+            {
+                vendorInvoiceTmp.clear();
+                vendorInvoiceTmp.data(vendorInvoiceTmpLoc);
+
+                vendorInvoiceTmp.PurchId            = vendInvoiceInfoTable.PurchId;
+                vendorInvoiceTmp.PackingSlipId      = vendInvoiceInfoTable.packingSlipId(vendInvoiceInfoTable);
+                vendorInvoiceTmp.ItemId             = "";
+                vendorInvoiceTmp.GLAccount          = accountingDistribution.LedgerDimension;
+                vendorInvoiceTmp.DisplayValue       = DimensionAttributeValueCombination::find(accountingDistribution.LedgerDimension).DisplayValue;
+                vendorInvoiceTmp.AccountDescription = MainAccount::findByLedgerDimension(accountingDistribution.LedgerDimension).Name;
+                vendorInvoiceTmp.GLAmount           = accountingDistribution.TransactionCurrencyAmount;
+                vendorInvoiceTmp.LineNum            = lineNum;
+                vendorInvoiceTmp.IsLast             = NoYes::Yes;
+
+                vendorInvoiceTmp.insert();
+
+                con += [accountingDistribution.RecId];
+            }
+
+            vendorInvoiceTmp.clear();
+            vendorInvoiceTmp.data(vendorInvoiceTmpLoc);
+
+            while select vendInvoiceInfoLine
+                where vendInvoiceInfoLine.ParmId      == vendInvoiceInfoTable.ParmId
+                    && vendInvoiceInfoLine.TableRefId == vendInvoiceInfoTable.TableRefId
+            {
+                vendorInvoiceTmp.DisplayValue  = "";
+                vendorInvoiceTmp.Disc          = vendInvoiceInfoLine.LineDisc;
+                vendorInvoiceTmp.PurchId       = vendInvoiceInfoLine.OrigPurchId;
+                vendorInvoiceTmp.PackingSlipId = vendInvoiceInfoLine.packingSlipId(vendInvoiceInfoLine);
+                vendorInvoiceTmp.ItemId        = vendInvoiceInfoLine.ItemId;
+                vendorInvoiceTmp.ItemName      = vendInvoiceInfoLine.itemName();
+                vendorInvoiceTmp.Qty           = vendInvoiceInfoLine.ReceiveNow;
+                vendorInvoiceTmp.Unit          = vendInvoiceInfoLine.PurchUnit;
+                vendorInvoiceTmp.UnitCost      = vendInvoiceInfoLine.PurchPrice;
+                vendorInvoiceTmp.Amount        = vendInvoiceInfoLine.LineAmount;
+                vendorInvoiceTmp.Variance      = vendInvoiceInfoTable.AVAVariance;
+                vendorInvoiceTmp.Currency      = vendInvoiceInfoTable.CurrencyCode;
+                vendorInvoiceTmp.LineNum       = lineNum;
+                totalAmount                   += vendInvoiceInfoLine.LineAmount;
+                vendorInvoiceTmp.insert();
+
+                lineNum++;
+
+                packingSlipId = vendorInvoiceTmp.PackingSlipId;
+
+                while select accountingDistribution
+                    where accountingDistribution.SourceDocumentLine == vendInvoiceInfoLine.SourceDocumentLine
+                {
+                    if (!conFind(con, accountingDistribution.RecId))
+                    {
+                        lineNum++;
+                        vendorInvoiceTmp.clear();
+                        vendorInvoiceTmp.PurchId            = vendInvoiceInfoLine.OrigPurchId;
+                        vendorInvoiceTmp.PackingSlipId      = packingSlipId;
+                        vendorInvoiceTmp.ItemId             = vendInvoiceInfoLine.ItemId;
+                        vendorInvoiceTmp.GLAccount          = accountingDistribution.LedgerDimension;
+                        vendorInvoiceTmp.DisplayValue       = DimensionAttributeValueCombination::find(accountingDistribution.LedgerDimension).DisplayValue;
+                        vendorInvoiceTmp.AccountDescription = MainAccount::findByLedgerDimension(accountingDistribution.LedgerDimension).Name;
+                        vendorInvoiceTmp.GLAmount           = accountingDistribution.TransactionCurrencyAmount;
+                        vendorInvoiceTmp.LineNum            = lineNum;
+
+                        vendorInvoiceTmp.insert();
+
+                        while select accountingDistributionLoc
+                            where accountingDistributionLoc.ParentDistribution == accountingDistribution.RecId
+                        {
+                            vendorInvoiceTmp.clear();
+                            lineNum++;
+
+                            vendorInvoiceTmp.PurchId            = vendInvoiceInfoLine.OrigPurchId;
+                            vendorInvoiceTmp.PackingSlipId      = packingSlipId;
+                            vendorInvoiceTmp.ItemId             = vendInvoiceInfoLine.ItemId;
+                            vendorInvoiceTmp.GLAccount          = accountingDistributionLoc.LedgerDimension;
+                            vendorInvoiceTmp.DisplayValue       = DimensionAttributeValueCombination::find(accountingDistributionLoc.LedgerDimension).DisplayValue;
+                            vendorInvoiceTmp.AccountDescription = MainAccount::findByLedgerDimension(accountingDistributionLoc.LedgerDimension).Name;
+                            vendorInvoiceTmp.GLAmount           = accountingDistributionLoc.TransactionCurrencyAmount;
+                            vendorInvoiceTmp.LineNum            = lineNum;
+
+                            vendorInvoiceTmp.insert();
+
+                            con += [accountingDistributionLoc.RecId];
+
+                            
+                        }
+                    }
+                }
+            }
+            vendorInvoiceTmp.clear();
+
+            this.loadAccountingTotal(vendInvoiceInfoTable);
+
+            select firstonly forupdate vendorInvoiceTmp order by RecId asc
+                where vendorInvoiceTmp.PurchId == purchId;
+
+            if (vendorInvoiceTmp)
+            {
+                vendorInvoiceTmp.TotalAmount        = totalAmount;
+                vendorInvoiceTmp.DisplayValueHeader = dimensionDisplayValue;
+                vendorInvoiceTmp.update();
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

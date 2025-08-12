@@ -1,0 +1,448 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocWHSLicensePlateLabelHelper</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The DocWHSLicensePlateLabelHelper class contains helper methods to manipulate the WHS license plate labels.
+/// </summary>
+public class DocWHSLicensePlateLabelHelper
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>validateReport</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validates the specified report if it is a license plate label report.
+    /// </summary>
+    /// <param name = "_reportId">Report Id</param>
+    /// <returns>True if the report is a valid license plate label report; otherwise false</returns>
+    public static boolean validateReport(DocReportId _reportId)
+    {
+        // Check if the selected report is based on the DocWHSLicensePlateLabelDSPBase DSP class
+        // or the DSP class that extends the DocWHSLicensePlateLabelDSPBase DSP class
+        DocReportTable docReportTable = DocReportTable::findReportId(_reportId);
+
+        // Check if the DSP class is based on the DocWHSLicensePlateLabelDSPBase DSP class
+        boolean isValidReport = (docReportTable.DataSourceProviderClassName == DocConstantLicensePlateLabel::DocWHSLicensePlateLabelDSPBaseClass);
+
+        SysDictClass dictClass = new SysDictClass(className2Id(DocConstantLicensePlateLabel::DocWHSLicensePlateLabelDSPBaseClass));
+        List extendedClassList = dictClass.extendedBy(true);
+        if (extendedClassList.elements())
+        {
+            ListEnumerator extendedClassListEnum = extendedClassList.getEnumerator();
+            while (extendedClassListEnum.moveNext())
+            {
+                ClassId childClassId = extendedClassListEnum.current();
+                // Check if the DSP class inherits the DocWHSLicensePlateLabelDSPBase DSP class
+                if (childClassId == className2Id(docReportTable.DataSourceProviderClassName))
+                {
+                    isValidReport = true;
+                    break;
+                }
+            }
+        }
+        return isValidReport;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validateTemplate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validates the specified Docentric template for the license plate label report.
+    /// </summary>
+    /// <param name = "_templateId">Docentric template Id</param>
+    /// <param name = "_printValidationErrors">Flag indicating whether to print the possible validation errors or not</param>
+    /// <returns>True if the template is valid; otherwise false</returns>
+    public static boolean validateTemplate(DocReportTemplateId _templateId, boolean _printValidationErrors = true)
+    {
+        // Check if the selected report template is based on the DocWHSLicensePlateLabelDSPBase DSP class
+        // or the DSP class that extends the DocWHSLicensePlateLabelDSPBase DSP class
+        DocReportTable docReportTable = DocReportTable::findReportTemplateId(_templateId);
+
+        boolean isValidTemplate = DocWHSLicensePlateLabelHelper::validateReport(docReportTable.ReportId);
+
+        if (!isValidTemplate && _printValidationErrors)
+        {
+            DocGlobalHelper::handleWarning(strFmt("@DocentricAXLicensePlateLabels:TemplateIdForReportNotValid", _templateId, docReportTable.ReportId, DocConstantLicensePlateLabel::DocWHSLicensePlateLabelDSPBaseClass));
+        }
+
+        return isValidTemplate;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>applyFeatureToFormRun</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Applies the feature to the selected form.
+    /// Shows/hides the form controls and form data source fields belonging to the selected feature
+    /// depending on whether the feature is enabled or disabled.
+    /// </summary>
+    /// <param name = "_formRun">An instance of the FormRun object</param>
+    public static void applyFeatureToFormRun(FormRun _formRun)
+    {
+        boolean isWhsLicensePlateLabelsEnabled = false;
+        boolean isWhsLabelLayoutsUsed = false;
+        boolean isWhsLabel = false;
+        boolean isWhsLabelSSRSBased = false;
+
+        container controls = conNull();  // form controls [controlName, isVisible]
+        container fields = conNull();  // form data source fields [fieldId, formDataSourceName, isVisible]
+
+        // Form: WHSLicensePlateLabel (License plate labels)
+        if (_formRun.name() == formStr(WHSLicensePlateLabel))
+        {
+            // Feature: License Plate Labels
+            isWhsLicensePlateLabelsEnabled = DocParameters::find().EnableWhsLicensePlateLabels;
+            // Feature: Use label layouts for license plate labels
+            isWhsLabelLayoutsUsed = WHSParameters::find().UseWHSLabelLayoutForDocumentRoutingLine;
+
+            controls = [
+                    formControlStr(WHSDocumentRouting, TestSetupButtonGroup_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSDocumentRouting, PrintLabelButtonGroup_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSDocumentRouting, PrintLabelUsingZplMenuItemButton_DCL), isWhsLicensePlateLabelsEnabled && !isWhsLabelLayoutsUsed,
+                    formControlStr(WHSDocumentRouting, PrintLabelUsingLabelLayoutMenuItemButton_DCL), isWhsLicensePlateLabelsEnabled && isWhsLabelLayoutsUsed
+                ];
+        }
+        // Form: WHSDocumentRouting (Document routing)
+        else if (_formRun.name() == formStr(WHSDocumentRouting))
+        {
+            // Feature: License Plate Labels
+            isWhsLicensePlateLabelsEnabled = DocParameters::find().EnableWhsLicensePlateLabels;
+            // Feature: Use label layouts for license plate labels
+            isWhsLabelLayoutsUsed = WHSParameters::find().UseWHSLabelLayoutForDocumentRoutingLine;
+
+            controls = [
+                    formControlStr(WHSDocumentRouting, TestSetupButtonGroup_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSDocumentRouting, PrintLabelButtonGroup_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSDocumentRouting, PrintLabelUsingZplMenuItemButton_DCL), isWhsLicensePlateLabelsEnabled && !isWhsLabelLayoutsUsed,
+                    formControlStr(WHSDocumentRouting, PrintLabelUsingLabelLayoutMenuItemButton_DCL), isWhsLicensePlateLabelsEnabled && isWhsLabelLayoutsUsed,
+                    formControlStr(WHSDocumentRouting, DocPrintersTabPage_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSDocumentRouting, ActionsGroupDetails_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSDocumentRouting, ActionsGroupDetailsLabelLayout_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSDocumentRouting, WHSDocumentRoutingTable_queryCriteria_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSDocumentRouting, WHSDocumentRoutingLine_queryCriteriaConfigured_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSDocumentRouting, WHSDocumentRoutingLine_queryCriteria_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSDocumentRouting, WHSDocumentRoutingLine_dynamicPrinterSelection_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSDocumentRouting, WHSDocumentRoutingLabelLayoutLine_queryCriteriaConfigured_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSDocumentRouting, WHSDocumentRoutingLabelLayoutLine_queryCriteria_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSDocumentRouting, WHSDocumentRoutingLabelLayoutLine_dynamicPrinterSelection_DCL), isWhsLicensePlateLabelsEnabled
+                ];
+
+            fields = [
+                    fieldNum(WHSDocumentRoutingLine, UserIds_DCL), formDataSourceStr(WHSDocumentRouting, WHSDocumentRoutingLine), isWhsLicensePlateLabelsEnabled,
+                    fieldNum(WHSDocumentRoutingLine, RunQuery_DCL), formDataSourceStr(WHSDocumentRouting, WHSDocumentRoutingLine), isWhsLicensePlateLabelsEnabled,
+                    fieldNum(WHSDocumentRoutingLabelLayoutLine, UserIds_DCL), formDataSourceStr(WhsDocumentRouting, WHSDocumentRoutingLabelLayoutLine), isWhsLicensePlateLabelsEnabled,
+                    fieldNum(WHSDocumentRoutingLabelLayoutLine, RunQuery_DCL), formDataSourceStr(WhsDocumentRouting, WHSDocumentRoutingLabelLayoutLine), isWhsLicensePlateLabelsEnabled
+                ];
+        }
+        // Form: DocReportTable (Docentric AX reports)
+        else if (_formRun.name() == formStr(DocReportTable))
+        {
+            // Feature: License Plate Labels
+            isWhsLicensePlateLabelsEnabled = DocParameters::find().EnableWhsLicensePlateLabels;
+            // Is a template of the type WHS label
+            DocReportTable docReportTable = _formRun.dataSource(formDataSourceStr(DocReportTable, DocReportTable)).cursor();
+            isWhsLabel = (docReportTable.whsLabelType_DCL() != DocWHSLabelType::None);
+
+            controls = [
+                    formControlStr(DocReportTable, WHSLabelType_DCL), isWhsLicensePlateLabelsEnabled && isWhsLabel
+                ];
+
+            fields = [
+                    fieldNum(DocReportTemplate, PrinterStockTypeName_DCL), formDataSourceStr(DocReportTable, DocReportTemplate), isWhsLicensePlateLabelsEnabled && isWhsLabel,
+                    fieldNum(DocReportTemplate, LabelLayoutDataSourceId_DCL), formDataSourceStr(DocReportTable, DocReportTemplate), isWhsLicensePlateLabelsEnabled && isWhsLabel
+                ];
+        }
+        // Form: DocReportTemplate (Report template)
+        else if (_formRun.name() == formStr(DocReportTemplate))
+        {
+            // Feature: License Plate Labels
+            isWhsLicensePlateLabelsEnabled = DocParameters::find().EnableWhsLicensePlateLabels;
+            // Is a template of the type WHS label
+            DocReportTable docReportTable = _formRun.dataSource(formDataSourceStr(DocReportTemplate, DocReportTable)).cursor();
+            isWhsLabel = (docReportTable.whsLabelType_DCL() != DocWHSLabelType::None);
+            // Is a template of the type WHS label SSRS based
+            DocReportTemplate docReportTemplate = _formRun.dataSource(formDataSourceStr(DocReportTemplate, DocReportTemplate)).cursor();
+            isWhsLabelSSRSBased = docReportTemplate.DataSourceType == DocTemplateDataSourceType::SSRS;
+
+            controls = [
+                    formControlStr(DocReportTemplate, WHSLabelTabPage_DCL), isWhsLicensePlateLabelsEnabled && isWhsLabel
+                ];
+
+            fields = [
+                    fieldNum(DocReportTemplate, PrinterStockTypeName_DCL), formDataSourceStr(DocReportTemplate, DocReportTemplate), isWhsLicensePlateLabelsEnabled && isWhsLabel,
+                    fieldNum(DocReportTemplate, LabelLayoutDataSourceId_DCL), formDataSourceStr(DocReportTemplate, DocReportTemplate), isWhsLicensePlateLabelsEnabled && isWhsLabel && isWhsLabelSSRSBased
+                ];
+        }
+        // Form: DocReportTemplateFile (Report template file)
+        else if (_formRun.name() == formStr(DocReportTemplateFile))
+        {
+            // Feature: License Plate Labels
+            isWhsLicensePlateLabelsEnabled = DocParameters::find().EnableWhsLicensePlateLabels;
+            // Is a template of the type WHS label
+            DocReportTable docReportTable = _formRun.dataSource(formDataSourceStr(DocReportTemplateFile, DocReportTable)).cursor();
+            isWhsLabel = (docReportTable.whsLabelType_DCL() != DocWHSLabelType::None);
+            // Is a template of the type WHS label SSRS based
+            DocReportTemplate docReportTemplate = _formRun.dataSource(formDataSourceStr(DocReportTemplateFile, DocReportTemplate)).cursor();
+            isWhsLabelSSRSBased = docReportTemplate.DataSourceType == DocTemplateDataSourceType::SSRS;
+
+            controls = [
+                    formControlStr(DocReportTemplateFile, WHSLabelTabPage_DCL), isWhsLicensePlateLabelsEnabled && isWhsLabel
+                ];
+
+            fields = [
+                    fieldNum(DocReportTemplate, PrinterStockTypeName_DCL), formDataSourceStr(DocReportTemplateFile, DocReportTemplate), isWhsLicensePlateLabelsEnabled && isWhsLabel,
+                    fieldNum(DocReportTemplate, LabelLayoutDataSourceId_DCL), formDataSourceStr(DocReportTemplateFile, DocReportTemplate), isWhsLicensePlateLabelsEnabled && isWhsLabel && isWhsLabelSSRSBased
+                ];
+        }
+        // Form: WHSLabelLayoutDataSource (Label layout data source)
+        else if (_formRun.name() == formStr(WHSLabelLayoutDataSource))
+        {
+            // Feature: License Plate Labels
+            isWhsLicensePlateLabelsEnabled = DocParameters::find().EnableWhsLicensePlateLabels;
+
+            controls = [
+                    formControlStr(WHSLabelLayoutDataSource, WHSLabelLayoutDataSource_isDocentricDSConfigured_DCL), isWhsLicensePlateLabelsEnabled,
+                    formControlStr(WHSLabelLayoutDataSource, DocentricDataSourceButtonGroup_DCL), isWhsLicensePlateLabelsEnabled
+                ];
+
+            fields = [
+                    fieldNum(WHSLabelLayoutDataSource, IsDocentricDSActive_DCL), formDataSourceStr(WHSLabelLayoutDataSource, WHSLabelLayoutDataSource), isWhsLicensePlateLabelsEnabled
+                ];
+        }
+
+        // Set the visibility for all marked form controls.
+        for (int i = 1; i <= conLen(controls); i += 2)
+        {
+            str controlName = conPeek(controls, i);
+            boolean isVisible = conPeek(controls, i+1);
+            FormControl formControl = _formRun.control(_formRun.controlId(controlName));
+            if (formControl)
+            {
+                formControl.visible(isVisible);
+            }
+        }
+
+        // Set the visibility for all marked form data source fields.
+        for (int i = 1; i <= conLen(fields); i += 3)
+        {
+            int fieldId = conPeek(fields, i);
+            str formDatasourceName = conPeek(fields, i+1);
+            boolean isVisible = conPeek(fields, i+2);
+            FormDataObject formDataObject = _formRun.dataSource(formDatasourceName).object(fieldId);
+            if (formDataObject)
+            {
+                formDataObject.visible(isVisible);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>lookupLabelLayoutDataSourceId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Performs form lookup on the LabelLayoutDataSourceId control.
+    /// </summary>
+    /// <param name = "_callerControl">An instance of a caller control</param>
+    /// <param name = "_labelType">WHS label type</param>
+    public static void lookupLabelLayoutDataSourceId(FormControl _callerControl, DocWHSLabelType _labelType)
+    {
+        WHSLabelLayoutType layoutType;
+
+        // Translate the DocWHSLabelType enum value to the WHSLabelLayoutType enum
+        switch (_labelType)
+        {
+            case DocWHSLabelType::LicensePlateLabel:
+                layoutType = WHSLabelLayoutType::LicensePlateLabel;
+                break;
+            case DocWHSLabelType::ContainerLabel:
+                layoutType = WHSLabelLayoutType::ContainerLabel;
+                break;
+            default:
+                return;
+        }
+
+        SysTableLookup lookup = SysTableLookup::newParameters(tablenum(WHSLabelLayoutDataSource), _callerControl);
+
+        Query query = new Query();
+ 
+        queryBuildDataSource qbds = query.addDataSource(tableNum(WHSLabelLayoutDataSource));
+        qbds.addRange(fieldNum(WHSLabelLayoutDataSource, LayoutType)).value(queryValue(layoutType));
+        qbds.addRange(fieldNum(WHSLabelLayoutDataSource, IsDocentricDSActive_DCL)).value(queryValue(NoYes::Yes));
+
+        lookup.addLookupfield(fieldNum(WHSLabelLayoutDataSource, LabelLayoutDataSourceId), true);
+        lookup.addLookupfield(fieldNum(WHSLabelLayoutDataSource, Description));
+ 
+        lookup.parmQuery(query);
+        lookup.performFormLookup();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isLabelLayoutDataSourceDefinedForTemplate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the flag indicating whether the label layout data source is defined for the specified template.
+    /// </summary>
+    /// <param name = "_templateId">Template ID</param>
+    /// <param name = "_companyId">Company ID</param>
+    /// <param name = "_languageId">Language ID</param>
+    /// <returns>True if the label layout data source is defined for template; otherwise false</returns>
+    public static boolean isLabelLayoutDataSourceDefinedForTemplate(DocReportTemplateId _templateId, CompanyId _companyId, LanguageId _languageId)
+    {
+        DocReportTemplate docReportTemplate = DocReportTemplate::findTemplateIdUsingRules(_templateId, _companyId, _languageId);
+        if (docReportTemplate && docReportTemplate.LabelLayoutDataSourceId_DCL)
+        {
+            return true;
+        }
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>DocDataSourceProviderSrsReporting_fillDataSetIncludedFieldsAndMethodsMapsDelegate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Subscribes to the fillDataSetIncludedFieldsAndMethodsMapsDelegate delegate in the DocDataSourceProviderSrsReporting object.
+    /// </summary>
+    /// <param name="_dataSourceProviderSrsReporting">An instance of the DocDataSourceProviderSrsReporting object</param>
+    /// <param name="_eventHandlerResult">An instance of the DocEventHandlerFillDataSetIncludedFieldsAndMethodsMapsResult object</param>
+    [SubscribesTo(classStr(DocDataSourceProviderSrsReporting), delegateStr(DocDataSourceProviderSrsReporting, fillDataSetIncludedFieldsAndMethodsMapsDelegate))]
+    public static void DocDataSourceProviderSrsReporting_fillDataSetIncludedFieldsAndMethodsMapsDelegate(
+        DocDataSourceProviderSrsReporting _dataSourceProviderSrsReporting,
+        DocEventHandlerFillDataSetIncludedFieldsAndMethodsMapsResult _eventHandlerResult)
+    {
+        if (_dataSourceProviderSrsReporting == null)
+        {
+            return;
+        }
+        DocReportRunContext reportRunContext = _dataSourceProviderSrsReporting.parmParamsReporting().parmReportRunContext();
+        if (reportRunContext == null)
+        {
+            return;
+        }
+
+        DocReportTemplateId templateId = reportRunContext.parmTemplateId();
+        CompanyId companyId = reportRunContext.parmTemplateCompanyId();
+        LanguageId languageId = reportRunContext.parmTemplateLanguageId();
+
+        // Check whether the label layout data source is defined for the specified template
+        boolean isLabelLayoutDataSourceDefined = DocWHSLicensePlateLabelHelper::isLabelLayoutDataSourceDefinedForTemplate(templateId, companyId, languageId);
+        if (!isLabelLayoutDataSourceDefined)
+        {
+            return;
+        }
+
+        // Get the label layout data source ID defined for the specified template
+        DocWHSLabelLayoutDataSourceId labelLayoutDataSourceId = DocReportTemplate::findTemplateIdUsingRules(templateId, companyId, languageId).LabelLayoutDataSourceId_DCL;
+
+        // Get the label layout data source query
+        WHSLabelLayoutDataSource whsLabelLayoutDataSource = WHSLabelLayoutDataSource::find(labelLayoutDataSourceId);
+        if (!whsLabelLayoutDataSource)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAXLicensePlateLabels:LabelLayoutDSDoesNotExist",
+                labelLayoutDataSourceId, templateId, languageId, tableStr(WHSLabelLayoutDataSource)));
+        }
+        if (!whsLabelLayoutDataSource.isDocentricDSConfigured_DCL())
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAXLicensePlateLabels:LabelLayoutDSQueryNotConfigured",
+                labelLayoutDataSourceId, templateId, languageId));
+        }
+        if (!whsLabelLayoutDataSource.IsDocentricDSActive_DCL)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAXLicensePlateLabels:LabelLayoutDSQueryNotActive",
+                labelLayoutDataSourceId, templateId, languageId));
+        }
+
+        // Create an instance of the DocQueryWithMethods object from the DocentricDSQuery container
+        DocQueryWithMethods docQueryWithMethods = DocQueryWithMethods::create(whsLabelLayoutDataSource.DocentricDSQuery_DCL);
+        if (docQueryWithMethods == null || !docQueryWithMethods.parmQuery())
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAXLicensePlateLabels:LabelLayoutDSQueryNotConfigured",
+                labelLayoutDataSourceId, templateId, languageId));
+        }
+
+        // Create an instance of the DocFillDataSetIncludedFieldsAndMethodsMapsResult object
+        DocFillDataSetIncludedFieldsAndMethodsMapsResult result = DocFillDataSetIncludedFieldsAndMethodsMapsResult::construct(
+                                                                    docQueryWithMethods.getQueryTableFieldsSelectedMap(),
+                                                                    docQueryWithMethods.parmQueryTableMethodsSelectedMap());
+        // Set the result of the event handler
+        _eventHandlerResult.result(result);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>showHideFieldsDependingOnFallbackPrinterFeature</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Shows/hides the form data source fields on the specified form depending on whether
+    /// the Fallback printer feature (WHSDocumentRoutingUseSpecifiedPrinterFlight) is enabled or disabled.
+    /// When this feature is enabled, the field UseSpecifiedPrinter is enabled on WHSDocumentRoutingLine table.
+    /// </summary>
+    /// <param name = "_formRun">An instance of the FormRun object</param>
+    /// <remarks>
+    /// Delete this method when compiling with a version higher than 10.0.40. With version 10.0.41 first time 
+    /// the Fallback printer feature (WHSDocumentRoutingUseSpecifiedPrinterFlight) is introduced by Microsoft.
+    /// This is only a temporary solution to hide the Docentric improvements for the Fallback printer feature
+    /// in versions lower than 10.0.41.
+    /// </remarks>
+    internal static void showHideFieldsDependingOnFallbackPrinterFeature(FormRun _formRun)
+    { 
+        // Check if the UseSpecifiedPrinter field exists in the WHSDocumentRoutingLine table
+        SysDictField useSpecifiedPrinterDictField = new SysDictField(tableNum(WHSDocumentRoutingLine), fieldName2Id(tableNum(WHSDocumentRoutingLine), identifierStr(UseSpecifiedPrinter)));
+        boolean fallbackPrinterFeatureEnabled = useSpecifiedPrinterDictField != null;
+
+        // Form: WHSDocumentRouting (Document routing)
+        if (_formRun.name() == formStr(WHSDocumentRouting))
+        {
+            // Field UseSpecifiedPrinter
+            _formRun.dataSource(formDataSourceStr(WHSDocumentRouting, DocWHSDocumentRoutingLine)).object(fieldNum(DocWHSDocumentRoutingLine, UseSpecifiedPrinter)).visible(fallbackPrinterFeatureEnabled);
+
+            if (!fallbackPrinterFeatureEnabled)
+            {
+                // Display method dynamicPrinterSelection_DCL
+                _formRun.control(_formRun.controlId(formControlStr(WHSDocumentRouting, WHSDocumentRoutingLine_dynamicPrinterSelection_DCL))).helpText("@DocentricAXLicensePlateLabels:WHSDynamicPrinterSelectionLayoutHelp");
+                _formRun.control(_formRun.controlId(formControlStr(WHSDocumentRouting, WHSDocumentRoutingLabelLayoutLine_dynamicPrinterSelection_DCL))).helpText("@DocentricAXLicensePlateLabels:WHSDynamicPrinterSelectionLayoutHelp");
+                _formRun.control(_formRun.controlId(formControlStr(WHSDocumentRouting, DocWHSDocumentRoutingLine_dynamicPrinterSelection))).helpText("@DocentricAXLicensePlateLabels:WHSDynamicPrinterSelectionTemplateHelp");
+            }
+        }
+        // Form: DocWHSDocumentRoutingTestSetup (Test Document routing setup)
+        else if (_formRun.name() == formStr(DocWHSDocumentRoutingTestSetup))
+        {
+            // Field RoutingLineIsFallbackPrinter
+            _formRun.dataSource(formDataSourceStr(DocWHSDocumentRoutingTestSetup, DocumentRoutingPrintersResultTmp)).object(fieldNum(DocWHSDocumentRoutingTestSetupResultTmp, RoutingLineIsFallbackPrinter)).visible(fallbackPrinterFeatureEnabled);
+            _formRun.dataSource(formDataSourceStr(DocWHSDocumentRoutingTestSetup, DocumentRoutingLabelLayoutPrintersResultTmp)).object(fieldNum(DocWHSDocumentRoutingTestSetupResultTmp, RoutingLineIsFallbackPrinter)).visible(fallbackPrinterFeatureEnabled);
+            _formRun.dataSource(formDataSourceStr(DocWHSDocumentRoutingTestSetup, DocDocumentRoutingPrintersResultTmp)).object(fieldNum(DocWHSDocumentRoutingTestSetupResultTmp, RoutingLineIsFallbackPrinter)).visible(fallbackPrinterFeatureEnabled);
+
+            if (!fallbackPrinterFeatureEnabled)
+            {
+                // Field RoutingLinePrinterName
+                _formRun.control(_formRun.controlId(formControlStr(DocWHSDocumentRoutingTestSetup, DocumentRoutingPrintersResultGrid_RoutingLinePrinterName))).helpText("@DocentricAXLicensePlateLabels:DocumentRoutingTestSetupPrinterNameHelp");
+                _formRun.control(_formRun.controlId(formControlStr(DocWHSDocumentRoutingTestSetup, DocumentRoutingLabelLayoutPrintersResultGrid_RoutingLinePrinterName))).helpText("@DocentricAXLicensePlateLabels:DocumentRoutingTestSetupPrinterNameHelp");
+                _formRun.control(_formRun.controlId(formControlStr(DocWHSDocumentRoutingTestSetup, DocDocumentRoutingPrintersResultGrid_RoutingLinePrinterName))).helpText("@DocentricAXLicensePlateLabels:DocumentRoutingTestSetupPrinterNameHelp");
+
+                // Field RoutingLinePrinterSelectionMode
+                _formRun.control(_formRun.controlId(formControlStr(DocWHSDocumentRoutingTestSetup, DocumentRoutingPrintersResultGrid_RoutingLinePrinterSelectionMode))).helpText("@DocentricAXLicensePlateLabels:WHSPrinterSelectionModeZplLayoutHelp");
+                _formRun.control(_formRun.controlId(formControlStr(DocWHSDocumentRoutingTestSetup, DocumentRoutingLabelLayoutPrintersResultGrid_RoutingLinePrinterSelectionMode))).helpText("@DocentricAXLicensePlateLabels:WHSPrinterSelectionModeLabelLayoutHelp");
+                _formRun.control(_formRun.controlId(formControlStr(DocWHSDocumentRoutingTestSetup, DocDocumentRoutingPrintersResultGrid_RoutingLinePrinterSelectionMode))).helpText("@DocentricAXLicensePlateLabels:WHSPrinterSelectionModeDocentricTemplateHelp");
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

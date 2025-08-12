@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_BR_ReadParseBACHO</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// BR CNAB240 parse class
+/// </summary>
+class SKS_BR_ReadParseBACHO extends SKS_BR_ReadParseBase
+{
+    System.Text.StringBuilder gStringBuilder;
+    real gCurrencyPrecision;
+    str gFileHeader;
+    str gAccountHeader;
+    str gThisFilesStatementNumber;
+    boolean gInAVer33Stmt;
+    str gBACHODesc;
+    
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>appendBachoDesc</Name>
+				<Source><![CDATA[
+    protected void appendBachoDesc(str _strDesc)
+    {
+        gBACHODesc = strLen(gBACHODesc) > 0 ? strFmt('%1, "%2"', gBACHODesc, _strDesc) : strFmt('"%1"', _strDesc );
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetInboundFile</Name>
+				<Source><![CDATA[
+    public SKS_BR_InboundFile GetInboundFile(SKS_EB_FilePathName _FilePathAndName, SKS_BF_BankIntType _SKS_BF_BankIntType = SKS_BF_BankIntType::FileHubLocal)
+    {   
+        this.InitializeFileInfo(_FilePathAndName);
+        gInAVer33Stmt = false;
+        str locRecordDelimiter = '\n';
+        str locFileName;
+        str locCurrentRecord;
+        str locRecordType;
+        str locStmtNbr;
+        System.DateTime locDtemp = System.DateTime::Now;
+        int locSecond = locDtemp.Second;
+        int locMillisecond = locDtemp.Millisecond;
+        locSecond = locSecond * 1000;
+        
+        if(gSKS_BF_BankIntType == SKS_BF_BankIntType::BankFabric)
+        {
+            locFileName = gSKS_EB_FilePathName;
+        }
+        else
+        {
+            locFileName = gSKS_EB_FileHub.fileName();
+        }
+        
+
+        gSKS_EB_FileHub.runFileLoad(locFileName,gBRPreReadScript,gBRPreReadScriptParams,gBRPostReadScript,gBRPostReadScriptParams);
+        gStringBuilder = new System.Text.StringBuilder(gSKS_EB_FileHub.fileBody());
+
+        gStringBuilder = gStringBuilder.Replace('\r\n',locRecordDelimiter);
+        gStringBuilder = gStringBuilder.replace('\n\r', locRecordDelimiter);
+        gStringBuilder = gStringBuilder.replace('\r', locRecordDelimiter);
+        System.String[] locSeparator = new System.String[1]();
+        locSeparator.SetValue('\n',0);
+        System.String[] locFileLines = gStringBuilder.ToString().Split(locSeparator,System.StringSplitOptions::None);
+        gStringBuilder = new System.Text.StringBuilder();//blank this as it is no longer needed and it is sucking up memory
+        gThisFilesStatementNumber  = SKS_PP_StringFormats::strFill(2,int2str(DateTimeUtil::hour(locDtemp)), SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left) +
+            SKS_PP_StringFormats::strFill(2,int2str(DateTimeUtil::minute(locDtemp)), SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left) +
+            SKS_PP_StringFormats::int642BaseSKG34(locSecond + locMillisecond);
+        if(!gSKS_BR_InboundFile)
+                gSKS_BR_InboundFile = new SKS_BR_InboundFile();
+        for(int64 locLineCounter = gSKS_BR_FileFormat.OmitHeaderRecs; locLineCounter < locFileLines.Length - gSKS_BR_FileFormat.OmitTrailerRecs; locLineCounter++)
+        {
+            locCurrentRecord = locFileLines.GetValue(locLineCounter);
+            if(strLen(locCurrentRecord) >= 8)
+            {              
+                locRecordType = SKS_PP_StringFormats::strSub(locCurrentRecord,1,1);
+                switch(locRecordType)
+                {
+                    case 'A':
+                        this.processFileHeader(locCurrentRecord);
+                        break;
+                    case 'B':
+                        //ACCOUNT HEADED ACTIONS
+                        this.processAccountHeader(locCurrentRecord);
+                        break;
+                    case 'D':
+                        //DETAIL ACTIONS
+                        this.processDetailRecord(locCurrentRecord);
+                        break;
+                    case 'F':
+                        //ACCOUNT TRAILER ACTIONS
+                        this.processAccountTrailer(locCurrentRecord);
+                        break;
+                    case 'T':
+                        //BATCH TRAILER ACTIONS
+                        break;
+                }
+            }
+        }
+
+        return  gSKS_BR_InboundFile;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processFileHeader</Name>
+				<Source><![CDATA[
+    private void processFileHeader(str _CurrentRecord)
+    {
+        gFileHeader = _CurrentRecord;    
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processAccountHeader</Name>
+				<Source><![CDATA[
+    private void processAccountHeader(str _CurrentRecord) //Ver3.3 only;
+    {
+        gAccountHeader =  _CurrentRecord; 
+        gInAVer33Stmt = true;
+        gSKS_BR_InboundStmt = new SKS_BR_InboundStmt();
+        gSKS_BR_InboundStmt.SetDate(SKS_PP_StringFormats::strSub(gFileHeader,21,8), 123);
+        gSKS_BR_InboundStmt.SetAccount(SKS_PP_StringFormats::strSub(_CurrentRecord,107,7));
+        gSKS_BR_InboundStmt.SetNbr(gThisFilesStatementNumber);
+        //if the statement is already in the collection, find it
+        if(gSKS_BR_InboundFile.findSKS_BR_InboundStmt(gSKS_BR_InboundStmt.GetAccount(), gSKS_BR_InboundStmt.GetNbr(), gSKS_BR_InboundStmt.GetDate()) != null)
+        {
+            gSKS_BR_InboundStmt = gSKS_BR_InboundFile.findSKS_BR_InboundStmt(gSKS_BR_InboundStmt.GetAccount(), gSKS_BR_InboundStmt.GetNbr(), gSKS_BR_InboundStmt.GetDate());
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processAccountTrailer</Name>
+				<Source><![CDATA[
+    private void processAccountTrailer(str _CurrentRecord)  //Ver3.3 item. Not implemented
+    {
+        gInAVer33Stmt = false;
+        //if the Statement was not in the collection, push the local statement onto the collection
+        if(gSKS_BR_InboundFile.findSKS_BR_InboundStmt(gSKS_BR_InboundStmt.GetAccount(), gSKS_BR_InboundStmt.GetNbr(), gSKS_BR_InboundStmt.GetDate()) == null)
+        {
+            gSKS_BR_InboundFile.PushStmt(gSKS_BR_InboundStmt);
+        }
+        gSKS_BR_InboundStmt = null;
+        
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setDesc</Name>
+				<Source><![CDATA[
+    protected str setDesc(str _CurrentRecord)
+    {
+        //PER 22848: this will be the description.  Comma separated, double quote wrapped list of these fields with no prefix.
+        this.appendBachoDesc(SKS_PP_StringFormats::strSub(_CurrentRecord,129,18));  //OTHER PARTY ACCOUNT
+        this.appendBachoDesc(SKS_PP_StringFormats::strSub(_CurrentRecord,108,20));  //OTHER PARTY NAME
+        this.appendBachoDesc(SKS_PP_StringFormats::strSub(_CurrentRecord,72,12));  //THIS PARTY REFERENCE
+        this.appendBachoDesc(SKS_PP_StringFormats::strSub(_CurrentRecord,84,12));  //THIS PARTY PARTICULARS
+        this.appendBachoDesc(SKS_PP_StringFormats::strSub(_CurrentRecord,96,12));  //THIS PARTY ANALYSIS
+        gSKS_BR_InboundTran.SetDesc(gBACHODesc);
+        return gBACHODesc;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processDetailRecord</Name>
+				<Source><![CDATA[
+    private void processDetailRecord(str _CurrentRecord)
+    {
+        str locBankRefNbr = SKS_PP_StringFormats::strSub(_CurrentRecord,72,12);
+        str locCustRefNbr = SKS_PP_StringFormats::strSub(_CurrentRecord,96,12);
+        str locImportTransType = SKS_PP_StringFormats::strSub(_CurrentRecord,21,2);
+        str locTransAmount = SKS_PP_StringFormats::strSub(_CurrentRecord,23,15);
+        real locAmount;    // declared here; used later.  Just be aware it exists for now.
+        str locTransDate = SKS_PP_StringFormats::strSub(gFileHeader,21,8); //NOTE: for v3.1, this comes from the FILE HEADER RECORD
+        str locValueDate = SKS_PP_StringFormats::strSub(_CurrentRecord,148,8);
+
+        
+     
+        gSKS_BR_InboundTran = new SKS_BR_InboundTran();
+        gSKS_BR_InboundTran.SetBankRefNbr(locBankRefNbr);
+        gSKS_BR_InboundTran.SetCustRefNbr(locCustRefNbr);
+        gSKS_BR_InboundTran.SetTranType(locImportTransType);
+        locAmount = str2Num(locTransAmount) / power(10,gCurrencyPrecision);
+        gSKS_BR_InboundTran.SetAmt(locAmount);
+        gSKS_BR_InboundTran.SetCrDtFlag(locImportTransType);
+        gSKS_BR_InboundTran.SetIsCredit((str2Int(locImportTransType) >= 50) ? true : false);//50 to 99 is credit 00 to 49 is debit
+        gSKS_BR_InboundTran.SetDate(gInAVer33Stmt ?  SKS_PP_StringFormats::strDateDDMMYYYY(gSKS_BR_InboundStmt.GetDate()): locTransDate, 123);
+        gSKS_BR_InboundTran.SetValueDate(locValueDate, 123);
+        this.setDesc(_CurrentRecord);
+        //gSKS_BR_InboundTran.AppendDesc("This Party Name: " + SKS_PP_StringFormats::strSub(_CurrentRecord,48,12));
+        //gSKS_BR_InboundTran.AppendDesc("This Party Analysis: " + SKS_PP_StringFormats::strSub(_CurrentRecord,96,12));
+        //Do not alter the order of these description fields.  They are orded in this way in accordance with 22848
+        
+
+        // Every trans will spawn a temporary statement, we will then 
+        //  check our collection of statements already cerated in this
+        // file and see if this already exists.  If the statement exists,
+        // it will be retreived and this trans will be appended;
+        // if the statement does NOT exist, the trans will be pushed
+        // onto the temporary statement and the temporary statement will be pushed into 
+        // the file's statement collection
+        if(!gInAVer33Stmt)
+        {
+            gSKS_BR_InboundStmt = new SKS_BR_InboundStmt();
+            gSKS_BR_InboundStmt.SetAccount(SKS_PP_StringFormats::strSub(_CurrentRecord,9,8));
+            gSKS_BR_InboundStmt.SetDate(SKS_PP_StringFormats::strSub(gFileHeader,21,8), 123);
+            gSKS_BR_InboundStmt.SetNbr(gThisFilesStatementNumber);
+            //if the statement is already in the collection, find it
+            if(gSKS_BR_InboundFile.findSKS_BR_InboundStmt(gSKS_BR_InboundStmt.GetAccount(), gSKS_BR_InboundStmt.GetNbr(), gSKS_BR_InboundStmt.GetDate()) != null)
+            {
+                gSKS_BR_InboundStmt = gSKS_BR_InboundFile.findSKS_BR_InboundStmt(gSKS_BR_InboundStmt.GetAccount(), gSKS_BR_InboundStmt.GetNbr(), gSKS_BR_InboundStmt.GetDate());
+            }
+        }
+        //Push the trans into the statement;
+        gSKS_BR_InboundStmt.PushTrans(gSKS_BR_InboundTran);
+        
+        if(!gInAVer33Stmt)
+        {
+            //if the Statement was not in the collection, push the local statement onto the collection
+            if(gSKS_BR_InboundFile.findSKS_BR_InboundStmt(gSKS_BR_InboundStmt.GetAccount(), gSKS_BR_InboundStmt.GetNbr(), gSKS_BR_InboundStmt.GetDate()) == null)
+            {
+                gSKS_BR_InboundFile.PushStmt(gSKS_BR_InboundStmt);
+            }
+            gSKS_BR_InboundStmt = null;
+        }
+        gSKS_BR_InboundTran = null;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVADeletePendingItemPriceService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>AVADeletePendingItemPriceService</c> is for deleting pending item prices 
+/// </summary>
+class AVADeletePendingItemPriceService extends SysOperationServiceBase
+{
+    public AVAFileReaderExcel   fileReader;
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    public void processOperation()
+    {
+        #OCCRetryCount
+
+        try
+        {
+            ttsbegin;
+            this.processFile();
+            ttscommit;
+        }
+        catch (Exception::CLRError)
+        {
+            Error("@AVAExtensions:DeletePendingItemPriceProcessIsCancelled");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch
+        {
+            ttsabort;
+            Error("@AVAExtensions:ExceptionCaught");
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVADeletePendingItemPriceService construct()
+    {
+        return new AVADeletePendingItemPriceService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>deletePendingItemPrices</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Delete pending item prices 
+    /// </summary>
+    public void deletePendingItemPrices()
+    {
+        InventItemPendingPriceV2Entity  inventItemPendingPriceV2Entity;
+        InventItemCostGroupRollupSim    inventItemCostGroupRollupSim;
+
+        delete_from inventItemPendingPriceV2Entity;
+        delete_from inventItemCostGroupRollupSim;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process file 
+    /// </summary>
+    public void processFile()
+    {
+        this.deletePendingItemPrices();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

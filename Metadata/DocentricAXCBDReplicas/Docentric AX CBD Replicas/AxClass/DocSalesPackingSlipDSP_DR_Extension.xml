@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocSalesPackingSlipDSP_DR_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of <c>DocSalesPackingSlipDSP</c> class.
+/// </summary>
+[ExtensionOf(classStr(DocSalesPackingSlipDSP))]
+final class DocSalesPackingSlipDSP_DR_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overriding report run settings in case of running CBD replicas to fill the missing custom-placeholders
+    /// </summary>
+    /// <param name="_reportRunContext">Report run context.</param>
+    /// <param name="_replaceStandardPlaceholders">Should be standard placeholders replaced.</param>
+    /// <returns> DocPlaceholderManager instance to enable replacing of custom placeholders, if the method is overridden.</returns>
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders)
+    {
+        if (_reportRunContext.isCbdDataSourceGenMode())
+        {
+            RecId preProcessedId = this.getPreProcessedId();
+            SalesPackingSlipHeaderTmp packingSlipHeader;
+            SrsReportPreProcessedDetails srsReportPreProcessedDetails;
+            
+            // Retrieve data from the pre-processed report RDP table using the srsReportPreProcessedDetails table.
+            select firstOnly packingSlipHeader
+                exists join CreatedTransactionId from srsReportPreProcessedDetails
+                where srsReportPreProcessedDetails.RecId == preProcessedId &&
+                      packingSlipHeader.CreatedTransactionId == srsReportPreProcessedDetails.CreatedTransactionId;
+            
+            // Set all placeholders.
+            placeholder_custRef = packingSlipHeader.CustomerRef;
+            placeholder_deliveryName = packingSlipHeader.DeliveryName;
+            placeholder_deliveryDate = packingSlipHeader.DeliveryDate;
+            placeholder_packingSlipId = packingSlipHeader.PackingSlipId;
+            placeholder_salesId = packingSlipHeader.SalesId;
+            placeholder_custAccount = packingSlipHeader.OrderAccount;
+            
+            salesTable = SalesTable::find(packingSlipHeader.SalesId);
+        }
+
+        DocPlaceholderManager placeholderManager = next overrideReportRunSettings(_reportRunContext, _replaceStandardPlaceholders);
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

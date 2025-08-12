@@ -1,0 +1,1628 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SysQueryForm_DC_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The class SysQueryForm_DC_Extension is an extension of the form class SysQueryForm.
+/// </summary>
+[ExtensionOf(classStr(SysQueryForm))]
+public final class SysQueryForm_DC_Extension
+{
+    private const int DocentricPackVersion1 = DocConstant::DocentricBasePackVersion + 1;
+
+    private Map dataSourceFieldsIdxMap_DC = new Map(Types::Integer, Types::Integer);  // Map[Data source Unique ID, Tree item Idx of the field]
+    private Map dataSourceMethodsIdxMap_DC = new Map(Types::Integer, Types::Integer);  // Map[Data source Unique ID, Tree item Idx of the method]
+    private boolean dataSourceShowDetails_DC = false;
+    private boolean querySaveSucceed_DC = false;
+
+    // Used for export/import the query
+    private const int DocQueryPackVersion1 = 1;
+    #localmacro.docQueryCurrentList
+        version,
+        packedQuery,
+        packedQueryName,
+        packedQueryCheckSum,
+        packedOrigQueryName,
+        packedOrigQueryCheckSum
+    #endmacro
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getClientSysQueryEdit_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets an instance of the client SysQueryEdit object.
+    /// </summary>
+    /// <returns>An instance of the SysQueryEdit object</returns>
+    public SysQueryEdit getClientSysQueryEdit_DC()
+    {
+        return clientSysQueryEdit;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getQuerySaveSucceed_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the flag indicating whether the query was saved successfully.
+    /// </summary>
+    /// <returns>True if the query was saved successfully; otherwise false</returns>
+    public boolean getQuerySaveSucceed_DC()
+    {
+        return querySaveSucceed_DC;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>queryImport_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Imports the query from the specified query file.
+    /// </summary>
+    /// <param name = "_formRun">An instance of the FormRun object</param>
+    public void queryImport_DC(FormRun _formRun)
+    {
+        container packedQuery = conNull();
+        str packedQueryName = '';
+        str packedQueryCheckSum = '';
+        str packedOrigQueryName = '';
+        str packedOrigQueryCheckSum = '';
+
+        // Unpacks the packed container to the packed query variables.
+        // - _docQueryPack - packed container
+        // Returns true if the unpack was successful, false otherwise.
+        boolean docQueryUnpack(container _docQueryPack)
+        {
+            boolean res;
+
+            Version version = RunBase::getVersion(_docQueryPack);
+            switch (version)
+            {
+                case DocQueryPackVersion1:
+                    [#docQueryCurrentList] = _docQueryPack;
+                    res = true;
+                    break;
+                default:
+                    res = false;
+            }
+            return res;
+        }
+
+        // Validates the packed query variables.
+        void docQueryValidate()
+        {
+            if (packedQueryCheckSum != this.computeContainerChecksum_DC(packedQuery))
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX5:SysQueryImportQueryCheckSumError", packedQueryName), false, '', true);
+            }
+            if (packedOrigQueryCheckSum != this.computeContainerChecksum_DC(clientSysQueryEdit.origQueryPack()))
+            {
+                Query origQuery = Query::deserializeFromContainer(clientSysQueryEdit.origQueryPack());
+                str origQueryName = origQuery.name() != '' ? origQuery.name() : origQuery.dataSourceNo(1).name();
+
+                DocGlobalHelper::handleError(strFmt("@DocentricAX5:SysQueryImportOrigQueryCheckSumError", packedQueryName, packedOrigQueryName, origQueryName), false, '', true);
+            }
+        }
+
+        // Check the caller
+        if (!_formRun || _formRun.name() != formStr(SysQueryForm))
+        {
+            return;
+        }
+
+        // Warn the user that the imported query will replace the current selected query
+        if (!Box::yesNo("@DocentricAX5:SysQueryImportWarning", DialogButton::No))
+        {
+            return;
+        }
+
+        // Upload the query file selected by the user
+        FileUploadTemporaryStorageResult result = File::GetFileFromUser(classStr(DocFileUploadTemporaryDqueryFilesStorageStrategy));
+
+        str errMsg = "@DocentricAX5:SysQueryImportFailed";
+        // Check whether the upload was successful
+        if (result && result.getUploadStatus())
+        {
+            try
+            {
+                // Save the uploaded file in the binary object
+                Binary binary = Binary::constructFromMemoryStream(result.openResult());
+                
+                // Load the binary data to an instance of the BinData object
+                BinData binData = new BinData();
+                binData.setBinaryData(binary);
+
+                // Get the packed query container from the blob data
+                container docQueryPack = ContainerClass::blob2Container(binData.getData());
+                if (docQueryPack == conNull())
+                {
+                    DocGlobalHelper::handleError("@DocentricAX5:SysQueryImportQueryFileCorruptedError", false, '', true);
+                }
+                
+                // Unpack the packed query container
+                if (!docQueryUnpack(docQueryPack))
+                {
+                    DocGlobalHelper::handleError("@DocentricAX5:SysQueryImportQueryFileCorruptedError", false, '', true);
+                }
+
+                // Validate the imported query
+                docQueryValidate();
+                
+                // Replace the current selected query with the imported query and refresh the form
+                str loadedQueryNameCur = loadedQueryName;
+                savedQueriesMap.insert(loadedQueryNameCur, packedQuery);
+                loadedQueryName = '';
+                _formRun.queryLoad(loadedQueryNameCur);
+
+                DocGlobalHelper::handleInfo("@DocentricAX5:SysQueryImportSucceeded");
+            }
+            catch (Exception::CLRError)
+            {
+                DocGlobalHelper::handleClrError('', errMsg);
+            }
+            catch
+            {
+                DocGlobalHelper::handleError(errMsg);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>queryExport_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Exports the current query to the query file.
+    /// </summary>
+    /// <param name = "_formRun">An instance of the FormRun object</param>
+    public void queryExport_DC(FormRun _formRun)
+    {
+        SysQuery query;
+
+        // Packs the query to the packed query container.
+        container docQueryPack()
+        {
+            int version = DocQueryPackVersion1;
+            container packedQuery = savedQueriesMap.lookup(loadedQueryName);
+            str packedQueryName = query.name() != '' ? query.name() : query.dataSourceNo(1).name();
+            str packedQueryCheckSum = this.computeContainerChecksum_DC(packedQuery);
+
+            Query origQuery = Query::deserializeFromContainer(clientSysQueryEdit.origQueryPack());
+            str packedOrigQueryName = origQuery.name() != '' ? origQuery.name() : origQuery.dataSourceNo(1).name();
+            str packedOrigQueryCheckSum = this.computeContainerChecksum_DC(clientSysQueryEdit.origQueryPack());
+
+            return [#docQueryCurrentList];
+        }
+
+        // Check the caller
+        if (!_formRun || _formRun.name() != formStr(SysQueryForm))
+        {
+            return;
+        }
+
+        // Get the modified query
+        query = new SysQuery(_formRun.userModifiedQuery_DC());
+
+        FormComboBoxControl savedQueriesBox = _formRun.design().controlName(formControlStr(SysQueryForm, SavedQueriesBox));
+        loadedQueryName = savedQueriesBox.getText(savedQueriesBox.selection());
+
+        // Check if the current query exists in the map
+        if (!savedQueriesMap.exists(loadedQueryName))
+        {
+            return;
+        }
+
+        // Prepare the packed query container for export
+        ContainerClass containerClass = new ContainerClass(docQueryPack());
+        BinData binData = new BinData();
+        binData.setData(containerClass.toBlob());
+
+        using (System.IO.MemoryStream docQueryMemoryStream = Binary::constructFromContainer(binData.getData()).getMemoryStream())
+        {
+            if (docQueryMemoryStream != null)
+            {
+                // Set the filename for the exported query file
+                str queryName = query.name() != '' ? query.name() : query.dataSourceNo(1).name();
+                str destFileName = strFmt('%1_%2.%3', queryName, System.DateTime::Now.ToString('yyyy-MM-dd HH-mm-ss'), DocConstantFile::DocentricQueryExt);
+                
+                // Send the query file to the user
+                DocFileMngHelper::sendFileToUser(docQueryMemoryStream, destFileName, DocConstantFile::DocentricQueryExt, '', '', '', true, true);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>computeContainerChecksum_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calculates the checksum of the specified container.
+    /// </summary>
+    /// <param name = "_container">Container</param>
+    /// <returns>String representing the calculated checksum</returns>
+    private str computeContainerChecksum_DC(container _container)
+    {
+        // Create an instance of the ContainerClass object for the specified container
+        ContainerClass containerClass = new ContainerClass(_container);
+
+        // Load the container content to an instance of the BinData object
+        BinData binData = new BinData();
+        binData.setData(containerClass.toBlob());
+
+        // We have to recreate the container from the BinData object instance because the container 
+        // is compressed when it is written to the BinData object instance, which causes a different 
+        // checksum calculation of the content of the same container.
+        _container = ContainerClass::blob2Container(binData.getData());
+        containerClass = new ContainerClass(_container);
+        binData.setData(containerClass.toBlob());
+
+        // Calculate a checksum of the container content
+        return DocGlobalHelper::computeChecksum(binData.base64Encode(), DocChecksumAlgorithmAX::SHA256);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>queryLoad</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Loads the saved query from the map into the SysQuery form.
+    /// </summary>
+    /// <param name = "_name">Name of the query</param>
+    public void queryLoad(LabelType _name)
+    {
+        str loadedQueryNameCur = loadedQueryName;
+
+        // Check whether the Docentric extension is enabled
+        if (clientSysQueryEdit.getDocentricExtensionEnabled_DC())
+        {
+            if (_name != loadedQueryNameCur && savedQueriesMap.exists(_name))
+            {
+                // Reset the current query before loading the saved query
+                clientSysQueryEdit = SysQueryEdit::create(sysQueryEdit.reset());
+            }
+        }
+
+        next queryLoad(_name);
+
+        // Check whether the Docentric extension is enabled
+        if (clientSysQueryEdit.getDocentricExtensionEnabled_DC())
+        {
+            if (_name != loadedQueryNameCur && savedQueriesMap.exists(_name))
+            {
+                this.unpackSavedQueryInternal_DC(savedQueriesMap.lookup(_name));
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>querySave</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Saves the current query in the map of saved queries.
+    /// </summary>
+    /// <param name = "_name">Name of the saved query</param>
+    /// <param name = "_validate">Should the saving of the query be confirmed</param>
+    public void querySave(LabelType _name, boolean _validate)
+    {
+        str name = strLRTrim(_name);
+        str packedSavedQueryCurCheckSum;
+        container packedSavedQueryExtCur;
+        boolean packedSavedQueryExtCurExists;
+
+        // Check whether the Docentric extension is enabled
+        if (clientSysQueryEdit.getDocentricExtensionEnabled_DC())
+        {
+            // In the base method, the user has the option to decide whether or not to overwrite the
+            // query if the saved query already exists and the _validate parameter is set to true,
+            // but their decision is not accessible in this extension method.
+            // Therefore, before calling the base method, we need to remember the state of the current
+            // packed saved query container and then compare it with the state of possibly changed
+            // packed saved query container.
+            if (savedQueriesMap.exists(name))
+            {
+                // Get the current packed saved query container
+                container packedSavedQueryCur = savedQueriesMap.lookup(name);
+                // Get the packed Docentric extension container from the packed saved query container
+                packedSavedQueryExtCur = SysPackExtensions::findExtension(packedSavedQueryCur, classStr(SysQueryForm_DC_Extension));
+                packedSavedQueryExtCurExists = packedSavedQueryExtCur != conNull();
+                if (_validate)
+                {
+                    // Calculate the checksum of the current packed saved query container
+                    packedSavedQueryCurCheckSum = DocGlobalHelper::computeChecksum(con2base64str(packedSavedQueryCur));
+                }
+            }
+        }
+
+        // Call the base method
+        next querySave(_name, _validate);
+
+        // Check whether the Docentric extension is enabled
+        if (clientSysQueryEdit.getDocentricExtensionEnabled_DC())
+        {
+            if (savedQueriesMap.exists(name))
+            {
+                // Get the packed saved query container that can be modified in the base method.
+                // If this is the case, the container does not contain the packed Docentric extension container.
+                container packedSavedQueryNew = savedQueriesMap.lookup(name);
+                // Get the flag that indicates whether the packed Docentric extension container exists in the packed saved query container.
+                boolean packedSavedQueryExtNewExists = SysPackExtensions::findExtension(packedSavedQueryNew, classStr(SysQueryForm_DC_Extension)) != conNull();
+                // If the packed saved query container has changed and it contained the packed Docentric extension container
+                // before the base method was called, add this packed Docentric extension container to the packed saved query container.
+                if (packedSavedQueryExtCurExists && !packedSavedQueryExtNewExists)
+                {
+                    packedSavedQueryNew = SysPackExtensions::appendExtension(packedSavedQueryNew, classStr(SysQueryForm_DC_Extension), packedSavedQueryExtCur);
+                }
+
+                // Check that the packed saved query container has not been changed after the base method was called.
+                // This can only happen if the _validate parameter is set to true and the user cancels the overwriting of the saved query.
+                if (_validate
+                    && packedSavedQueryCurCheckSum == DocGlobalHelper::computeChecksum(con2base64str(packedSavedQueryNew))
+                    && (!packedSavedQueryExtCurExists || packedSavedQueryExtNewExists))
+                {
+                    // Set the flag that the query was not saved
+                    querySaveSucceed_DC = false;
+                    return;
+                }
+
+                // Retrieve the packed saved query container
+                packedSavedQueryNew = savedQueriesMap.lookup(name);
+                // Add the packed Docentric extension container to the packed query container
+                packedSavedQueryNew = SysPackExtensions::appendExtension(packedSavedQueryNew, classStr(SysQueryForm_DC_Extension), this.packSavedQueryInternal_DC());
+                // Update the map with the updated packed saved query container
+                savedQueriesMap.insert(name, packedSavedQueryNew);
+
+                // Set the flag that the query was saved successfully
+                querySaveSucceed_DC = true;
+            }
+
+            // Update the UniqueId value in the packed saved query container for data sources with UniqueId that
+            // do not follow consecutive numbering without gaps. The gaps can occur when packing the query with
+            // disabled data sources, skipping these data sources.
+            if (savedQueriesMap.exists(name))
+            {
+                // Get the packed query container for the specified saved query name
+                container packedSavedQuery = savedQueriesMap.lookup(_name);
+                // Update the UniqueId value in the packed query container for data sources 
+                // with UniqueId that do not follow consecutive numbering without gaps.
+                clientSysQueryEdit.setDataSourceUniqueIdMap_DC(clientSysQueryEdit.recalculateDataSourceUniqueId_DC());
+                packedSavedQuery = clientSysQueryEdit.updateDataSourceUniqueIdInPackedQuery_DC(packedSavedQuery);
+                // Update the map with the updated packed saved query container
+                savedQueriesMap.insert(name, packedSavedQuery);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>queryUpdate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the query.
+    /// </summary>
+    public void queryUpdate()
+    {
+        // Check whether the Docentric extension is enabled
+        if (clientSysQueryEdit.getDocentricExtensionEnabled_DC())
+        {
+            sysQueryEdit.setDataSourceUniqueIdMap_DC(clientSysQueryEdit.recalculateDataSourceUniqueId_DC());
+            sysQueryEdit.parmTableMethodsSelected_DC(clientSysQueryEdit.parmTableMethodsSelected_DC());
+        }
+        
+        // Call the base method
+        next queryUpdate();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>queryBuild</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds the query from the specified settings.
+    /// </summary>
+    /// <param name = "_rangeCommon">The Range (TmpSysQuery) table buffer</param>
+    /// <param name = "_sortingCommon">The Sorting (TmpSysQuery) table buffer</param>
+    /// <param name = "_companyRangeCommon">The TmpSysQueryCompanyRange table buffer</param>
+    /// <param name = "_validTimeRangesCommon">The TmpSysQueryValidTimeRange table buffer</param>
+    /// <param name = "_groupByCommon">The GroupBy (TmpSysQuery) table buffer</param>
+    /// <param name = "_aggregateCommon">The Aggregate (TmpSysQuery) table buffer</param>
+    /// <param name = "_havingCommon">The Having (TmpSysQuery) table buffer</param>
+    public void queryBuild(
+        Common _rangeCommon,
+        Common _sortingCommon,
+        Common _companyRangeCommon,
+        Common _validTimeRangesCommon,
+        Common _groupByCommon,
+        Common _aggregateCommon,
+        Common _havingCommon)
+    {
+        Map selectedFieldMap = new Map(Types::Integer, Types::Container);  // Map[Data source Unique ID, [Dynamic field indicator, packed Set[Field ID]]]
+
+        // Fills the map with selected fields from the current query
+        this.queryBuildPre_DC(selectedFieldMap);
+
+        // Call the base method
+        next queryBuild(_rangeCommon, _sortingCommon, _companyRangeCommon, _validTimeRangesCommon, _groupByCommon, _aggregateCommon, _havingCommon);
+
+        // Update the current query depending on the presence of the aggregate or group by fields
+        this.queryBuildPost_DC(selectedFieldMap);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>queryBuildPre_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Fills the map with the selected fields from the current query. 
+    /// This method is executed before the call of the queryBuild base method.
+    /// </summary>
+    /// <param name = "_selectedFieldMap">Map object with selected fields: Map[Data source Unique ID, [Dynamic field indicator, packed Set[Field ID]]]</param>
+    private void queryBuildPre_DC(Map _selectedFieldMap)
+    {
+        // Check whether the Docentric extension is enabled and whether aggregates are shown
+        if (!clientSysQueryEdit.getDocentricExtensionEnabled_DC() || !clientSysQueryEdit.showAggregate())
+        {
+            return;
+        }
+
+        // We need to store the selected fields for each data source in the map so that we can restore them 
+        // if necessary after executing the queryBuild base method. In this method, the queryBuildAggregate 
+        // method is called, which deletes all selected fields before adding the aggregate fields defined 
+        // in the aggregate table buffer to the data sources. This is fine, but the problem is that this also 
+        // happens if there is only one "empty" record in the aggregate table buffer (all fields are empty 
+        // except the RecId field). In this case we have to restore all selected fields.
+
+        // Get the list of selected fields for each data source and add them to the map
+        int dataSourceCount = this.query().dataSourceCount();
+        for (int i = 1; i <= dataSourceCount; i++)
+        {
+            QueryBuildDataSource qbDataSource = this.query().dataSourceNo(i);
+            Object qbDataSourceObject = qbDataSource;
+
+            boolean dynamicFields;
+            Set fieldSet = new Set(Types::Int64);  // Set[Field ID]
+
+            QueryBuildFieldList qbFieldList = qbDataSource.fields();
+            if (qbFieldList != null && qbFieldList.fieldCount() > 0)
+            {
+                dynamicFields = qbFieldList.dynamic();
+                for (int j = 1; j <= qbFieldList.fieldCount(); j++)
+                {
+                    SelectionField fieldType = qbFieldList.fieldKind(j);
+                    // Exclude aggregate fields
+                    if (fieldType == SelectionField::Database || fieldType == SelectionField::ComputedColumn)
+                    {
+                        FieldId fieldId = qbFieldList.field(j);
+                        // Exclude group by fields
+                        if (!qbDataSourceObject.isGroupedByField(fieldId))
+                        {
+                            fieldSet.add(fieldId);
+                        }
+                    }
+                }
+            }
+            _selectedFieldMap.insert(qbDataSource.uniqueId(), [dynamicFields, fieldSet.pack()]);
+
+            // We must manually set the dynamic property to No, as the clearFieldList method, which 
+            // is called later in the clearAggregateFields method, does not reset this property and 
+            // the data source therefore still contains the selected fields.
+            qbFieldList.dynamic(QueryFieldListDynamic::No);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>queryBuildPost_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the current query depending on the presence of the aggregate or group by fields.
+    /// This method is executed after the call of the queryBuild base method.
+    /// </summary>
+    /// <param name = "_selectedFieldMap">Map object with selected fields: Map[Data source unique ID, [Dynamic field indicator, packed Set[Field ID]]]</param>
+    private void queryBuildPost_DC(Map _selectedFieldMap)
+    {
+        // Check whether the Docentric extension is enabled and whether aggregates are shown
+        if (!clientSysQueryEdit.getDocentricExtensionEnabled_DC() || !clientSysQueryEdit.showAggregate())
+        {
+            return;
+        }
+
+        int dataSourceCount = this.query().dataSourceCount();
+
+        // Get the count of aggregate fields
+        int aggregateFieldCnt = 0;
+        for (int i = 1; i <= dataSourceCount; i++)
+        {
+            QueryBuildDataSource qbDataSource = this.query().dataSourceNo(i);
+            QueryBuildFieldList qbFieldList = qbDataSource.fields();
+            if (qbFieldList != null)
+            {
+                for (int j = 1; j <= qbFieldList.fieldCount(); j++)
+                {
+                    SelectionField fieldType = qbFieldList.fieldKind(j);
+                    if (fieldType == SelectionField::Database || fieldType == SelectionField::ComputedColumn)
+                    {
+                        continue;
+                    }
+                    aggregateFieldCnt++;
+                }
+            }
+        }
+
+        // Add the group by fields to the data sources field list
+        int groupByFieldCnt = this.query().groupByFieldCount();
+        for (int i = 1; i <= groupByFieldCnt; i++)
+        {
+            QueryGroupByField groupByField = this.query().groupByField(i);
+            QueryBuildDataSource qbDataSource = groupByField.dataSource();
+
+            qbDataSource.addSelectionField(groupByField.fieldID());
+        }
+
+        // Check if aggregate or group by fields exist
+        if (aggregateFieldCnt || groupByFieldCnt)
+        {
+            // If fields exist, remove the selected methods from the data sources
+            clientSysQueryEdit.parmTableMethodsSelected_DC(new Map(Types::String, Types::Class));
+        }
+        else
+        {
+            // If fields not exist, restore the selected fields from the map that was created 
+            // before the queryBuild base method was executed
+            for (int i = 1; i <= dataSourceCount; i++)
+            {
+                QueryBuildDataSource qbDataSource = this.query().dataSourceNo(i);
+                if (qbDataSource.enabled() && _selectedFieldMap.exists(qbDataSource.uniqueId()))
+                {
+                    container fieldSetCnt = _selectedFieldMap.lookup(qbDataSource.uniqueId());
+                    if (fieldSetCnt == conNull())
+                    {
+                        continue;
+                    }
+
+                    boolean dynamicFields = conPeek(fieldSetCnt, 1);
+                    if (dynamicFields)
+                    {
+                        qbDataSource.fields().dynamic(dynamicFields);
+                        continue;
+                    }
+
+                    Set fieldSet = Set::create(conPeek(fieldSetCnt, 2));
+                    SetEnumerator fieldSetEnum = fieldSet.getEnumerator();
+                    while (fieldSetEnum.moveNext())
+                    {
+                        FieldId fieldId = fieldSetEnum.current();
+                        if (!this.selectionFieldExists_DC(qbDataSource, fieldId))
+                        {
+                            qbDataSource.addSelectionField(fieldId);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildDataSourceTree</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds the data source tree view.
+    /// </summary>
+    /// <param name = "_formTreeControl">An instance of the FormTreeControl object</param>
+    public void buildDataSourceTree(FormTreeControl _formTreeControl)
+    {
+        // Call the base method
+        next buildDataSourceTree(_formTreeControl);
+
+        // Check whether the Docentric extension is enabled
+        if (!clientSysQueryEdit.getDocentricExtensionEnabled_DC())
+        {
+            return;
+        }
+
+        // Loop through all data sources in the specified query and update the data source tree view
+        int dataSourceCnt = this.query().dataSourceCount();
+        for (int i = 1; i <= dataSourceCnt; i++)
+        {
+            QueryBuildDataSource qbDataSource = this.query().dataSourceNo(i);
+
+            if (dataSourceIdxMap.exists(qbDataSource.uniqueId()))
+            {
+                TreeItemIdx idx = dataSourceIdxMap.lookup(qbDataSource.uniqueId());
+                FormTreeItem formTreeItem = _formTreeControl.getItem(idx);
+                if (formTreeItem != null)
+                {
+                    // Update the existing tree item for the specified data source
+                    str treeItemName = this.createTreeItemName_DC(formTreeItem.data());
+                    if (treeItemName)
+                    {
+                        formTreeItem.text(treeItemName);
+                    }
+                    formTreeItem.stateBold(true);
+                    _formTreeControl.setItem(formTreeItem);
+
+                    // Add the fields and methods to the data source tree view for the specified data source
+                    this.buildDataSourceTreeChildFieldsAndMethods_DC(_formTreeControl, qbDataSource);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateOnDelete</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the SysQueryForm form after the specified data source is removed (disabled) from the query.
+    /// </summary>
+    /// <param name = "_formTreeControl">An instance of the FormTreeControl object</param>
+    /// <param name = "_queryBuildDataSource">An instance of removed (disabled) data source</param>
+    /// <param name = "_tmpRange">The Range (TmpSysQuery) table buffer</param>
+    /// <param name = "_tmpSorting">The Sorting (TmpSysQuery) table buffer</param>
+    /// <param name = "_tmpCompanyRanges">The TmpSysQueryCompanyRange table buffer</param>
+    /// <param name = "_tmpValidTimeRange">The TmpSysQueryValidTimeRange table buffer</param>
+    /// <param name = "_tmpGroupBy">The GroupBy (TmpSysQuery) table buffer</param>
+    /// <param name = "_tmpAggregate">The Aggregate (TmpSysQuery) table buffer</param>
+    /// <param name = "_tmpHaving">The Having (TmpSysQuery) table buffer</param>
+    public void updateOnDelete(
+        FormTreeControl _formTreeControl,
+        QueryBuildDataSource _queryBuildDataSource,
+        TmpSysQuery _tmpRange,
+        TmpSysQuery _tmpSorting,
+        TmpSysQueryCompanyRange _tmpCompanyRanges,
+        TmpSysQueryValidTimeRange _tmpValidTimeRange,
+        TmpSysQuery _tmpGroupBy,
+        TmpSysQuery _tmpAggregate,
+        TmpSysQuery _tmpHaving)
+    {
+        // Call the base method
+        next updateOnDelete(_formTreeControl,
+                            _queryBuildDataSource,
+                            _tmpRange,
+                            _tmpSorting,
+                            _tmpCompanyRanges,
+                            _tmpValidTimeRange,
+                            _tmpGroupBy,
+                            _tmpAggregate,
+                            _tmpHaving);
+
+        // Refresh the data in the form data sources
+        this.dataSourceResearch_DC(_tmpRange);
+        this.dataSourceResearch_DC(_tmpSorting);
+        this.dataSourceResearch_DC(_tmpCompanyRanges);
+        this.dataSourceResearch_DC(_tmpValidTimeRange);
+        this.dataSourceResearch_DC(_tmpGroupBy);
+        this.dataSourceResearch_DC(_tmpAggregate);
+        this.dataSourceResearch_DC(_tmpHaving);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>fieldInsertRange</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Inserts the range to the TmpSysQuery table buffer.
+    /// </summary>
+    /// <param name = "_common">The TmpSysQuery table buffer</param>
+    /// <param name = "_dataSourceUniqueId">Data source unique ID</param>
+    /// <param name = "_tableLabel">Data source table label</param>
+    /// <param name = "_tableId">Data source table ID</param>
+    /// <param name = "_prefixId">Data source table ID</param>
+    /// <param name = "_fieldId">Field ID</param>
+    /// <param name = "_tmpcompanyRange">The TmpSysQueryCompanyRange table buffer</param>
+    /// <param name = "_range">The range value</param>
+    /// <param name = "_rangeStatus">The range status</param>
+    /// <param name = "_restrictedUnionStatus">The restricted range status</param>
+    /// <param name = "_fieldLabel">Field label</param>
+    /// <param name = "_isQueryFilter">Is the range a query filter</param>
+    /// <param name = "_isVisible">Is the range visible</param>
+    /// <param name = "_isSurrogateFKReplacement">Is the range a surrogate foreign key replacement</param>
+    /// <param name = "_relativeFieldBinding">Packed relative field binding</param>
+    /// <param name = "_relativeRecIdFieldBinding">Packed relative RecID field binding</param>
+    /// <param name = "_isFilterExplicitlyAdded">Is the range added manually</param>
+    /// <param name = "_doesRangeBelongToCompositeQuery">Does the range belong to the composite query</param>
+    /// <param name = "_sortingNo">Sorting number</param>
+    /// <returns>Container with packed range</returns>
+    public container fieldInsertRange(
+        TmpSysQuery _common,
+        int _dataSourceUniqueId,
+        LabelType _tableLabel,
+        TableId _tableId,
+        TableId _prefixId,
+        FieldId _fieldId,
+        TmpSysQueryCompanyRange _tmpcompanyRange,
+        Str4095 _range,
+        RangeStatus _rangeStatus,
+        RangeStatus _restrictedUnionStatus,
+        LabelType _fieldLabel,
+        NoYes _isQueryFilter,
+        NoYes _isVisible,
+        NoYes _isSurrogateFKReplacement,
+        container _relativeFieldBinding,
+        container _relativeRecIdFieldBinding,
+        NoYes _isFilterExplicitlyAdded,
+        boolean _doesRangeBelongToCompositeQuery,
+        int _sortingNo
+        )
+    {
+        // Check if the field used for query range is based on enum field
+        SysDictField sysDictField = new SysDictField(_prefixId, _fieldId);
+        if (sysDictField.baseType() == Types::Enum)
+        {
+            // The _range parameter should always contain the enum label.
+            // If the range is added from the Field fixed or the Related field fixed table relation,
+            // the _range parameter contains the enum value and not the expected enum label. To display 
+            // the range value correctly in the form, we need to convert the enum value to the enum label.
+            int rangeValue;
+            if (System.Int32::TryParse(_range, byref rangeValue))
+            {
+                SysDictEnum sysDictEnum = new SysDictEnum(sysDictField.enumId());
+                _range = sysDictEnum.value2Label(rangeValue);
+            }
+        }
+
+        // Call the base method
+        container pack = next fieldInsertRange(_common,
+                                               _dataSourceUniqueId,
+                                               _tableLabel,
+                                               _tableId,
+                                               _prefixId,
+                                               _fieldId,
+                                               _tmpcompanyRange,
+                                               _range,
+                                               _rangeStatus,
+                                               _restrictedUnionStatus,
+                                               _fieldLabel,
+                                               _isQueryFilter,
+                                               _isVisible,
+                                               _isSurrogateFKReplacement,
+                                               _relativeFieldBinding,
+                                               _relativeRecIdFieldBinding,
+                                               _isFilterExplicitlyAdded,
+                                               _doesRangeBelongToCompositeQuery,
+                                               _sortingNo);
+
+        return pack;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dataSourceResearch_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Refreshes the data in the specified form data source.
+    /// </summary>
+    /// <param name = "_common">A data source to refresh</param>
+    private void dataSourceResearch_DC(Common _common)
+    {
+        FormDataSource common_ds = FormDataUtil::getFormDataSource(_common);
+        if (common_ds)
+        {
+            common_ds.research();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addSelectedRelation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds the selected table relation to the form tree view.
+    /// </summary>
+    /// <param name = "_formTreeControl">An instance of the FormTreeControl object</param>
+    /// <param name = "_formTreeItem">An instance of the FormTreeItem object</param>
+    /// <param name = "_tmpAddDataSource">The TmpSysQueryAddDataSource table buffer</param>
+    /// <param name = "_tmpRange">The Range (TmpSysQuery) table buffer</param>
+    /// <param name = "_tmpSorting">The Sorting (TmpSysQuery) table buffer</param>
+    /// <param name = "_tmpCompanyRanges">The TmpSysQueryCompanyRange table buffer</param>
+    /// <param name = "_tmpValidTimeRange">The TmpSysQueryValidTimeRange table buffer</param>
+    /// <param name = "_tmpGroupBy">The GroupBy (TmpSysQuery) table buffer</param>
+    /// <param name = "_tmpAggregate">The Aggregate (TmpSysQuery) table buffer</param>
+    /// <param name = "_tmpHaving">The Having (TmpSysQuery) table buffer</param>
+    public void addSelectedRelation(
+        FormTreeControl _formTreeControl,
+        FormTreeItem _formTreeItem,
+        TmpSysQueryAddDataSource _tmpAddDataSource,
+        TmpSysQuery _tmpRange,
+        TmpSysQuery _tmpSorting,
+        TmpSysQueryCompanyRange _tmpCompanyRanges,
+        TmpSysQueryValidTimeRange _tmpValidTimeRange,
+        TmpSysQuery _tmpGroupBy,
+        TmpSysQuery _tmpAggregate,
+        TmpSysQuery _tmpHaving)
+    {
+        // Call the base method
+        next addSelectedRelation(_formTreeControl,
+                                 _formTreeItem,
+                                 _tmpAddDataSource,
+                                 _tmpRange,
+                                 _tmpSorting,
+                                 _tmpCompanyRanges,
+                                 _tmpValidTimeRange,
+                                 _tmpGroupBy,
+                                 _tmpAggregate,
+                                 _tmpHaving);
+
+        // Check whether the Docentric extension is enabled
+        if (!clientSysQueryEdit.getDocentricExtensionEnabled_DC())
+        {
+            return;
+        }
+
+        // Refresh the data in the form data sources
+        this.dataSourceResearch_DC(_tmpRange);
+
+        // Get the selected item in the data source tree view
+        TreeItemIdx idx = _formTreeControl.getFirstSelected();
+        FormTreeItem formTreeItem = _formTreeControl.getItem(idx);
+        if (formTreeItem != null)
+        {
+            // Get the query data source from the selected tree item
+            QueryBuildDataSource qbDataSource = this.query().dataSourceUniqueId(formTreeItem.data());
+            if (qbDataSource)
+            {
+                // Update the existing tree item for the specified data source
+                str treeItemName = this.createTreeItemName_DC(formTreeItem.data());
+                if (treeItemName)
+                {
+                    formTreeItem.text(treeItemName);
+                }
+                formTreeItem.stateBold(true);
+                _formTreeControl.setItem(formTreeItem);
+
+                // Clear the field list for the specified data source if any aggregate or group by field is defined
+                if (this.hasAggregateFields_DC(_formTreeControl.formRun()))
+                {
+                    QueryBuildFieldList qbFieldList = qbDataSource.fields();
+                    if (qbFieldList != null)
+                    {
+                        qbFieldList.dynamic(QueryFieldListDynamic::No);
+                        qbFieldList.clearFieldList();
+                    }
+                }
+
+                // Add the fields and methods to the data source tree view for the specified data source
+                this.buildDataSourceTreeChildFieldsAndMethods_DC(_formTreeControl, qbDataSource);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildDataSourceTreeChildFieldsAndMethods_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds the data source tree by adding the child nodes for fields and methods for the selected data source.
+    /// </summary>
+    /// <param name = "_formTreeControl">An instance of the FormTreeControl object</param>
+    /// <param name = "_qbDataSource">An instance of the QueryBuildDataSource object</param>
+    public void buildDataSourceTreeChildFieldsAndMethods_DC(FormTreeControl _formTreeControl, QueryBuildDataSource _qbDataSource)
+    {
+        // Check whether the Docentric extension is enabled
+        if (!clientSysQueryEdit.getDocentricExtensionEnabled_DC())
+        {
+            return;
+        }
+
+        // Check whether the table methods can be displayed in the data source tree view
+        if (clientSysQueryEdit.getTableMethodsParam_DC() != DocSysQueryFormTableMethodsParam::None)
+        {
+            // Add child node for methods for the selected data source
+            this.buildDataSourceTreeChildMethods_DC(_formTreeControl, _qbDataSource);
+        }
+
+        // Check whether the table fields can be displayed in the data source tree view
+        if (clientSysQueryEdit.getTableFieldsParam_DC() != DocSysQueryFormTableFieldsParam::None)
+        {
+            // Add child node for fields for the selected data source
+            this.buildDataSourceTreeChildFields_DC(_formTreeControl, _qbDataSource);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildDataSourceTreeChildFields_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds the data source tree by adding the child node for fields for the selected data source.
+    /// </summary>
+    /// <param name = "_formTreeControl">An instance of the FormTreeControl object</param>
+    /// <param name = "_qbDataSource">An instance of the QueryBuildDataSource object</param>
+    private void buildDataSourceTreeChildFields_DC(FormTreeControl _formTreeControl, QueryBuildDataSource _qbDataSource)
+    {
+        ImageRes imageRes;
+
+        // Delete the Fields node under the data source node if the Fields node already exists
+        if (dataSourceFieldsIdxMap_DC.exists(_qbDataSource.uniqueId()))
+        {
+            _formTreeControl.delete(dataSourceFieldsIdxMap_DC.lookup(_qbDataSource.uniqueId()));
+        }
+
+        Object qbDataSourceObject = _qbDataSource;
+        TableId tableId = _qbDataSource.table();
+
+        // Get the selected fields for the selected data source
+        QueryBuildFieldList qbFieldList = _qbDataSource.fields();
+        
+        // Set the flag indicating whether the selected data source has selected fields
+        boolean hasFields = qbFieldList != null && qbFieldList.fieldCount() > 0
+                                && !(_qbDataSource.joinMode() == JoinMode::ExistsJoin || _qbDataSource.joinMode() == JoinMode::NoExistsJoin);
+
+        // Define metadata for a new form tree item
+        container dataContainer = [_qbDataSource.uniqueId(), tableId, 0, 0, false];
+
+        // Add the Fields node under the data source node
+        TreeItemIdx treeItemIdx = SysFormTreeControl::addTreeItem(_formTreeControl,
+                                                                  hasFields && qbFieldList.dynamic() ? strFmt('%1 (%2)', "@SYS36590", "@SYS53674") : "@SYS36590",
+                                                                  dataSourceIdxMap.lookup(_qbDataSource.uniqueId()),
+                                                                  dataContainer,
+                                                                  imageRes,
+                                                                  hasFields,
+                                                                  0,
+                                                                  FormTreeAdd::First);
+        dataSourceFieldsIdxMap_DC.insert(_qbDataSource.uniqueId(), treeItemIdx);
+
+        if (!hasFields)
+        {
+            return;
+        }
+
+        // Add the selected fields under the Fields node
+        for (int i = 1; i <= qbFieldList.fieldCount(); i++)
+        {
+            FieldId fieldId = qbFieldList.field(i);
+            SelectionField fieldType = qbFieldList.fieldKind(i);
+            boolean isGroupByField = qbDataSourceObject.isGroupedByField(fieldId);
+
+            // Define metadata for a new form tree item
+            dataContainer = [_qbDataSource.uniqueId(), tableId, fieldId, fieldType, isGroupByField];
+                
+            SysFormTreeControl::addTreeItem(_formTreeControl,
+                                            this.createTreeItemName_DC(dataContainer),
+                                            treeItemIdx,
+                                            dataContainer);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildDataSourceTreeChildMethods_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds the data source tree by adding the child node for methods for the selected data source.
+    /// </summary>
+    /// <param name = "_formTreeControl">An instance of the FormTreeControl object</param>
+    /// <param name = "_qbDataSource">An instance of the QueryBuildDataSource object</param>
+    private void buildDataSourceTreeChildMethods_DC(FormTreeControl _formTreeControl, QueryBuildDataSource _qbDataSource)
+    {
+        ImageRes imageRes;
+
+        // Delete the Methods node under the data source node if the Methods node already exists
+        if (dataSourceMethodsIdxMap_DC.exists(_qbDataSource.uniqueId()))
+        {
+            _formTreeControl.delete(dataSourceMethodsIdxMap_DC.lookup(_qbDataSource.uniqueId()));
+        }
+
+        TableId tableId = _qbDataSource.table();
+
+        Set methodSet;
+        // Get the selected methods for the selected data source
+        if (clientSysQueryEdit.parmTableMethodsSelected_DC().exists(_qbDataSource.name()))
+        {
+            methodSet = clientSysQueryEdit.parmTableMethodsSelected_DC().lookup(_qbDataSource.name());
+        }
+
+        // Set the flag indicating whether the selected data source has selected methods
+        boolean hasMethods = methodSet != null && methodSet.elements() > 0
+                                && !(_qbDataSource.joinMode() == JoinMode::ExistsJoin || _qbDataSource.joinMode() == JoinMode::NoExistsJoin);
+
+        // Define metadata for a new form tree item
+        container dataContainer = [_qbDataSource.uniqueId(), tableId, ''];
+
+        // Add the Methods node under the data source node
+        TreeItemIdx treeItemIdx = SysFormTreeControl::addTreeItem(_formTreeControl,
+                                                                  "@SYS25613",
+                                                                  dataSourceIdxMap.lookup(_qbDataSource.uniqueId()),
+                                                                  dataContainer,
+                                                                  imageRes,
+                                                                  hasMethods,
+                                                                  0,
+                                                                  FormTreeAdd::First);
+        dataSourceMethodsIdxMap_DC.insert(_qbDataSource.uniqueId(), treeItemIdx);
+
+        if (!hasMethods)
+        {
+            return;
+        }
+        
+        // Add the selected methods under the Methods node
+        SetEnumerator setEnumerator = methodSet.getEnumerator();
+        while (setEnumerator.moveNext())
+        {
+            MethodName methodName = setEnumerator.current();
+
+            // Define metadata for a new form tree item
+            dataContainer = [_qbDataSource.uniqueId(), tableId, methodName];
+
+            SysFormTreeControl::addTreeItem(_formTreeControl,
+                                            this.createTreeItemName_DC(dataContainer),
+                                            treeItemIdx,
+                                            dataContainer);
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>selectDataSourceFieldsAndMethods_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the DocSysTableFieldMethodSelector form and updates the Fields and Methods
+    /// nodes in the data source tree view control for the specified data source.
+    /// </summary>
+    /// <param name = "_formTreeControl">An instance of the FormTreeControl object</param>
+    public void selectDataSourceFieldsAndMethods_DC(FormTreeControl _formTreeControl)
+    {
+        // Get the selected tree item in the data source tree view
+        TreeItemIdx idx = _formTreeControl.getFirstSelected();
+        FormTreeItem formTreeItem = _formTreeControl.getItem(idx);
+
+        if (formTreeItem != null)
+        {
+            // Get the query data source from the selected tree item
+            QueryBuildDataSource qbDataSource = this.query().dataSourceUniqueId(formTreeItem.data());
+            if (qbDataSource)
+            {
+                TableId tableId = qbDataSource.table();
+
+                // Get the list of selected methods
+                Set methodSet;
+                if (clientSysQueryEdit.parmTableMethodsSelected_DC().exists(qbDataSource.name()))
+                {
+                    methodSet = clientSysQueryEdit.parmTableMethodsSelected_DC().lookup(qbDataSource.name());
+                }
+
+                // Get the list of selected fields
+                Set fieldSet = new Set(Types::Int64);  // Set[Field ID]
+
+                QueryBuildFieldList qbFieldList = qbDataSource.fields();
+                for (int i = 1; i <= qbFieldList.fieldCount(); i++)
+                {
+                    FieldId fieldId = qbFieldList.field(i);
+                    fieldSet.add(fieldId);
+                }
+
+                // Prepare an instance of the DocSysTableFieldMethodSelectorParams object used for the DocSysTableFieldMethodSelector form
+                DocSysTableFieldMethodSelectorParams docSysTableFieldMethodSelectorParams = new DocSysTableFieldMethodSelectorParams();
+                docSysTableFieldMethodSelectorParams.parmTableId(tableId);
+                docSysTableFieldMethodSelectorParams.parmTableFieldsParam(clientSysQueryEdit.getTableFieldsParam_DC());
+                docSysTableFieldMethodSelectorParams.parmTableMethodsParam(clientSysQueryEdit.getTableMethodsParam_DC());
+                docSysTableFieldMethodSelectorParams.parmTableFieldsDynamic(qbFieldList.dynamic());
+                docSysTableFieldMethodSelectorParams.parmTableFieldsSelectedSet(fieldSet);
+                docSysTableFieldMethodSelectorParams.parmTableMethodsSelectedSet(methodSet);
+
+                // Call the DocSysTableFieldMethodSelector form
+                Args args = new Args();
+                args.caller(this);
+                args.parmObject(docSysTableFieldMethodSelectorParams);
+
+                FormRun formRun = new MenuFunction(menuItemDisplayStr(DocSysTableFieldMethodSelector), MenuItemType::Display).create(args);
+                formRun.run();
+                formRun.wait();
+                if (formRun.closedOk())
+                {
+                    // Get the selected fields from the form
+                    qbFieldList.dynamic(QueryFieldListDynamic::No);
+                    qbFieldList.clearFieldList();
+
+                    if (docSysTableFieldMethodSelectorParams.parmTableFieldsDynamic())
+                    {
+                        qbFieldList.dynamic(QueryFieldListDynamic::Yes);
+                    }
+                    else
+                    {
+                        qbFieldList.dynamic(QueryFieldListDynamic::No);
+
+                        fieldSet = docSysTableFieldMethodSelectorParams.parmTableFieldsSelectedSet();
+                        SetEnumerator fieldSetEnum = fieldSet.getEnumerator();
+                        while (fieldSetEnum.moveNext())
+                        {
+                            FieldId fieldId = fieldSetEnum.current();
+                            qbFieldList.addField(fieldId);
+                        }
+                    }
+
+                    // Get the selected methods from the form
+                    clientSysQueryEdit.parmTableMethodsSelected_DC().insert(qbDataSource.name(), docSysTableFieldMethodSelectorParams.parmTableMethodsSelectedSet());
+
+                    // Update the data source tree view control
+                    this.buildDataSourceTreeChildFieldsAndMethods_DC(_formTreeControl, qbDataSource);
+
+                    // Update the indicator for the modified query
+                    FormRun fr = _formTreeControl.formRun();
+                    fr.updateQueryModifiedIndicator_DC(true);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dialogDocSysQueryDataSourceJoinModeChangeInitialized_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Passes the selected data source object to the calling dialog form DocSysQueryDataSourceJoinModeChange
+    /// after the calling dialog form has been initialized.
+    /// </summary>
+    /// <param name = "_callingFormRun">An instance of the calling xFormRun object</param>
+    /// <param name = "_formTreeControl">An instance of the FormTreeControl object</param>
+    public void dialogDocSysQueryDataSourceJoinModeChangeInitialized_DC(xFormRun _callingFormRun, FormTreeControl _formTreeControl)
+    {
+        if (_callingFormRun.name() == formStr(DocSysQueryDataSourceJoinModeChange))
+        {
+            // Get the selected tree item in the data source tree view
+            TreeItemIdx idx = _formTreeControl.getFirstSelected();
+            FormTreeItem formTreeItem = _formTreeControl.getItem(idx);
+
+            if (formTreeItem != null)
+            {
+                // Get the query data source from the selected tree item
+                QueryBuildDataSource qbDataSource = this.query().dataSourceUniqueId(formTreeItem.data());
+                if (qbDataSource)
+                {
+                    // Pass the instance of the QueryBuildDataSource object to the calling form
+                    _callingFormRun.args().parmObject(qbDataSource);
+
+                    // Set value for form controls
+                    FormStringControl fsc;
+                    if (qbDataSource.joined())
+                    {
+                        fsc = _callingFormRun.design().controlName(formControlStr(DocSysQueryDataSourceJoinModeChange, ParentTableLabelString));
+                        fsc.text(this.getDataSourceLabel(qbDataSource.parentDataSource().uniqueId()));
+                    }
+                    fsc = _callingFormRun.design().controlName(formControlStr(DocSysQueryDataSourceJoinModeChange, RelatedTableLabelString));
+                    fsc.text(this.getDataSourceLabel(qbDataSource.uniqueId()));
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dialogDocSysQueryDataSourceJoinModeChangeClosed_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the data source tree view after the calling dialog form
+    /// DocSysQueryDataSourceJoinModeChange has been closed.
+    /// </summary>
+    /// <param name = "_callingFormRun">An instance of the calling xFormRun object</param>
+    /// <param name = "_formTreeControl">An instance of the FormTreeControl object</param>
+    public void dialogDocSysQueryDataSourceJoinModeChangeClosed_DC(xFormRun _callingFormRun, FormTreeControl _formTreeControl)
+    {
+        if (_callingFormRun.name() == formStr(DocSysQueryDataSourceJoinModeChange))
+        {
+            if (_callingFormRun.closedOk())
+            {
+                // Get the selected tree item in the data source tree view
+                TreeItemIdx idx = _formTreeControl.getFirstSelected();
+                FormTreeItem formTreeItem = _formTreeControl.getItem(idx);
+
+                QueryBuildDataSource qbDataSource = _callingFormRun.args().parmObject();
+
+                if (formTreeItem != null && qbDataSource != null)
+                {
+                    // Update the tree item name with changed join mode
+                    str treeItemName = this.createTreeItemName_DC(formTreeItem.data());
+                    if (treeItemName)
+                    {
+                        formTreeItem.text(treeItemName);
+                        _formTreeControl.setItem(formTreeItem);
+                    }
+
+                    // Update the data source tree view control
+                    this.buildDataSourceTreeChildFieldsAndMethods_DC(_formTreeControl, qbDataSource);
+
+                    // Update the indicator for the modified query
+                    FormRun fr = _formTreeControl.formRun();
+                    fr.updateQueryModifiedIndicator_DC(true);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dialogDocSysQueryDataSourceNameChangeInitialized_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Passes the selected data source object to the calling dialog form DocSysQueryDataSourceNameChange
+    /// after the calling dialog form has been initialized.
+    /// </summary>
+    /// <param name = "_callingFormRun">An instance of the calling xFormRun object</param>
+    /// <param name = "_formTreeControl">An instance of the FormTreeControl object</param>
+    public void dialogDocSysQueryDataSourceNameChangeInitialized_DC(xFormRun _callingFormRun, FormTreeControl _formTreeControl)
+    {
+        if (_callingFormRun.name() == formStr(DocSysQueryDataSourceNameChange))
+        {
+            // Get the selected tree item in the data source tree view
+            TreeItemIdx idx = _formTreeControl.getFirstSelected();
+            FormTreeItem formTreeItem = _formTreeControl.getItem(idx);
+
+            if (formTreeItem != null)
+            {
+                // Get the query data source from the selected tree item
+                QueryBuildDataSource qbDataSource = this.query().dataSourceUniqueId(formTreeItem.data());
+                if (qbDataSource)
+                {
+                    // Pass the instance of the QueryBuildDataSource object to the calling form
+                    _callingFormRun.args().parmObject(qbDataSource);
+
+                    // Set value for form controls
+                    FormStringControl fsc = _callingFormRun.design().controlName(formControlStr(DocSysQueryDataSourceNameChange, DataSourceLabel));
+                    fsc.text(this.getDataSourceLabel(qbDataSource.uniqueId()));
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dialogDocSysQueryDataSourceNameChangeClosed_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the data source tree view after the calling dialog form
+    /// DocSysQueryDataSourceNameChange has been closed.
+    /// </summary>
+    /// <param name = "_callingFormRun">An instance of the calling xFormRun object</param>
+    /// <param name = "_formTreeControl">An instance of the FormTreeControl object</param>
+    public void dialogDocSysQueryDataSourceNameChangeClosed_DC(xFormRun _callingFormRun, FormTreeControl _formTreeControl)
+    {
+        if (_callingFormRun.name() == formStr(DocSysQueryDataSourceNameChange))
+        {
+            if (_callingFormRun.closedOk())
+            {
+                QueryBuildDataSource qbDataSource = _callingFormRun.args().parmObject();
+                if (qbDataSource == null)
+                {
+                    return;
+                }
+
+                // Get the old data source name
+                FormStringControl fsc = _callingFormRun.design().controlName(formControlStr(DocSysQueryDataSourceNameChange, DataSourceName));
+                DataSourceName dataSourceNameOld = fsc.valueStr();
+
+                // Replace the old data source name with the new one in the map object with the selected methods
+                if (clientSysQueryEdit.parmTableMethodsSelected_DC().exists(dataSourceNameOld))
+                {
+                    Set methodSet = clientSysQueryEdit.parmTableMethodsSelected_DC().lookup(dataSourceNameOld);
+                    if (clientSysQueryEdit.parmTableMethodsSelected_DC().remove(dataSourceNameOld))
+                    {
+                        clientSysQueryEdit.parmTableMethodsSelected_DC().insert(qbDataSource.name(), methodSet);
+                    }
+                }
+
+                // Get the selected tree item in the data source tree view
+                TreeItemIdx idx = _formTreeControl.getFirstSelected();
+                FormTreeItem formTreeItem = _formTreeControl.getItem(idx);
+
+                if (formTreeItem != null)
+                {
+                    // Update the tree item name with changed name
+                    str treeItemName = this.createTreeItemName_DC(formTreeItem.data());
+                    if (treeItemName)
+                    {
+                        formTreeItem.text(treeItemName);
+                        _formTreeControl.setItem(formTreeItem);
+                    }
+
+                    // Update the data source tree view control
+                    this.buildDataSourceTreeChildFieldsAndMethods_DC(_formTreeControl, qbDataSource);
+
+                    // Update the indicator for the modified query
+                    FormRun fr = _formTreeControl.formRun();
+                    fr.updateQueryModifiedIndicator_DC(true);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dataSourceShowDetails_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Shows/hides the details in the data source tree view.
+    /// </summary>
+    /// <param name = "_formTreeControl">An instance of the FormTreeControl object</param>
+    /// <param name = "_showDetails">Should a tree item name contain additional information</param>
+    public void dataSourceShowDetails_DC(FormTreeControl _formTreeControl, boolean _showDetails = false)
+    {
+        dataSourceShowDetails_DC = _showDetails;
+
+        _formTreeControl.lock();
+
+        this.dataSourceShowDetailsInternal_DC(_formTreeControl, _formTreeControl.getRoot());
+
+        _formTreeControl.unLock(true);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dataSourceShowDetailsInternal_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Recursively loops through all tree items in the data source tree view and
+    /// shows or hides the details of the individual tree item.
+    /// </summary>
+    /// <param name = "_formTreeControl">An instance of the FormTreeControl object</param>
+    /// <param name = "_treeItemIdx">Tree item index</param>
+    private void dataSourceShowDetailsInternal_DC(FormTreeControl _formTreeControl, TreeItemIdx _treeItemIdx)
+    {
+        FormTreeItem formTreeItem;
+        TreeItemIdx treeItemIdx = _treeItemIdx;
+
+        while (treeItemIdx)
+        {
+            formTreeItem = _formTreeControl.getItem(treeItemIdx);
+            if (formTreeItem != null)
+            {
+                container dataContainer = formTreeItem.data();
+                if (dataContainer != conNull())
+                {
+                    str treeItemName = this.createTreeItemName_DC(dataContainer);
+                    if (treeItemName)
+                    {
+                        formTreeItem.text(treeItemName);
+                        _formTreeControl.setItem(formTreeItem);
+                    }
+                }
+            }
+            if (_formTreeControl.getChild(formTreeItem.idx()))
+            {
+                this.dataSourceShowDetailsInternal_DC(_formTreeControl,_formTreeControl.getChild(formTreeItem.idx()));
+            }
+            treeItemIdx = _formTreeControl.getNextSibling(formTreeItem.idx());
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createTreeItemName_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Generates a tree item name.
+    /// </summary>
+    /// <param name = "_dataContainer">A data container with meta data from specified tree item</param>
+    /// <returns>A tree item name</returns>
+    private str createTreeItemName_DC(container _dataContainer)
+    {
+        TableId tableId;
+
+        str treeItemName = '';
+        if (_dataContainer != conNull())
+        {
+            switch (conLen(_dataContainer))
+            {
+                case 1: // Data source tree item
+                    int uniqueId = conPeek(_dataContainer, 1);
+
+                    // Check if metadata is from a data source tree item
+                    if (uniqueId && dataSourceIdxMap.exists(uniqueId))
+                    {
+                        QueryBuildDataSource qbds = this.query().dataSourceUniqueId(uniqueId);
+                        if (qbds)
+                        {
+                            LabelType qbdsLabel = this.getDataSourceLabel(qbds.uniqueId());
+                            str qbdsJoinModeName = enum2Symbol(enumNum(JoinMode), qbds.joinMode());
+                            TableName qbdsTableName = tableId2Name(qbds.table());
+                            DataSourceName qbdsName = qbds.name();
+
+                            treeItemName = strFmt('%1', qbdsLabel);  // Data source label name
+                            if (qbds.joined())
+                            {
+                                treeItemName += strFmt(' [%1]', qbdsJoinModeName);  // Join mode name
+                            }
+                            if (dataSourceShowDetails_DC)
+                            {
+                                treeItemName += strFmt(' (T: %1)', qbdsTableName);  // Data source table name
+
+                                if (clientSysQueryEdit.getAllowEditDataSourceNames_DC())
+                                {
+                                    treeItemName += strFmt(' {DS: %1}', qbdsName);  // Data source name
+                                }
+                            }
+                        }
+                    }
+                    break;
+
+                case 3: // Method tree item
+                    tableId = conPeek(_dataContainer, 2);
+                    MethodName methodName = conPeek(_dataContainer, 3);
+
+                    // Check if metadata is from a method tree item
+                    if (tableId && methodName)
+                    {
+                        treeItemName = strFmt('%1', methodName);  // Method name
+                    }
+                    break;
+
+                case 5: // Field tree item
+                    tableId = conPeek(_dataContainer, 2);
+                    FieldId fieldId = conPeek(_dataContainer, 3);
+                    SelectionField fieldType = conPeek(_dataContainer, 4);
+                    boolean isGroupByField = conPeek(_dataContainer, 5);
+
+                    // Check if metadata is from a field tree item
+                    if (tableId && fieldId)
+                    {
+                        FieldLabel fieldLabel = fieldId2PName(tableId, fieldId);
+                        FieldName fieldName = fieldId2Name(tableId, fieldId);
+
+                        if (fieldType != SelectionField::Database && fieldType != SelectionField::ComputedColumn)
+                        {
+                            treeItemName = strFmt('%1 of ', enum2Symbol(enumNum(SelectionField), fieldType));  // Aggregate function name
+                        }
+                        else if (isGroupByField)
+                        {
+                            treeItemName = 'Group by ';
+                        }
+
+                        treeItemName += strFmt('%1', fieldLabel);  // Field label name
+                        if (dataSourceShowDetails_DC)
+                        {
+                            treeItemName += strFmt(' (%1)', fieldName);  // Field name
+                        }
+                    }
+                    break;
+            }
+        }
+        return treeItemName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>hasAggregateFields_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Indicates whether the current query contains aggregate or group by fields.
+    /// </summary>
+    /// <param name = "_formRun">An instance of the FormRun object</param>
+    /// <returns>True if the current query contains aggregate or group by fields; otherwise false</returns>
+    public boolean hasAggregateFields_DC(FormRun _formRun)
+    {
+        if (!_formRun || _formRun.name() != formStr(SysQueryForm))
+        {
+            return false;
+        }
+
+        FormObjectSet aggregate_ds = _formRun.dataSource(formDataSourceStr(SysQueryForm, Aggregate));
+        FormObjectSet groupBy_ds = _formRun.dataSource(formDataSourceStr(SysQueryForm, GroupBy));
+        
+        TmpSysQuery aggregate = aggregate_ds.cursor();
+        TmpSysQuery groupBy = groupBy_ds.cursor();
+
+        return (this.showAggregate() && ((aggregate && aggregate.Table_Id) || (groupBy && groupBy.Table_Id)));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>selectionFieldExists_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Indicates whether the selection field already exists on the data source.
+    /// </summary>
+    /// <param name="_qbDataSource">The data source on which to check for the field</param>
+    /// <param name="_fieldId">The field ID to check for</param>
+    /// <returns>True if the field was found; otherwise false</returns>
+    private boolean selectionFieldExists_DC(QueryBuildDataSource _qbDataSource, FieldId _fieldId)
+    {
+        int fieldCount = _qbDataSource.fields().fieldCount();
+        for (int i = 1; i <= fieldCount; i++)
+        {
+            // Find the field with the same Id
+            if (Global::fieldExt2Id(_qbDataSource.fields().field(i)) == Global::fieldExt2Id(_fieldId))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>packSavedQueryInternal_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Packs the class variables into the container.
+    /// </summary>
+    /// <returns>Packed container with class variables</returns>
+    private container packSavedQueryInternal_DC()
+    {
+        int version = DocentricPackVersion1;
+
+        container tableMethodsSelectedContainer = conNull();
+        if (clientSysQueryEdit.parmTableMethodsSelected_DC() != null)
+        {
+            tableMethodsSelectedContainer = clientSysQueryEdit.parmTableMethodsSelected_DC().pack();
+        }
+
+        return [version, tableMethodsSelectedContainer];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>unpackSavedQueryInternal_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Unpacks the class variables and re-instantiates them.
+    /// </summary>
+    /// <param name = "_packedClass">Packed container with class variables</param>
+    /// <returns>True/False</returns>
+    private boolean unpackSavedQueryInternal_DC(container _packedClass)
+    {
+        boolean result = false;
+
+        container packedClassExt = SysPackExtensions::findExtension(_packedClass, classStr(SysQueryForm_DC_Extension));
+
+        Integer version = RunBase::getVersion(packedClassExt);
+        container tableMethodsSelectedContainer = conNull();
+
+        switch (version)
+        {
+            case DocentricPackVersion1:
+                [version, tableMethodsSelectedContainer] = packedClassExt;
+
+                result = true;
+                break;
+
+            default:
+                result = false;
+        }
+
+        if (tableMethodsSelectedContainer != conNull())
+        {
+            clientSysQueryEdit.parmTableMethodsSelected_DC(Map::create(tableMethodsSelectedContainer));
+        }
+
+        return result;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

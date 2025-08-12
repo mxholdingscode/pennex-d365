@@ -1,0 +1,480 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_IHB_LedgerPostingPreEventHandler</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+class SKS_IHB_LedgerPostingPreEventHandler
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>LedgerJournalPost_Pre_post</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// update the transdate and valuedate on post event.
+    /// </summary>
+    /// <param name="args"></param>
+    [PreHandlerFor(classStr(LedgerJournalPost), staticMethodStr(LedgerJournalPost, post))]
+    public static void LedgerJournalPost_Pre_post(XppPrePostArgs args)
+    {
+        Common                                      record = args.getArg('_record');
+        LedgerJournalTrans                          ledgerjournalTransUpdate;
+        LedgerJournalTrans                          ledgerjournalTrans = record as LedgerJournalTrans;
+        // SKS_Bug_10391 -->
+        LedgerJournalTable                          ledgerJournalTable = record as LedgerJournalTable;
+        LedgerJournalId                             journalNum;
+        // SKS_Bug_10391 <--
+
+        if (SKS_PP_Setup::find().IHB_Active)
+        {
+            // SKS_Bug_10391 -->
+            if(!ledgerjournalTrans.JournalNum)
+            {
+                journalNum = ledgerJournalTable.JournalNum;
+            }
+            else
+            {
+                journalNum = ledgerjournalTrans.JournalNum;
+            }
+            // SKS_Bug_10391 <--
+            while select forupdate ledgerjournalTransUpdate
+                    where ledgerjournalTransUpdate.JournalNum == journalNum // SKS_Bug_10391
+            {
+                if(SKS_IHB_LedgerPostingPreEventHandler::IHBDateAdjust(LedgerJournalTransUpdate)) // SKS_Bug_10555
+                {
+                    ledgerjournalTransUpdate.update();
+                }
+            }
+
+            //SKS_Bug_21551--->
+            LedgerJournalTrans lLedgerJournalTrans;
+
+            while select count(RecId) from lLedgerJournalTrans
+                group by lLedgerJournalTrans.Voucher
+                where lLedgerJournalTrans.JournalNum == journalNum
+                && lLedgerJournalTrans.SKS_EFTGL_IHBBankAccount
+            {
+                if(lLedgerJournalTrans.RecId > 0)
+                {
+                    LedgerJournalTrans locLedgerJournalTrans;
+                    LedgerJournalTrans tmpLedgerJournalTrans;
+
+                    select maxof(TransDate) from tmpLedgerJournalTrans where
+                        tmpLedgerJournalTrans.JournalNum == journalNum &&
+                        tmpLedgerJournalTrans.Voucher == lLedgerJournalTrans.Voucher;
+
+                    ttsbegin;
+                    update_recordset locLedgerJournalTrans
+                        setting TransDate = tmpLedgerJournalTrans.TransDate
+                        where locLedgerJournalTrans.JournalNum == journalNum
+                        && locLedgerJournalTrans.Voucher == lLedgerJournalTrans.Voucher;
+                    ttscommit;
+                }
+            }
+            //SKS_Bug_21551<---
+
+            //SKS_Bug_21996--->
+            LedgerJournalTable locLedgerJournalTable;
+
+            select firstonly locLedgerJournalTable where locLedgerJournalTable.JournalNum == journalNum;
+
+
+            if(locLedgerJournalTable.JournalType == LedgerJournalType::CustPayment ||
+                locLedgerJournalTable.JournalType == LedgerJournalType::Payment)
+            {
+                ledgerjournalTransUpdate = null;
+                Amount updateAmount;
+                ExchRate                oldExchRate;
+
+                while select forupdate ledgerjournalTransUpdate
+                    where ledgerjournalTransUpdate.JournalNum == journalNum // SKS_Bug_10391
+                {
+                    oldExchRate = ledgerjournalTransUpdate.ReportingCurrencyExchRate;
+
+                    ledgerjournalTransUpdate.ExchRate      = ExchangeRateHelper::newExchangeDate(Ledger::primaryLedger(CompanyInfo::findDataArea(ledgerjournalTransUpdate.Company).RecId), ledgerjournalTransUpdate.CurrencyCode, ledgerjournalTransUpdate.TransDate).getExchangeRate1();
+                    //FDD-11448 --->
+                    container   ReportCurrency;
+                    SysDictClass sysDictClass = new SysDictClass(className2Id(classStr(LedgerJournalEngine_Server)));
+                    if (sysDictClass && sysDictClass.hasStaticMethod('reportingCurrencyModified'))
+                    {
+                        changecompany(ledgerjournalTransUpdate.Company)
+                        {
+                            ReportCurrency = sysDictClass.callStatic('reportingCurrencyModified', ledgerjournalTransUpdate);
+                            ledgerjournalTransUpdate.(fieldName2id(tableNum(LedgerJournalTrans), 'ReportingCurrencyExchRate')) = conPeek(ReportCurrency, 1);
+                            ledgerjournalTransUpdate.(fieldName2id(tableNum(LedgerJournalTrans), 'ReportingCurrencyExchRateSecondary')) = conPeek(ReportCurrency, 2);
+                        }
+                    }
+
+                    if(locLedgerJournalTable.JournalType == LedgerJournalType::CustPayment ||
+                       locLedgerJournalTable.JournalType == LedgerJournalType::Payment)
+                    {
+                        CustTrans   locCustTrans;
+                        CustTransOpen   lCustTransOpen;
+                        VendTrans   locVendTrans;
+                        VendTransOpen   lVendTransOpen;
+                        CurrencyCode    InvCurrencyCode;
+                        SpecTrans       specTrans;
+
+                        select crosscompany specTrans
+                            where specTrans.SpecCompany == ledgerjournalTransUpdate.DataAreaId &&
+                                specTrans.SpecTableId == ledgerjournalTransUpdate.TableId &&
+                                specTrans.SpecRecId == ledgerjournalTransUpdate.RecId;
+
+                        if(locLedgerJournalTable.JournalType == LedgerJournalType::Payment)
+                        {
+                            select crosscompany lVendTransOpen
+                                where lVendTransOpen.DataAreaId == specTrans.RefCompany &&
+                                    lVendTransOpen.TableId == specTrans.RefTableId &&
+                                    lVendTransOpen.RecId == specTrans.RefRecId
+                                join locVendTrans
+                                    where locVendTrans.DataAreaId == specTrans.RefCompany &&
+                                    locVendTrans.RecId == lVendTransOpen.RefRecId;
+
+                            InvCurrencyCode = locVendTrans.CurrencyCode;
+                        }
+                        else
+                        {
+                            select crosscompany lCustTransOpen
+                                where lCustTransOpen.DataAreaId == specTrans.RefCompany &&
+                                    lCustTransOpen.TableId == specTrans.RefTableId &&
+                                    lCustTransOpen.RecId == specTrans.RefRecId
+                                join locCustTrans
+                                    where locCustTrans.DataAreaId == specTrans.RefCompany &&
+                                    locCustTrans.RecId == lCustTransOpen.RefRecId;
+
+                            InvCurrencyCode = locCustTrans.CurrencyCode;
+                    
+                        }
+
+                        if(InvCurrencyCode && InvCurrencyCode != ledgerjournalTransUpdate.CurrencyCode)
+                        {
+                            if(oldExchRate != ledgerjournalTransUpdate.ReportingCurrencyExchRate)
+                            {
+                                if(ledgerjournalTransUpdate.AmountCurCredit > 0)
+                                {
+                                    updateAmount = ledgerjournalTransUpdate.AmountCurCredit * (oldExchRate/100);
+
+                                    updateAmount = (updateAmount/ledgerjournalTransUpdate.ReportingCurrencyExchRate) * 100;
+                            
+                                    ledgerjournalTransUpdate.AmountCurCredit = decRound(updateAmount, 2);
+                                }
+                                else
+                                {
+                                    updateAmount = ledgerjournalTransUpdate.AmountCurDebit * (oldExchRate/100);
+
+                                    updateAmount = (updateAmount/ledgerjournalTransUpdate.ReportingCurrencyExchRate) * 100;
+                            
+                                    ledgerjournalTransUpdate.AmountCurDebit = decRound(updateAmount, 2);
+                                }
+                            }
+                        }
+                    }
+
+                    ledgerjournalTransUpdate.update();
+                }
+            }
+            //SKS_Bug_21996<---
+
+            //SKS_Bug_24699--->
+            if (locLedgerJournalTable.JournalType == LedgerJournalType::Daily)
+            {
+                ledgerjournalTransUpdate = null;
+                Amount updateAmount;
+                ExchRate                oldExchRate;
+
+                while select forupdate ledgerjournalTransUpdate
+                    where ledgerjournalTransUpdate.JournalNum == journalNum // SKS_Bug_10391
+                {
+                    if ((ledgerJournalTrans.Company != curExt() ||
+                        (ledgerJournalTrans.OffsetCompany && ledgerJournalTrans.Company != ledgerJournalTrans.OffsetCompany))
+                        && SKS_PP_Setup::find().IHB_Active 
+                        && ledgerJournalTrans.SKS_EFTGL_IHBBankAccount)
+                    {
+                        oldExchRate = ledgerjournalTransUpdate.ReportingCurrencyExchRate;
+
+                        ledgerjournalTransUpdate.ExchRate      = ExchangeRateHelper::newExchangeDate(Ledger::primaryLedger(CompanyInfo::findDataArea(ledgerjournalTransUpdate.Company).RecId), ledgerjournalTransUpdate.CurrencyCode, ledgerjournalTransUpdate.TransDate).getExchangeRate1();
+                        //FDD-11448 --->
+                        container   ReportCurrency;
+                        SysDictClass sysDictClass = new SysDictClass(className2Id(classStr(LedgerJournalEngine_Server)));
+                        if (sysDictClass && sysDictClass.hasStaticMethod('reportingCurrencyModified'))
+                        {
+                            changecompany(ledgerjournalTransUpdate.Company)
+                            {
+                                ReportCurrency = sysDictClass.callStatic('reportingCurrencyModified', ledgerjournalTransUpdate);
+                                ledgerjournalTransUpdate.(fieldName2id(tableNum(LedgerJournalTrans), 'ReportingCurrencyExchRate')) = conPeek(ReportCurrency, 1);
+                                ledgerjournalTransUpdate.(fieldName2id(tableNum(LedgerJournalTrans), 'ReportingCurrencyExchRateSecondary')) = conPeek(ReportCurrency, 2);
+                            }
+                        }
+                    }
+
+                    ledgerjournalTransUpdate.update();
+                }
+            }
+            //SKS_Bug_24699<---
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>IHBDateAdjust</Name>
+				<Source><![CDATA[
+    public static boolean IHBDateAdjust(LedgerJournalTrans ledgerjournalTransUpdate, LedgerJournalTrans    ledgerJournalTrans = null , boolean _isCallFromPaymJour = false)
+    {
+        TransDate                                   transDateOrig, nextDate, TmpDate, IHBDetailsStmtDate;
+        CompanyBankAccountId                        bankAccountId;
+        SKS_IHB_InhouseBankAccountsStatementDetails inhouseBankStatementDetails;
+        boolean                                     IHBDateCheck;
+        boolean                                     updateRecord = false;
+        boolean                                     checkOffsetIsIHBBank = false; // SKS_10392 CR
+        SKS_PP_Bank                                 locSKS_PP_Bank;
+        if(!LedgerJournalTrans)
+        {
+            LedgerJournalTrans = ledgerjournalTransUpdate;
+        }
+
+        transDateOrig = ledgerjournalTransUpdate.TransDate;
+        IHBDateCheck = false;
+        if(ledgerjournalTransUpdate.OffsetAccountType == LedgerJournalACType::Bank)
+        {
+            transDateOrig = ledgerjournalTransUpdate.TransDate; // SKS_Bug_10555
+            IHBDateCheck = true;
+            bankAccountId = DimensionAttributeValueCombination::find(ledgerjournalTransUpdate.OffsetLedgerDimension).DisplayValue;
+            nextDate =  SKS_PP_Bank::getNextOpenDate(bankAccountId);
+            locSKS_PP_Bank = SKS_PP_Bank::find(bankAccountId);
+            IHBDetailsStmtDate = locSKS_PP_Bank.IHB_LastStatementDate;
+            // SKS_10392 CR -->
+            if(nextDate != dateNull())
+            {
+                checkOffsetIsIHBBank = true;
+            }
+            // SKS_10392 CR <--
+        }
+
+        if(ledgerjournalTransUpdate.AccountType == LedgerJournalACType::Bank)
+        {
+            IHBDateCheck = true;
+            bankAccountId = DimensionAttributeValueCombination::find(ledgerjournalTransUpdate.LedgerDimension).DisplayValue;
+            TmpDate = SKS_PP_Bank::getNextOpenDate(bankAccountId);
+            nextDate = TmpDate > nextDate ? TmpDate : nextDate;
+            locSKS_PP_Bank = SKS_PP_Bank::find(bankAccountId);
+            IHBDetailsStmtDate = locSKS_PP_Bank.IHB_LastStatementDate > IHBDetailsStmtDate ? locSKS_PP_Bank.IHB_LastStatementDate : IHBDetailsStmtDate;
+            
+        }
+                
+        if(LedgerJournalTransUpdate.SKS_EFTAP_IHBBankAccount != '' || ledgerJournalTrans.SKS_EFTAP_IHBBankAccount != '') // SKS_10392 CR
+        {
+            IHBDateCheck = true;
+            // SKS_10392 CR -->
+            if(ledgerJournalTrans)
+            {
+                changecompany(ledgerJournalTrans.DataAreaId)
+                {
+                    TmpDate = SKS_PP_Bank::getNextOpenDate(LedgerJournalTrans.SKS_EFTAP_IHBBankAccount);
+                    nextDate = TmpDate > nextDate ? TmpDate : nextDate;
+                    locSKS_PP_Bank = SKS_PP_Bank::find(LedgerJournalTrans.SKS_EFTAP_IHBBankAccount);
+                    IHBDetailsStmtDate = locSKS_PP_Bank.IHB_LastStatementDate > IHBDetailsStmtDate ? locSKS_PP_Bank.IHB_LastStatementDate : IHBDetailsStmtDate;
+                }
+            }
+            else
+            {
+                TmpDate = SKS_PP_Bank::getNextOpenDate(LedgerJournalTrans.SKS_EFTAP_IHBBankAccount);
+                nextDate = TmpDate > nextDate ? TmpDate : nextDate;
+                locSKS_PP_Bank = SKS_PP_Bank::find(LedgerJournalTrans.SKS_EFTAP_IHBBankAccount);
+                IHBDetailsStmtDate = locSKS_PP_Bank.IHB_LastStatementDate > IHBDetailsStmtDate ? locSKS_PP_Bank.IHB_LastStatementDate : IHBDetailsStmtDate;
+            }
+            // SKS_10392 CR <--
+
+            if(nextDate != dateNull())
+            {
+                checkOffsetIsIHBBank = true;
+            }
+        }
+
+        if(LedgerJournalTransUpdate.SKS_EFTAR_IHBBankAccount != '' || ledgerJournalTrans.SKS_EFTAR_IHBBankAccount != '')
+        {
+            IHBDateCheck = true;
+
+            if(ledgerJournalTrans)
+            {
+                changecompany(ledgerJournalTrans.DataAreaId)
+                {
+                    TmpDate = SKS_PP_Bank::getNextOpenDate(LedgerJournalTrans.SKS_EFTAR_IHBBankAccount);
+                    nextDate = TmpDate > nextDate ? TmpDate : nextDate;
+                    locSKS_PP_Bank = SKS_PP_Bank::find(LedgerJournalTrans.SKS_EFTAR_IHBBankAccount);
+                    IHBDetailsStmtDate = locSKS_PP_Bank.IHB_LastStatementDate > IHBDetailsStmtDate ? locSKS_PP_Bank.IHB_LastStatementDate : IHBDetailsStmtDate;
+                }
+            }
+            else
+            {
+                TmpDate = SKS_PP_Bank::getNextOpenDate(LedgerJournalTrans.SKS_EFTAR_IHBBankAccount);
+                nextDate = TmpDate > nextDate ? TmpDate : nextDate;
+                locSKS_PP_Bank = SKS_PP_Bank::find(LedgerJournalTrans.SKS_EFTAR_IHBBankAccount);
+                IHBDetailsStmtDate = locSKS_PP_Bank.IHB_LastStatementDate > IHBDetailsStmtDate ? locSKS_PP_Bank.IHB_LastStatementDate : IHBDetailsStmtDate;
+            }
+
+            if(nextDate != dateNull())
+            {
+                checkOffsetIsIHBBank = true;
+            }
+        }
+
+        if(LedgerJournalTransUpdate.SKS_EFTGL_IHBBankAccount != '' || ledgerJournalTrans.SKS_EFTGL_IHBBankAccount != '')
+        {
+            IHBDateCheck = true;
+
+            if(ledgerJournalTrans)
+            {
+                changecompany(ledgerJournalTrans.DataAreaId)
+                {
+                    TmpDate = SKS_PP_Bank::getNextOpenDate(LedgerJournalTrans.SKS_EFTGL_IHBBankAccount);
+                    nextDate = TmpDate > nextDate ? TmpDate : nextDate;
+                    locSKS_PP_Bank = SKS_PP_Bank::find(LedgerJournalTrans.SKS_EFTGL_IHBBankAccount);
+                    IHBDetailsStmtDate = locSKS_PP_Bank.IHB_LastStatementDate > IHBDetailsStmtDate ? locSKS_PP_Bank.IHB_LastStatementDate : IHBDetailsStmtDate;
+                }
+            }
+            else
+            {
+                TmpDate = SKS_PP_Bank::getNextOpenDate(LedgerJournalTrans.SKS_EFTGL_IHBBankAccount);
+                nextDate = TmpDate > nextDate ? TmpDate : nextDate;
+                locSKS_PP_Bank = SKS_PP_Bank::find(LedgerJournalTrans.SKS_EFTGL_IHBBankAccount);
+                IHBDetailsStmtDate = locSKS_PP_Bank.IHB_LastStatementDate > IHBDetailsStmtDate ? locSKS_PP_Bank.IHB_LastStatementDate : IHBDetailsStmtDate;
+            }
+
+            if(nextDate != dateNull())
+            {
+                checkOffsetIsIHBBank = true;
+            }
+        }
+
+        if(LedgerJournalTransUpdate.SKS_EFTInv_IHBBankAccount != '' || ledgerJournalTrans.SKS_EFTInv_IHBBankAccount != '')
+        {
+            IHBDateCheck = true;
+
+            if(ledgerJournalTrans)
+            {
+                changecompany(ledgerJournalTrans.DataAreaId)
+                {
+                    TmpDate = SKS_PP_Bank::getNextOpenDate(LedgerJournalTrans.SKS_EFTInv_IHBBankAccount);
+                    nextDate = TmpDate > nextDate ? TmpDate : nextDate;
+                    locSKS_PP_Bank = SKS_PP_Bank::find(LedgerJournalTrans.SKS_EFTInv_IHBBankAccount);
+                    IHBDetailsStmtDate = locSKS_PP_Bank.IHB_LastStatementDate > IHBDetailsStmtDate ? locSKS_PP_Bank.IHB_LastStatementDate : IHBDetailsStmtDate;
+                }
+            }
+            else
+            {
+                TmpDate = SKS_PP_Bank::getNextOpenDate(LedgerJournalTrans.SKS_EFTInv_IHBBankAccount);
+                nextDate = TmpDate > nextDate ? TmpDate : nextDate;
+                locSKS_PP_Bank = SKS_PP_Bank::find(LedgerJournalTrans.SKS_EFTInv_IHBBankAccount);
+                IHBDetailsStmtDate = locSKS_PP_Bank.IHB_LastStatementDate > IHBDetailsStmtDate ? locSKS_PP_Bank.IHB_LastStatementDate : IHBDetailsStmtDate;
+            }
+
+            if(nextDate != dateNull())
+            {
+                checkOffsetIsIHBBank = true;
+            }
+        }
+
+        if(LedgerJournalTransUpdate.SKS_EFTAsset_IHBBankAccount != '' || ledgerJournalTrans.SKS_EFTAsset_IHBBankAccount != '')
+        {
+            IHBDateCheck = true;
+
+            if(ledgerJournalTrans)
+            {
+                changecompany(ledgerJournalTrans.DataAreaId)
+                {
+                    TmpDate = SKS_PP_Bank::getNextOpenDate(LedgerJournalTrans.SKS_EFTAsset_IHBBankAccount);
+                    nextDate = TmpDate > nextDate ? TmpDate : nextDate;
+                    locSKS_PP_Bank = SKS_PP_Bank::find(LedgerJournalTrans.SKS_EFTAsset_IHBBankAccount);
+                    IHBDetailsStmtDate = locSKS_PP_Bank.IHB_LastStatementDate > IHBDetailsStmtDate ? locSKS_PP_Bank.IHB_LastStatementDate : IHBDetailsStmtDate;
+                }
+            }
+            else
+            {
+                TmpDate = SKS_PP_Bank::getNextOpenDate(LedgerJournalTrans.SKS_EFTAsset_IHBBankAccount);
+                nextDate = TmpDate > nextDate ? TmpDate : nextDate;
+                locSKS_PP_Bank = SKS_PP_Bank::find(LedgerJournalTrans.SKS_EFTAsset_IHBBankAccount);
+                IHBDetailsStmtDate = locSKS_PP_Bank.IHB_LastStatementDate > IHBDetailsStmtDate ? locSKS_PP_Bank.IHB_LastStatementDate : IHBDetailsStmtDate;
+            }
+
+            if(nextDate != dateNull())
+            {
+                checkOffsetIsIHBBank = true;
+            }
+        }
+
+        if ((transDateOrig <= IHBDetailsStmtDate) && IHBDateCheck) 
+        {
+            //ttsbegin;
+            // SKS_10392 CR -->
+            if(!checkOffsetIsIHBBank && (ledgerjournalTransUpdate.SKS_EFTAP_IHBBankAccount || ledgerjournalTransUpdate.SKS_EFTGL_IHBBankAccount || ledgerjournalTransUpdate.SKS_EFTAR_IHBBankAccount))
+            {
+                ledgerjournalTransUpdate.TransDate = ledgerjournalTransUpdate.TransDate;
+            }
+            else
+            {
+                ledgerjournalTransUpdate.TransDate = nextDate;//Bug 10347
+            }
+            // SKS_10392 CR <--
+            LedgerJournalTransUpdate.DocumentDate = transDateOrig;  //SKS_Bug_20554
+            LedgerJournalTransUpdate.SKS_IHB_ValueDate = LedgerJournalTransUpdate.DocumentDate; // SKS_Bug_10555
+            //ttscommit;
+            if(!_isCallFromPaymJour && transDateOrig != ledgerjournalTransUpdate.TransDate)
+            {
+                info(strfmt("@SKS:SKSDateChanged",  ledgerjournalTransUpdate.Voucher,
+                                                                transDateOrig, // SKS_Bug_10555
+                                                                ledgerjournalTransUpdate.TransDate));
+            }
+        }
+
+        if(IHBDetailsStmtDate != dateNull() && IHBDateCheck)
+        {
+            
+            // SKS_10392 CR -->
+            if(ledgerjournalTransUpdate.TransDate <= IHBDetailsStmtDate && checkOffsetIsIHBBank) 
+            {
+                ledgerjournalTransUpdate.TransDate = nextDate; 
+                updateRecord = true;
+            }
+            // SKS_10392 CR -->
+
+            ledgerjournalTransUpdate.SKS_IHB_ValueDate = ledgerjournalTransUpdate.DocumentDate;//Bug 10347
+            
+            //updateRecord = true;
+            if (!updateRecord && ledgerjournalTransUpdate)
+            {
+                ttsbegin;
+                ledgerjournalTransUpdate.doUpdate();
+                ttscommit;
+            }
+            
+        }
+
+        if(IHBDetailsStmtDate == dateNull())
+        {
+            if(ledgerjournalTransUpdate.DocumentDate == dateNull())
+            {
+                ledgerjournalTransUpdate.SKS_IHB_ValueDate = transDateOrig;
+                ledgerjournalTransUpdate.DocumentDate = transDateOrig;
+            }
+            else
+            {
+                ledgerjournalTransUpdate.SKS_IHB_ValueDate = ledgerjournalTransUpdate.DocumentDate;//Bug 10347
+            }
+            //updateRecord = true;
+            if (ledgerjournalTransUpdate)
+            {
+                ttsbegin;
+                ledgerjournalTransUpdate.doUpdate();
+                ttscommit;
+            }
+        }
+        return updateRecord;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

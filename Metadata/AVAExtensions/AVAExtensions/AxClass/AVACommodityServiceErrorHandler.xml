@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVACommodityServiceErrorHandler</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The class <c>AVACommodityServiceErrorHandler</c> is an erro handler
+/// </summary>
+final class AVACommodityServiceErrorHandler
+{
+    AVAProcessType              processType;
+    str                         errorTxt;
+    str                         result;
+    SharedServiceUnitFileID     fileId;
+    str                         response;
+    Filename                    fileName;
+    FilePath                    filePath;
+    System.Uri                         uri;
+    #Define.NewLine('\n')
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>new</Name>
+				<Source><![CDATA[
+    public void new(AVAProcessType _processType)
+    {
+        processType = _processType;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>appendErr</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Append error text
+    /// </summary>
+    /// <param name="_errorTxt">_errorTxt</param>
+    public void appendErr(str _errorTxt)
+    {
+        errorTxt += _errorTxt + #NewLine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmFilePath</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the value of the parameter FileShareName.
+    /// </summary>
+    /// <param name="_azureFileShareName">
+    /// The new value of the parameter FileShareName; optional.
+    /// </param>
+    /// <returns>
+    ///  The current value of parameter FileShareName
+    /// </returns>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public FilePath parmFilePath(FilePath _filePath = filePath)
+    {
+        filePath = _filePath;
+        return filePath;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmFileId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///
+    /// </summary>
+    /// <param name = "_fileId"></param>
+    /// <returns></returns>
+    public SharedServiceUnitFileID parmFileId(SharedServiceUnitFileID _fileId = fileId)
+    {
+        fileId = _fileId;
+        return fileId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmFileName</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///
+    /// </summary>
+    /// <param name = "_fileName"></param>
+    /// <returns></returns>
+    public Filename parmFileName(Filename _fileName = fileName)
+    {
+        fileName = _fileName;
+        return fileName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>appendResult</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Append result text
+    /// </summary>
+    /// <param name="_result">_result</param>
+    public void appendResult(str _result)
+    {
+        result += _result + #NewLine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isError</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Return true or false based on the error
+    /// </summary>
+    /// <returns>true or false</returns>
+    public boolean isError()
+    {
+        return (errorTxt == '') ? false : true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmResponse</Name>
+				<Source><![CDATA[
+    public str parmResponse(str _response = response)
+    {
+        response = _response;
+        return response;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>logText</Name>
+				<Source><![CDATA[
+    public static SysInfoLogStr logText(InfologData _conLog)
+    {
+        SysInfoLogStr               logText;
+        System.Text.StringBuilder   logStr = new System.Text.StringBuilder();
+        Counter                     i;
+        int                         p;
+        SysInfologEnumerator        sysInfologEnumerator;
+        SysInfologMessageStruct     infoMessageStruct;
+
+        if (_conLog)
+        {
+            sysInfologEnumerator = SysInfologEnumerator::newData(_conLog);
+            while (sysInfologEnumerator.moveNext())
+            {
+                infoMessageStruct = SysInfologMessageStruct::construct(sysInfologEnumerator.currentMessage());
+
+                p = infoMessageStruct.prefixDepth();
+                for (i = 1; i <= p; i++)
+                {
+                    logStr.Append(infoMessageStruct.preFixTextElement(i) + '. ');
+                }
+                logStr.AppendLine(infoMessageStruct.message());
+            }
+            logText = logStr.ToString();
+        }
+        
+
+        return logText;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>write</Name>
+				<Source><![CDATA[
+    public void write()
+    {
+        UserConnection                  userConnection;
+        AVACommodityPricingHistoryLog   commodityPricingHistoryLog;
+
+        userConnection = new UserConnection();
+
+        try
+        {
+            userConnection.ttsbegin();
+
+            commodityPricingHistoryLog.setConnection(userConnection);
+
+            commodityPricingHistoryLog.clear();
+            commodityPricingHistoryLog.processType  = processType;
+            commodityPricingHistoryLog.FilePathId   = filePath;
+            commodityPricingHistoryLog.Filename     = fileName;
+            if (errorTxt)
+            {
+                InfologData     infologData = infolog.infologData();
+                SysInfoLogStr   infologTxt = AVACommodityServiceErrorHandler::logText(infologData);
+                infologTxt = errorTxt + #newLine + infologTxt;
+                infologTxt = strFmt("@AVAExtensions:ProcessException", result, infologTxt);
+                commodityPricingHistoryLog.Error   = infologTxt;
+            }
+
+            infolog.clear();
+
+            commodityPricingHistoryLog.insert();
+            
+            userConnection.ttscommit();
+        }
+        finally
+        {
+            userConnection.finalize();
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

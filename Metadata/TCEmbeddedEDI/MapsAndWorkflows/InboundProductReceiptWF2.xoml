@@ -1,0 +1,59 @@
+<!-- Module-WHS -->
+<!-- Function-TransferReceiptAdvice -->
+<!-- SubFunction-ProductReceipt -->
+<ns0:InboundProductReceiptWF ProcessLevel="PreProcess" x:Name="InboundProductReceiptWF" KeepGoing="Continue" UseSingleThreadedPosting="True"
+                       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/workflow"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:ns0="clr-namespace:TCLibraryWHSWorkFlow.WHS;Assembly=TCLibraryWHSWorkFlow">
+  <ns0:InboundProductReceiptWF.ProductReceiptProcessor>
+    <ns0:InboundProductReceipt LockRequestedItemsCallback="{x:Null}" FindPurchaseOrderByPONumberCallBack="{x:Null}" StoppedVendorCallBack="{x:Null}" IsItemSerialControlledCallBack="{x:Null}" GetERPConnectionCallBack="{x:Null}" InboundMailItem="{x:Null}" ErrMsgDictionary="{x:Null}" IsItemLotControlledCallBack="{x:Null}" DuplicateReceiptNumberCallBack="{x:Null}" ValidErpItemCodeCallBack="{x:Null}" GetPreviouslyReceivedQtyCallBack="{x:Null}" GetERPUtilityObjectCallBack="{x:Null}" GetPurchaseOrderLineDetailsCallBack="{x:Null}" XOMLWorkflow="{x:Null}">
+      <ns0:InboundProductReceipt.KeysToProcess>
+        <x:Array Type="{x:Type p7:String}" xmlns:p7="clr-namespace:System;Assembly=mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+      </ns0:InboundProductReceipt.KeysToProcess>
+    </ns0:InboundProductReceipt>
+  </ns0:InboundProductReceiptWF.ProductReceiptProcessor>
+  <ns0:InboundProductReceiptWF.LocalService>
+    <ns0:InboundProductReceiptWFService />
+  </ns0:InboundProductReceiptWF.LocalService>
+  <ns0:GetInbProductRcptMsgServiceActivity x:Name="GetMsgService" MessageService="{ActivityBind InboundProductReceiptWF,Path=LocalService}" />
+  <CodeActivity x:Name="StartMsg" ExecuteCode="{ActivityBind InboundProductReceiptWF,Path=LogStartMessage}" />
+  <ns0:WF1MessageLoopIterationActivity KeepGoing="Continue" EdiMessage="{ActivityBind InboundProductReceiptWF,Path=ProductReceiptProcessor.InboundMailItem.EDI_Message.MessageArray[0]}" x:Name="MessageProcessing" Description="Processes a single ProductReceipt" BaseProductReceiptKeepGoing="{ActivityBind InboundProductReceiptWF,Path=KeepGoing}" xmlns:ns11="clr-namespace:TCLibraryWHSWorkFlow.WHS">
+    <IfElseActivity x:Name="IsPackingSlipBeingPosted1">
+      <IfElseBranchActivity x:Name="ifElseBranchActivity1">
+        <IfElseBranchActivity.Condition>
+          <CodeCondition Condition="{ActivityBind MessageProcessing,Path=PostingPackingSlip}" />
+        </IfElseBranchActivity.Condition>
+        <SequenceActivity x:Name="PostProductReceipt">
+          <IfElseActivity x:Name="ifElseActivity1">
+            <IfElseBranchActivity x:Name="ifElseBranchActivity11">
+              <IfElseBranchActivity.Condition>
+                <CodeCondition Condition="{ActivityBind MessageProcessing,Path=ContinueWorkflow}" />
+              </IfElseBranchActivity.Condition>
+              <CodeActivity x:Name="RegisterTransactions" ExecuteCode="{ActivityBind MessageProcessing,Path=RegisterInventoryTransactions}" />
+            </IfElseBranchActivity>
+            <IfElseBranchActivity x:Name="ifElseBranchActivity12" />
+          </IfElseActivity>
+          <IfElseActivity x:Name="ifElseActivity6">
+            <IfElseBranchActivity x:Name="ifElseBranchActivity13">
+              <IfElseBranchActivity.Condition>
+                <CodeCondition Condition="{ActivityBind MessageProcessing,Path=ContinueWorkflow}" />
+              </IfElseBranchActivity.Condition>
+              <CodeActivity x:Name="PostTheProductReceipt" ExecuteCode="{ActivityBind MessageProcessing,Path=DoPostProductReceipt}" />
+            </IfElseBranchActivity>
+            <IfElseBranchActivity x:Name="ifElseBranchActivity14" />
+          </IfElseActivity>
+        </SequenceActivity>
+      </IfElseBranchActivity>
+      <IfElseBranchActivity x:Name="ifElseBranchActivity2">
+        <SequenceActivity x:Name="PostReceiptsList">
+          <CodeActivity x:Name="PostTheReceiptsList" ExecuteCode="{ActivityBind MessageProcessing,Path=DoPostReceiptsList}" />
+        </SequenceActivity>
+      </IfElseBranchActivity>
+    </IfElseActivity>
+  </ns0:WF1MessageLoopIterationActivity>
+  <FaultHandlersActivity x:Name="faultHandlersActivity1">
+    <FaultHandlerActivity x:Name="faultHandlerActivity1" FaultType="{x:Type p7:Exception}" xmlns:p7="clr-namespace:System;Assembly=mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+      <CodeActivity x:Name="LogException" ExecuteCode="{ActivityBind InboundProductReceiptWF,Path=LogWFException}" />
+    </FaultHandlerActivity>
+  </FaultHandlersActivity>
+</ns0:InboundProductReceiptWF>

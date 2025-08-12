@@ -1,0 +1,2856 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>TCInboundSalesOrderDefaultEngine</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The Default Sales Order import engine
+/// </summary>
+[System.ComponentModel.Composition.ExportMetadataAttribute("TCInboundSalesOrderEngine", "Default"),
+System.ComponentModel.Composition.ExportAttribute("Dynamics.AX.Application.TCInboundSalesOrderEngineBase")]
+class TCInboundSalesOrderDefaultEngine extends TCInboundSalesOrderEngineBase
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Class contructor
+    /// </summary>
+    /// <returns>a new TCInboundSalesOrderDefaultEngine</returns>
+    public static TCInboundSalesOrderDefaultEngine construct()
+    {
+        TCInboundSalesOrderDefaultEngine engine = new TCInboundSalesOrderDefaultEngine();
+        return engine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createDocument</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates a new Sales Order document
+    /// </summary>
+    /// <param name = "inboundXML">The XML used to create the docuemnt</param>
+    /// <returns>The Sales order ID of the created document</returns>
+    public str createDocument(str inboundXML, RecId queueRecId)
+    {
+        str tmpXML;
+        str LastFieldName;
+        System.Xml.XmlReader reader = System.Xml.XmlReader::Create(new System.IO.StringReader(inboundXML));
+        TCSalesOrderHeaderEntity tmpOrderHeader;
+        DictDataEntity tmpOrderHeaderEntity = new DictDataEntity(tableNum(TCSalesOrderHeaderEntity));
+        TCSalesOrderLineEntity tmpOrderLine;
+        DictDataEntity tmpOrderLineEntity = new DictDataEntity(tableNum(TCSalesOrderLineEntity));
+        TCMarkupTransEntity tmpHdrMarkupTrans;
+        DictDataEntity tmpHdrMarkupTransEntity = new DictDataEntity(tableNum(TCMarkupTransEntity));
+        TCMarkupTransEntity tmpLineMarkupTrans;
+        DictDataEntity tmpLineMarkupTransEntity = new DictDataEntity(tableNum(TCMarkupTransEntity));
+        TCDocuRefEntity tmpHdrDocuRef;
+        DictDataEntity tmpHdrDocuRefEntity = new DictDataEntity(tableNum(TCDocuRefEntity));
+        TCDocuRefEntity tmpLineDocuRef;
+        DictDataEntity tmpLineDocuRefEntity = new DictDataEntity(tableNum(TCDocuRefEntity));
+        TCItemInfoExEntity tmpItemExEntity;
+        TCItemInfoEx tmpItemTable;
+        RecordInsertList tmpItemTableList = new RecordInsertList(tableNum(TCItemInfoEx));
+
+        DictDataEntity tmpItemExEntityEntity = new DictDataEntity(tableNum(TCItemInfoExEntity));
+        TCEDIRefDataEntity tmpVestRefData;
+        DictDataEntity tmpVestRefDataEntity = new DictDataEntity(tableNum(TCEDIRefDataEntity));
+        TCEDIRefDataEntity tmpVeslRefData;
+        DictDataEntity tmpVeslRefDataEntity = new DictDataEntity(tableNum(TCEDIRefDataEntity));
+        TCAddrInfoExEntity tmpVestAddrExEntity;
+        DictDataEntity tmpVestAddrExEntityEntity = new DictDataEntity(tableNum(TCAddrInfoExEntity));
+        TCAddrInfoExEntity tmpVeslAddrExEntity;
+        DictDataEntity tmpVeslAddrExEntityEntity = new DictDataEntity(tableNum(TCAddrInfoExEntity));
+        TCPrcAdjExEntity tmpVestPrcAdjExEntity;
+        DictDataEntity tmpVestPrcAdjExEntityEntity = new DictDataEntity(tableNum(TCPrcAdjExEntity));
+        TCPrcAdjExEntity tmpVeslPrcAdjExEntity;
+        DictDataEntity tmpVeslPrcAdjExEntityEntity = new DictDataEntity(tableNum(TCPrcAdjExEntity));
+        TCEdiNotesExEntity tmpVestNotexExEntity;
+        DictDataEntity tmpVestNotexExEntityEntity = new DictDataEntity(tableNum(TCEdiNotesExEntity));
+        TCEdiNotesExEntity tmpVeslNotesExEntity;
+        DictDataEntity tmpVeslNotesExEntityEntity = new DictDataEntity(tableNum(TCEdiNotesExEntity));
+        TCSubLineExDataEntity tmpVeslSubLineExEntity;
+        DictDataEntity tmpVeslSubLineExEntityEntity = new DictDataEntity(tableNum(TCSubLineExDataEntity));
+        TCItemInfoExEntity tmpSLItemExEntity;
+        DictDataEntity tmpSLItemExEntityEntity = new DictDataEntity(tableNum(TCItemInfoExEntity));
+        TCEdiDateExEntity tmpLineDate;
+        DictDataEntity tmpLineDateEntity = new DictDataEntity(tableNum(TCEdiDateExEntity));
+        TCEdiDateExEntity tmpHdrDate;
+        DictDataEntity tmpHdrDateEntity = new DictDataEntity(tableNum(TCEdiDateExEntity));
+        TCMCRHoldCodeTransEntity tmpMCRHoldCodeTrans;
+        DictDataEntity tmpMCRHoldCodeTransEntity = new DictDataEntity(tableNum(TCMCRHoldCodeTransEntity));
+
+        DictTable tCESLDictTable;
+
+        RefRecId messageAppserverRecId;
+        TCGenericInt messageMessageId;
+
+        UserConnection connection;
+        try
+        {
+            connection = new UserConnection();
+            int64 lLineCount = 0;
+            TCQueueTracker tmpQueTracker;
+            tmpQueTracker.setConnection(connection);
+
+            TCInboundMailbox tmpMailboxMessage;
+            tmpMailboxMessage.setConnection(connection);
+
+            if (queueRecId != 0)
+            {
+                connection.ttsbegin();
+                select forupdate tmpQueTracker where tmpQueTracker.RecId == queueRecId;
+                tmpQueTracker.QueExpireDateTime = DateTimeUtil::addMinutes(DateTimeUtil::utcNow(), 20);
+                tmpQueTracker.update();
+                connection.ttscommit();
+            }
+
+            str curLevel;
+            boolean bItemTableNeedsSaved = false;
+            boolean bItemTableNeedsInsert = false;
+            tCESLDictTable = new DictTable(tableNum(TCExtendedSalesLine));
+            ttsbegin;
+            while(reader.Read())
+            {
+                switch(reader.NodeType)
+                {
+                    case System.Xml.XmlNodeType::Element:
+                        switch(reader.Name)
+                        {
+                            case 'SalesOrderHeader':
+                                tmpOrderHeader.clear();
+                                tmpOrderHeader.initValue();
+                                curLevel = 'SalesOrderHeader';
+                                break;
+                            case 'SalesOrderLine':
+                                if (tmpOrderHeader.RecId == 0)
+                                {
+                                    tmpOrderHeader.defaultRow();
+                                    tmpOrderHeader.validateWrite();
+
+                                    tmpOrderHeader.write();
+                                    tmpXML = tmpOrderHeader.SONum;
+                                    messageAppserverRecId = tmpOrderHeader.AppServerRecID;
+                                    messageMessageId = tmpOrderHeader.InboundMessageID;
+                                }
+                                if (tmpOrderLine.RecId == 0 && tmpOrderLine.SONum != '')
+                                {
+                                    tmpOrderLine.defaultRow();
+                                    tmpOrderLine.validateWrite();
+                                    TCLogger::LogInformation('SalesOrderLine orderLine.write ' + System.DateTime::Now.ToString('mm:ss.fff'));
+                                    tmpOrderLine.write();
+                                    lLineCount++;
+                                    if ((lLineCount mod 20) == 0)
+                                    {
+                                        connection.ttsbegin();
+                                        if (queueRecId != 0)
+                                        {
+                                            select forupdate tmpQueTracker where tmpQueTracker.RecId == queueRecId;
+                                            tmpQueTracker.QueExpireDateTime = DateTimeUtil::addMinutes(DateTimeUtil::utcNow(), 20);
+                                            tmpQueTracker.update();
+                                        }
+                                        select forupdate tmpMailboxMessage where tmpMailboxMessage.AppServerRecId == messageAppserverRecId && tmpMailboxMessage.MessageID == messageMessageId;
+                                        if (tmpMailboxMessage)
+                                        {
+                                            tmpMailboxMessage.CheckpointDateTime = DateTimeUtil::utcNow();
+                                            tmpMailboxMessage.update();
+                                        }
+                                        connection.ttscommit();
+                                    }
+                                    TCLogger::LogInformation('SalesOrderLine DONE orderLine.write ' + System.DateTime::Now.ToString('mm:ss.fff'));
+                                }
+                                curLevel = 'SalesOrderLine';
+                                tmpOrderLine.clear();
+                                tmpOrderLine.initValue();
+                                tmpOrderLine.SONum = tmpOrderHeader.SONum;
+
+                                // can't skip all initialization, so still always need to call this
+                                tmpOrderLine.initFromSalesTable(tmpOrderHeader.SkipInitLinesFromHdr, tmpOrderHeader.SkipInitLineDatesFromHdr);
+                                
+                                TCLogger::LogTrace(strFmt('Header SalesType = %1', tmpOrderHeader.SalesType));
+                                if (tmpOrderHeader.SalesType != SalesType::Sales)
+                                {
+                                    tmpOrderLine.SalesType = tmpOrderHeader.SalesType;
+                                    TCLogger::LogTrace(strFmt('Line SalesType = %1', tmpOrderLine.SalesType));
+                                }
+                                break;
+                            case 'MarkupTransHeader':
+                                if (tmpOrderHeader.RecId == 0)
+                                {
+                                    tmpOrderHeader.defaultRow();
+                                    tmpOrderHeader.validateWrite();
+                                    tmpOrderHeader.write();
+                                    tmpXML = tmpOrderHeader.SONum;
+                                    messageAppserverRecId = tmpOrderHeader.AppServerRecID;
+                                    messageMessageId = tmpOrderHeader.InboundMessageID;
+
+                                }
+                                if (tmpHdrMarkupTrans.RecId == 0 && tmpHdrMarkupTrans.TransRecId != 0)
+                                {
+                                    tmpHdrMarkupTrans.defaultRow();
+                                    tmpHdrMarkupTrans.validateWrite();
+                                    tmpHdrMarkupTrans.write();
+                                }
+                                curLevel = 'MarkupTransHeader';
+                                tmpHdrMarkupTrans.clear();
+                                tmpHdrMarkupTrans.TransRecId = tmpOrderHeader.RecId;
+                                tmpHdrMarkupTrans.TransTableId = tmpOrderHeader.TableId;
+                                tmpHdrMarkupTrans.ModuleCategory = HeadingLine::Heading;
+                                tmpHdrMarkupTrans.ModuleType = MarkupModuleType::Cust;
+                                tmpHdrMarkupTrans.initValue();
+                                break;
+                            case 'DocuRefHeader':
+                                if (tmpOrderHeader.RecId == 0)
+                                {
+                                    tmpOrderHeader.defaultRow();
+                                    tmpOrderHeader.validateWrite();
+                                    tmpOrderHeader.write();
+                                    tmpXML = tmpOrderHeader.SONum;
+                                    messageAppserverRecId = tmpOrderHeader.AppServerRecID;
+                                    messageMessageId = tmpOrderHeader.InboundMessageID;
+
+                                }
+                                if (tmpHdrDocuRef.RecId == 0 && tmpHdrDocuRef.RefRecId != 0)
+                                {
+                                    tmpHdrDocuRef.defaultRow();
+                                    tmpHdrDocuRef.validateWrite();
+                                    tmpHdrDocuRef.write();
+                                }
+                                curLevel = 'DocuRefHeader';
+                                tmpHdrDocuRef.clear();
+                                tmpHdrDocuRef.initValue();
+                                tmpHdrDocuRef.RefRecId = tmpOrderHeader.RecId;
+                                tmpHdrDocuRef.RefTableId = tmpOrderHeader.TableId;
+                                tmpHdrDocuRef.RefCompanyId = tmpOrderHeader.DataAreaId;
+                                break;
+                            case 'EDIHDRRefData':
+                                if (tmpOrderHeader.RecId == 0)
+                                {
+                                    tmpOrderHeader.defaultRow();
+                                    tmpOrderHeader.validateWrite();
+                                    tmpOrderHeader.write();
+                                    tmpXML = tmpOrderHeader.SONum;
+                                    messageAppserverRecId = tmpOrderHeader.AppServerRecID;
+                                    messageMessageId = tmpOrderHeader.InboundMessageID;
+
+                                }
+                                if (tmpVestRefData.RecId == 0 && tmpVestRefData.refRecID != 0)
+                                {
+                                    tmpVestRefData.defaultRow();
+                                    tmpVestRefData.validateWrite();
+                                    tmpVestRefData.write();
+                                }
+                                curLevel = 'EDIHDRRefData';
+                                tmpVestRefData.clear();
+                                tmpVestRefData.initValue();
+                                tmpVestRefData.refRecID = tmpOrderHeader.TCESTRecId;
+                                tmpVestRefData.refTableID = tableNum(TCExtendedSalesTable);
+                                break;
+                            case 'EDIHDRAddrEx':
+                                if (tmpOrderHeader.RecId == 0)
+                                {
+                                    tmpOrderHeader.defaultRow();
+                                    tmpOrderHeader.validateWrite();
+                                    tmpOrderHeader.write();
+                                    tmpXML = tmpOrderHeader.SONum;
+                                    messageAppserverRecId = tmpOrderHeader.AppServerRecID;
+                                    messageMessageId = tmpOrderHeader.InboundMessageID;
+
+                                }
+                                if (tmpVestAddrExEntity.RecId == 0 && tmpVestAddrExEntity.refRecID != 0)
+                                {
+                                    tmpVestAddrExEntity.defaultRow();
+                                    tmpVestAddrExEntity.validateWrite();
+                                    tmpVestAddrExEntity.write();
+                                }
+                                curLevel = 'EDIHDRAddrEx';
+                                tmpVestAddrExEntity.clear();
+                                tmpVestAddrExEntity.initValue();
+                                tmpVestAddrExEntity.refRecID = tmpOrderHeader.TCESTRecId;
+                                tmpVestAddrExEntity.refTableID = tableNum(TCExtendedSalesTable);
+                                break;
+                            case 'EDIHDRPrcAdjEx':
+                                if (tmpOrderHeader.RecId == 0)
+                                {
+                                    tmpOrderHeader.defaultRow();
+                                    tmpOrderHeader.validateWrite();
+                                    tmpOrderHeader.write();
+                                    tmpXML = tmpOrderHeader.SONum;
+                                    messageAppserverRecId = tmpOrderHeader.AppServerRecID;
+                                    messageMessageId = tmpOrderHeader.InboundMessageID;
+
+                                }
+                                if (tmpVestPrcAdjExEntity.RecId == 0 && tmpVestPrcAdjExEntity.refRecID != 0)
+                                {
+                                    tmpVestPrcAdjExEntity.defaultRow();
+                                    tmpVestPrcAdjExEntity.validateWrite();
+                                    tmpVestPrcAdjExEntity.write();
+                                }
+                                curLevel = 'EDIHDRPrcAdjEx';
+                                tmpVestPrcAdjExEntity.clear();
+                                tmpVestPrcAdjExEntity.initValue();
+                                tmpVestPrcAdjExEntity.refRecID = tmpOrderHeader.TCESTRecId;
+                                tmpVestPrcAdjExEntity.refTableID = tableNum(TCExtendedSalesTable);
+                                break;
+                            case 'EDIHDRNotesEx':
+                                if (tmpOrderHeader.RecId == 0)
+                                {
+                                    tmpOrderHeader.defaultRow();
+                                    tmpOrderHeader.validateWrite();
+                                    tmpOrderHeader.write();
+                                    tmpXML = tmpOrderHeader.SONum;
+                                    messageAppserverRecId = tmpOrderHeader.AppServerRecID;
+                                    messageMessageId = tmpOrderHeader.InboundMessageID;
+
+                                }
+                                if (tmpVestNotexExEntity.RecId == 0 && tmpVestNotexExEntity.refRecID != 0)
+                                {
+                                    tmpVestNotexExEntity.defaultRow();
+                                    tmpVestNotexExEntity.validateWrite();
+                                    tmpVestNotexExEntity.write();
+                                }
+                                curLevel = 'EDIHDRNotexEx';
+                                tmpVestNotexExEntity.clear();
+                                tmpVestNotexExEntity.initValue();
+                                tmpVestNotexExEntity.refRecID = tmpOrderHeader.TCESTRecId;
+                                tmpVestNotexExEntity.refTableID = tableNum(TCExtendedSalesTable);
+                                break;
+                            case 'TCEDIDateExHdr':
+                                if (tmpOrderHeader.RecId == 0)
+                                {
+                                    tmpOrderHeader.defaultRow();
+                                    tmpOrderHeader.validateWrite();
+                                    tmpOrderHeader.write();
+                                    tmpXML = tmpOrderHeader.SONum;
+                                    messageAppserverRecId = tmpOrderHeader.AppServerRecID;
+                                    messageMessageId = tmpOrderHeader.InboundMessageID;
+                                }
+                                if (tmpHdrDate.RecId == 0 && tmpHdrDate.refRecID != 0)
+                                {
+                                    tmpHdrDate.defaultRow();
+                                    tmpHdrDate.validateWrite();
+                                    tmpHdrDate.write();
+                                }
+                                curLevel = 'TCEDIDateExHdr';
+                                tmpHdrDate.clear();
+                                tmpHdrDate.initValue();
+                                tmpHdrDate.refRecID = tmpOrderHeader.TCESTRecId;
+                                tmpHdrDate.refTableID = tableNum(TCExtendedSalesTable);
+                                break;
+                            case 'ItemInfoEx':
+                                if (tmpOrderLine.RecId == 0)
+                                {
+                                    tmpOrderLine.defaultRow();
+                                    tmpOrderLine.validateWrite();
+                                    TCLogger::LogInformation('ItemInfoEx orderLine.write ' + System.DateTime::Now.ToString('mm:ss.fff'));
+                                    tmpOrderLine.write();
+                                    lLineCount++;
+                                    if ((lLineCount mod 20) == 0)
+                                    {
+                                        connection.ttsbegin();
+                                        if (queueRecId != 0)
+                                        {
+                                            select forupdate tmpQueTracker where tmpQueTracker.RecId == queueRecId;
+                                            tmpQueTracker.QueExpireDateTime = DateTimeUtil::addMinutes(DateTimeUtil::utcNow(), 20);
+                                            tmpQueTracker.update();
+                                        }
+                                        select forupdate tmpMailboxMessage where tmpMailboxMessage.AppServerRecId == messageAppserverRecId && tmpMailboxMessage.MessageID == messageMessageId;
+                                        if (tmpMailboxMessage)
+                                        {
+                                            tmpMailboxMessage.CheckpointDateTime = DateTimeUtil::utcNow();
+                                            tmpMailboxMessage.update();
+                                        }
+                                        connection.ttscommit();
+                                    }
+                                    TCLogger::LogInformation('ItemInfoEx DONE orderLine.write ' + System.DateTime::Now.ToString('mm:ss.fff'));
+                                }
+                                if (bItemTableNeedsSaved == true && (tmpItemTable.Code != '' || tmpItemTable.CodeQual != ''))
+                                {
+                                    tmpItemTableList.add(tmpItemTable);
+                                    bItemTableNeedsSaved = false;
+                                    bItemTableNeedsInsert = true;
+                                }
+                                curLevel = 'ItemInfoEx';
+                                tmpItemTable.clear();
+                                tmpItemTable.refRecId = tmpOrderLine.TCESLRecId;
+                                tmpItemTable.refTableId = tCESLDictTable.id();
+                                bItemTableNeedsSaved = true;
+                                break;
+                            case 'SLItemInfoEx':
+                                if (tmpVeslSubLineExEntity.RecId == 0)
+                                {
+                                    tmpVeslSubLineExEntity.defaultRow();
+                                    tmpVeslSubLineExEntity.validateWrite();
+                                    tmpVeslSubLineExEntity.write();
+                                }
+                                if (tmpSLItemExEntity.RecId == 0 && (tmpSLItemExEntity.Code != '' || tmpSLItemExEntity.CodeQual != ''))
+                                {
+                                    tmpSLItemExEntity.defaultRow();
+                                    tmpSLItemExEntity.validateWrite();
+                                    tmpSLItemExEntity.write();
+                                }
+                                curLevel = 'SLItemInfoEx';
+                                tmpSLItemExEntity.clear();
+                                tmpSLItemExEntity.initValue();
+                                tmpSLItemExEntity.refRecId = tmpVeslSubLineExEntity.RecId;
+                                tmpSLItemExEntity.refTableId = tableNum(TCSubLineExData);
+                                break;
+                            case 'EDILineRefData':
+                                if (tmpOrderLine.RecId == 0)
+                                {
+                                    tmpOrderLine.defaultRow();
+                                    tmpOrderLine.validateWrite();
+                                    tmpOrderLine.write();
+                                    lLineCount++;
+                                    if ((lLineCount mod 20) == 0)
+                                    {
+                                        connection.ttsbegin();
+                                        if (queueRecId != 0)
+                                        {
+                                            select forupdate tmpQueTracker where tmpQueTracker.RecId == queueRecId;
+                                            tmpQueTracker.QueExpireDateTime = DateTimeUtil::addMinutes(DateTimeUtil::utcNow(), 20);
+                                            tmpQueTracker.update();
+                                        }
+                                        select forupdate tmpMailboxMessage where tmpMailboxMessage.AppServerRecId == messageAppserverRecId && tmpMailboxMessage.MessageID == messageMessageId;
+                                        if (tmpMailboxMessage)
+                                        {
+                                            tmpMailboxMessage.CheckpointDateTime = DateTimeUtil::utcNow();
+                                            tmpMailboxMessage.update();
+                                        }
+                                        connection.ttscommit();
+                                    }
+                                }
+                                if (tmpVeslRefData.RecId == 0 && tmpVeslRefData.refRecID != 0)
+                                {
+                                    tmpVeslRefData.defaultRow();
+                                    tmpVeslRefData.validateWrite();
+                                    tmpVeslRefData.write();
+                                }
+                                curLevel = 'EDILineRefData';
+                                tmpVeslRefData.clear();
+                                tmpVeslRefData.initValue();
+                                tmpVeslRefData.refRecId = tmpOrderLine.TCESLRecId;
+                                tmpVeslRefData.refTableId = tCESLDictTable.id();
+                                break;
+                            case 'EDILineAddrEx':
+                                if (tmpOrderLine.RecId == 0)
+                                {
+                                    tmpOrderLine.defaultRow();
+                                    tmpOrderLine.validateWrite();
+                                    tmpOrderLine.write();
+                                    lLineCount++;
+                                    if ((lLineCount mod 20) == 0)
+                                    {
+                                        connection.ttsbegin();
+                                        if (queueRecId != 0)
+                                        {
+                                            select forupdate tmpQueTracker where tmpQueTracker.RecId == queueRecId;
+                                            tmpQueTracker.QueExpireDateTime = DateTimeUtil::addMinutes(DateTimeUtil::utcNow(), 20);
+                                            tmpQueTracker.update();
+                                        }
+                                        select forupdate tmpMailboxMessage where tmpMailboxMessage.AppServerRecId == messageAppserverRecId && tmpMailboxMessage.MessageID == messageMessageId;
+                                        if (tmpMailboxMessage)
+                                        {
+                                            tmpMailboxMessage.CheckpointDateTime = DateTimeUtil::utcNow();
+                                            tmpMailboxMessage.update();
+                                        }
+                                        connection.ttscommit();
+                                    }
+                                }
+                                if (tmpVeslAddrExEntity.RecId == 0 && tmpVeslAddrExEntity.refRecID != 0)
+                                {
+                                    tmpVeslAddrExEntity.defaultRow();
+                                    tmpVeslAddrExEntity.validateWrite();
+                                    tmpVeslAddrExEntity.write();
+                                }
+                                curLevel = 'EDILineAddrEx';
+                                tmpVeslAddrExEntity.clear();
+                                tmpVeslAddrExEntity.initValue();
+                                tmpVeslAddrExEntity.refRecId = tmpOrderLine.TCESLRecId;
+                                tmpVeslAddrExEntity.refTableId = tCESLDictTable.id();
+                                break;
+                            case 'EDILinePrcAdjEx':
+                                if (tmpOrderLine.RecId == 0)
+                                {
+                                    tmpOrderLine.defaultRow();
+                                    tmpOrderLine.validateWrite();
+                                    tmpOrderLine.write();
+                                    lLineCount++;
+                                    if ((lLineCount mod 20) == 0)
+                                    {
+                                        connection.ttsbegin();
+                                        if (queueRecId != 0)
+                                        {
+                                            select forupdate tmpQueTracker where tmpQueTracker.RecId == queueRecId;
+                                            tmpQueTracker.QueExpireDateTime = DateTimeUtil::addMinutes(DateTimeUtil::utcNow(), 20);
+                                            tmpQueTracker.update();
+                                        }
+                                        select forupdate tmpMailboxMessage where tmpMailboxMessage.AppServerRecId == messageAppserverRecId && tmpMailboxMessage.MessageID == messageMessageId;
+                                        if (tmpMailboxMessage)
+                                        {
+                                            tmpMailboxMessage.CheckpointDateTime = DateTimeUtil::utcNow();
+                                            tmpMailboxMessage.update();
+                                        }
+                                        connection.ttscommit();
+                                    }
+                                }
+                                if (tmpVeslPrcAdjExEntity.RecId == 0 && tmpVeslPrcAdjExEntity.refRecID != 0)
+                                {
+                                    tmpVeslPrcAdjExEntity.defaultRow();
+                                    tmpVeslPrcAdjExEntity.validateWrite();
+                                    tmpVeslPrcAdjExEntity.write();
+                                }
+                                curLevel = 'EDILinePrcAdjEx';
+                                tmpVeslPrcAdjExEntity.clear();
+                                tmpVeslPrcAdjExEntity.initValue();
+                                tmpVeslPrcAdjExEntity.refRecId = tmpOrderLine.TCESLRecId;
+                                tmpVeslPrcAdjExEntity.refTableId = tCESLDictTable.id();
+                                break;
+                            case 'EDILineNotexEx':
+                                if (tmpOrderLine.RecId == 0)
+                                {
+                                    tmpOrderLine.defaultRow();
+                                    tmpOrderLine.validateWrite();
+                                    tmpOrderLine.write();
+                                    lLineCount++;
+                                    if ((lLineCount mod 20) == 0)
+                                    {
+                                        connection.ttsbegin();
+                                        if (queueRecId != 0)
+                                        {
+                                            select forupdate tmpQueTracker where tmpQueTracker.RecId == queueRecId;
+                                            tmpQueTracker.QueExpireDateTime = DateTimeUtil::addMinutes(DateTimeUtil::utcNow(), 20);
+                                            tmpQueTracker.update();
+                                        }
+                                        select forupdate tmpMailboxMessage where tmpMailboxMessage.AppServerRecId == messageAppserverRecId && tmpMailboxMessage.MessageID == messageMessageId;
+                                        if (tmpMailboxMessage)
+                                        {
+                                            tmpMailboxMessage.CheckpointDateTime = DateTimeUtil::utcNow();
+                                            tmpMailboxMessage.update();
+                                        }
+                                        connection.ttscommit();
+                                    }
+                                }
+                                if (tmpVeslNotesExEntity.RecId == 0 && tmpVeslNotesExEntity.refRecID != 0)
+                                {
+                                    tmpVeslNotesExEntity.defaultRow();
+                                    tmpVeslNotesExEntity.validateWrite();
+                                    tmpVeslNotesExEntity.write();
+                                }
+                                curLevel = 'EDILineNotexEx';
+                                tmpVeslNotesExEntity.clear();
+                                tmpVeslNotesExEntity.initValue();
+                                tmpVeslNotesExEntity.refRecId = tmpOrderLine.TCESLRecId;
+                                tmpVeslNotesExEntity.refTableId = tCESLDictTable.id();
+                                break;
+                            case 'TCEDIDateExSL':
+                                if (tmpOrderLine.RecId == 0)
+                                {
+                                    tmpOrderLine.defaultRow();
+                                    tmpOrderLine.validateWrite();
+                                    tmpOrderLine.write();
+                                    lLineCount++;
+                                    if ((lLineCount mod 20) == 0)
+                                    {
+                                        connection.ttsbegin();
+                                        if (queueRecId != 0)
+                                        {
+                                            select forupdate tmpQueTracker where tmpQueTracker.RecId == queueRecId;
+                                            tmpQueTracker.QueExpireDateTime = DateTimeUtil::addMinutes(DateTimeUtil::utcNow(), 20);
+                                            tmpQueTracker.update();
+                                        }
+                                        select forupdate tmpMailboxMessage where tmpMailboxMessage.AppServerRecId == messageAppserverRecId && tmpMailboxMessage.MessageID == messageMessageId;
+                                        if (tmpMailboxMessage)
+                                        {
+                                            tmpMailboxMessage.CheckpointDateTime = DateTimeUtil::utcNow();
+                                            tmpMailboxMessage.update();
+                                        }
+                                        connection.ttscommit();
+                                    }
+                                }
+                                if (tmpLineDate.RecId == 0 && tmpLineDate.refRecID != 0)
+                                {
+                                    tmpLineDate.defaultRow();
+                                    tmpLineDate.validateWrite();
+                                    tmpLineDate.write();
+                                }
+                                curLevel = 'TCEDIDateExSL';
+                                tmpLineDate.clear();
+                                tmpLineDate.initValue();
+                                tmpLineDate.refRecID = tmpOrderLine.TCESLRecId;
+                                tmpLineDate.refTableID = tCESLDictTable.id();
+                                break;
+                            case 'EDISubLineEx':
+                                if (tmpOrderLine.RecId == 0)
+                                {
+                                    tmpOrderLine.defaultRow();
+                                    tmpOrderLine.validateWrite();
+                                    tmpOrderLine.write();
+                                    lLineCount++;
+                                    if ((lLineCount mod 20) == 0)
+                                    {
+                                        connection.ttsbegin();
+                                        if (queueRecId != 0)
+                                        {
+                                            select forupdate tmpQueTracker where tmpQueTracker.RecId == queueRecId;
+                                            tmpQueTracker.QueExpireDateTime = DateTimeUtil::addMinutes(DateTimeUtil::utcNow(), 20);
+                                            tmpQueTracker.update();
+                                        }
+                                        select forupdate tmpMailboxMessage where tmpMailboxMessage.AppServerRecId == messageAppserverRecId && tmpMailboxMessage.MessageID == messageMessageId;
+                                        if (tmpMailboxMessage)
+                                        {
+                                            tmpMailboxMessage.CheckpointDateTime = DateTimeUtil::utcNow();
+                                            tmpMailboxMessage.update();
+                                        }
+                                        connection.ttscommit();
+                                    }
+                                }
+                                if (tmpVeslSubLineExEntity.RecId == 0 && tmpVeslSubLineExEntity.refRecID != 0)
+                                {
+                                    tmpVeslSubLineExEntity.defaultRow();
+                                    tmpVeslSubLineExEntity.validateWrite();
+                                    tmpVeslSubLineExEntity.write();
+                                }
+                                curLevel = 'EDISubLineEx';
+                                tmpVeslSubLineExEntity.clear();
+                                tmpVeslSubLineExEntity.initValue();
+                                tmpVeslSubLineExEntity.refRecId = tmpOrderLine.TCESLRecId;
+                                tmpVeslSubLineExEntity.refTableId = tCESLDictTable.id();
+                                break;
+                            case 'MarkupTransLine':
+                                if (tmpOrderLine.RecId == 0)
+                                {
+                                    tmpOrderLine.defaultRow();
+                                    tmpOrderLine.validateWrite();
+                                    tmpOrderLine.write();
+                                    lLineCount++;
+                                    if ((lLineCount mod 20) == 0)
+                                    {
+                                        connection.ttsbegin();
+                                        if (queueRecId != 0)
+                                        {
+                                            select forupdate tmpQueTracker where tmpQueTracker.RecId == queueRecId;
+                                            tmpQueTracker.QueExpireDateTime = DateTimeUtil::addMinutes(DateTimeUtil::utcNow(), 20);
+                                            tmpQueTracker.update();
+                                        }
+                                        select forupdate tmpMailboxMessage where tmpMailboxMessage.AppServerRecId == messageAppserverRecId && tmpMailboxMessage.MessageID == messageMessageId;
+                                        if (tmpMailboxMessage)
+                                        {
+                                            tmpMailboxMessage.CheckpointDateTime = DateTimeUtil::utcNow();
+                                            tmpMailboxMessage.update();
+                                        }
+                                        connection.ttscommit();
+                                    }
+                                }
+                                if (tmpLineMarkupTrans.RecId == 0 && tmpLineMarkupTrans.TransRecId != 0)
+                                {
+                                    tmpLineMarkupTrans.defaultRow();
+                                    tmpLineMarkupTrans.validateWrite();
+                                    tmpLineMarkupTrans.write();
+                                }
+                                curLevel = 'MarkupTransLine';
+                                tmpLineMarkupTrans.clear();
+                                tmpLineMarkupTrans.initValue();
+                                tmpLineMarkupTrans.TransRecId = tmpOrderLine.RecId;
+                                tmpLineMarkupTrans.TransTableId = tmpOrderLine.TableId;
+                                break;
+                            case 'DocuRefLine':
+                                if (tmpOrderLine.RecId == 0)
+                                {
+                                    tmpOrderLine.defaultRow();
+                                    tmpOrderLine.validateWrite();
+                                    tmpOrderLine.write();
+                                    lLineCount++;
+                                    if ((lLineCount mod 20) == 0)
+                                    {
+                                        connection.ttsbegin();
+                                        if (queueRecId != 0)
+                                        {
+                                            select forupdate tmpQueTracker where tmpQueTracker.RecId == queueRecId;
+                                            tmpQueTracker.QueExpireDateTime = DateTimeUtil::addMinutes(DateTimeUtil::utcNow(), 20);
+                                            tmpQueTracker.update();
+                                        }
+                                        select forupdate tmpMailboxMessage where tmpMailboxMessage.AppServerRecId == messageAppserverRecId && tmpMailboxMessage.MessageID == messageMessageId;
+                                        if (tmpMailboxMessage)
+                                        {
+                                            tmpMailboxMessage.CheckpointDateTime = DateTimeUtil::utcNow();
+                                            tmpMailboxMessage.update();
+                                        }
+                                        connection.ttscommit();
+                                    }
+                                }
+                                if (tmpLineDocuRef.RecId == 0 && tmpLineDocuRef.RefRecId != 0)
+                                {
+                                    tmpLineDocuRef.defaultRow();
+                                    tmpLineDocuRef.validateWrite();
+                                    tmpLineDocuRef.write();
+                                }
+                                curLevel = 'DocuRefLine';
+                                tmpLineDocuRef.clear();
+                                tmpLineDocuRef.initValue();
+                                tmpLineDocuRef.RefRecId = tmpOrderLine.RecId;
+                                tmpLineDocuRef.RefTableId = tmpOrderLine.TableId;
+                                tmpLineDocuRef.RefCompanyId = tmpOrderLine.DataAreaId;
+                                break;
+                            case 'MCRHoldCodeTrans':
+                                if (tmpOrderHeader.RecId == 0)
+                                {
+                                    tmpOrderHeader.defaultRow();
+                                    tmpOrderHeader.validateWrite();
+
+                                    tmpOrderHeader.write();
+                                    tmpXML = tmpOrderHeader.SONum;
+                                    messageAppserverRecId = tmpOrderHeader.AppServerRecID;
+                                    messageMessageId = tmpOrderHeader.InboundMessageID;
+
+                                }
+                                if (tmpMCRHoldCodeTrans.RecId == 0 && tmpMCRHoldCodeTrans.InventRefId != '')
+                                {
+                                    tmpMCRHoldCodeTrans.defaultRow();
+                                    tmpMCRHoldCodeTrans.validateWrite();
+                                    TCLogger::LogInformation('MCRHoldCodeTrans write ' + System.DateTime::Now.ToString('mm:ss.fff'));
+                                    tmpMCRHoldCodeTrans.write();
+                                }
+                                curLevel = 'MCRHoldCodeTrans';
+                                tmpMCRHoldCodeTrans.clear();
+                                tmpMCRHoldCodeTrans.initValue();
+                                tmpMCRHoldCodeTrans.InventRefId = tmpOrderHeader.SONum;
+                                break;
+
+                            default:
+                                LastFieldName = reader.Name;
+                        }
+                        break;
+
+                    case System.Xml.XmlNodeType::Text:
+                        if (reader.Name == '')
+                        {
+                            Types tmpType;
+                            Common tmpRowRecord;
+                            FieldId tmpCurFieldId;
+                            boolean bWasEnum = false;
+                            DictField curDictField;
+                            switch(curLevel)
+                            {
+                                case 'SalesOrderHeader':
+                                    curDictField = new DictField(tmpOrderHeaderEntity.id(), tmpOrderHeaderEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpOrderHeader.setFieldValue(LastFieldName, fieldValue);
+                                        tmpOrderHeader.validateField(curDictField.id());
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpOrderHeader;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'SalesOrderLine':
+                                    FieldId tmpFieldId = tmpOrderLineEntity.fieldName2Id(LastFieldName);
+                                    curDictField = new DictField(tmpOrderLineEntity.id(), tmpOrderLineEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        ExtendedTypeId tmpTypeId = curDictField.typeId();
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpOrderLine.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpOrderLine;
+                                        tmpCurFieldId = tmpFieldId;
+                                    }
+                                    break;
+                                case 'MarkupTransHeader':
+                                    curDictField = new DictField(tmpHdrMarkupTransEntity.id(), tmpHdrMarkupTransEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpHdrMarkupTrans.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpHdrMarkupTrans;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'DocuRefHeader':
+                                    curDictField = new DictField(tmpHdrDocuRefEntity.id(), tmpHdrDocuRefEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpHdrDocuRef.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpHdrDocuRef;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDIHDRRefData':
+                                    curDictField = new DictField(tmpVestRefDataEntity.id(), tmpVestRefDataEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVestRefData.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVestRefData;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDIHDRAddrEx':
+                                    curDictField = new DictField(tmpVestAddrExEntityEntity.id(), tmpVestAddrExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVestAddrExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVestAddrExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDIHDRPrcAdjEx':
+                                    curDictField = new DictField(tmpVestPrcAdjExEntityEntity.id(), tmpVestPrcAdjExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVestPrcAdjExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVestPrcAdjExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDIHDRNotexEx':
+                                    curDictField = new DictField(tmpVestNotexExEntityEntity.id(), tmpVestNotexExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVestNotexExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVestNotexExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'TCEDIDateExHdr':
+                                    curDictField = new DictField(tmpHdrDateEntity.id(), tmpHdrDateEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpHdrDate.setFieldValue(LastFieldName, fieldValue);
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpHdrDate;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'ItemInfoEx':
+                                    curDictField = new DictField(tmpItemExEntityEntity.id(), tmpItemExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpItemTable.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpItemTable;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'SLItemInfoEx':
+                                    curDictField = new DictField(tmpSLItemExEntityEntity.id(), tmpSLItemExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpSLItemExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpSLItemExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDILineRefData':
+                                    curDictField = new DictField(tmpVeslRefDataEntity.id(), tmpVeslRefDataEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVeslRefData.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVeslRefData;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDILineAddrEx':
+                                    curDictField = new DictField(tmpVeslAddrExEntityEntity.id(), tmpVeslAddrExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVeslAddrExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVeslAddrExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDILinePrcAdjEx':
+                                    curDictField = new DictField(tmpVeslPrcAdjExEntityEntity.id(), tmpVeslPrcAdjExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVeslPrcAdjExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVeslPrcAdjExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDILineNotexEx':
+                                    curDictField = new DictField(tmpVeslNotesExEntityEntity.id(), tmpVeslNotesExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVeslNotesExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVeslNotesExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'TCEDIDateExSL':
+                                    curDictField = new DictField(tmpLineDateEntity.id(), tmpLineDateEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpLineDate.setFieldValue(LastFieldName, fieldValue);
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpLineDate;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDISubLineEx':
+                                    curDictField = new DictField(tmpVeslSubLineExEntityEntity.id(), tmpVeslSubLineExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVeslSubLineExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVeslSubLineExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'MarkupTransLine':
+                                    curDictField = new DictField(tmpLineMarkupTransEntity.id(), tmpLineMarkupTransEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpLineMarkupTrans.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpLineMarkupTrans;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'DocuRefLine':
+                                    curDictField = new DictField(tmpLineDocuRefEntity.id(), tmpLineDocuRefEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpLineDocuRef.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpLineDocuRef;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'MCRHoldCodeTrans':
+                                    curDictField = new DictField(tmpMCRHoldCodeTransEntity.id(), tmpMCRHoldCodeTransEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpMCRHoldCodeTrans.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpMCRHoldCodeTrans;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                            }
+                            if (!bWasEnum)
+                            {
+                                switch(tmpType)
+                                {
+                                    case Types::VarString:
+                                    case Types::String:
+                                        tmpRowRecord.setFieldValue(LastFieldName, reader.Value);
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::Integer:
+                                        tmpRowRecord.setFieldValue(LastFieldName, str2Int(reader.Value));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::Real:
+                                        tmpRowRecord.setFieldValue(LastFieldName, str2Num(reader.Value));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::Int64:
+                                        if (curLevel == 'SalesOrderHeader' && LastFieldName == 'DeliveryPostalAddress')
+                                        {
+                                            LogisticsPostalAddress tmpAddr = LogisticsPostalAddress::findRecId(str2Int64(reader.Value), false);
+                                            if (tmpAddr.RecId)
+                                            {
+                                                LogisticsLocation location = LogisticsLocation::find(tmpAddr.Location);
+                                                if (location)
+                                                {
+                                                    tmpOrderHeader.DeliveryLocationId = location.LocationId;
+                                                }
+                                            }
+                                        }
+
+                                        tmpRowRecord.setFieldValue(LastFieldName, str2Int64(reader.Value));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::Date:
+                                        tmpRowRecord.setFieldValue(LastFieldName, str2Date(reader.Value,321));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::UtcDateTime:
+                                        tmpRowRecord.setFieldValue(LastFieldName, str2Datetime(reader.Value,321));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                }
+                            }
+                        }
+                        else
+                        {
+                            Types tmpType;
+                            Common tmpRowRecord;
+                            FieldId tmpCurFieldId;
+                            boolean bWasEnum = false;
+                            DictField curDictField;
+                            switch(curLevel)
+                            {
+                                case 'SalesOrderHeader':
+                                    curDictField = new DictField(tmpOrderHeaderEntity.id(), tmpOrderHeaderEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpOrderHeader.setFieldValue(LastFieldName, fieldValue);
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpOrderHeader;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    switch(tmpType)
+                                    {
+                                        case Types::VarString:
+                                        case Types::String:
+                                            tmpRowRecord.setFieldValue(reader.Name, reader.Value);
+                                            tmpRowRecord.validateField(tmpCurFieldId);
+                                            break;
+                                        case Types::Integer:
+                                            tmpRowRecord.setFieldValue(reader.Name, str2Int(reader.Value));
+                                            tmpRowRecord.validateField(tmpCurFieldId);
+                                            break;
+                                        case Types::Real:
+                                            tmpRowRecord.setFieldValue(reader.Name, str2Num(reader.Value));
+                                            tmpRowRecord.validateField(tmpCurFieldId);
+                                            break;
+                                        case Types::Int64:
+                                            if (reader.Name == 'DeliveryPostalAddress')
+                                            {
+                                                LogisticsPostalAddress tmpAddr = LogisticsPostalAddress::findRecId(str2Int64(reader.Value), false);
+                                                if (tmpAddr.RecId)
+                                                {
+                                                    LogisticsLocation location = LogisticsLocation::find(tmpAddr.Location);
+                                                    if (location)
+                                                    {
+                                                        tmpOrderHeader.DeliveryLocationId = location.LocationId;
+                                                    }
+                                                }
+                                            }
+                                            tmpRowRecord.setFieldValue(reader.Name, str2Int64(reader.Value));
+                                            tmpRowRecord.validateField(tmpCurFieldId);
+                                            break;
+                                        case Types::Date:
+                                            tmpRowRecord.setFieldValue(reader.Name, str2Date(reader.Value,321));
+                                            tmpRowRecord.validateField(tmpCurFieldId);
+                                            break;
+                                        case Types::UtcDateTime:
+                                            tmpRowRecord.setFieldValue(reader.Name, str2Datetime(reader.Value,321));
+                                            tmpRowRecord.validateField(tmpCurFieldId);
+                                            break;
+                                    }
+                                    break;
+
+                                case 'SalesOrderLine':
+                                    curDictField = new DictField(tmpOrderLineEntity.id(), tmpOrderLineEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpOrderLine.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpOrderLine;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'MarkupTransHeader':
+                                    curDictField = new DictField(tmpHdrMarkupTransEntity.id(), tmpHdrMarkupTransEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpHdrMarkupTrans.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpHdrMarkupTrans;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'DocuRefHeader':
+                                    curDictField = new DictField(tmpHdrDocuRefEntity.id(), tmpHdrDocuRefEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpHdrDocuRef.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpHdrDocuRef;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDIHDRRefData':
+                                    curDictField = new DictField(tmpVestRefDataEntity.id(), tmpVestRefDataEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVestRefData.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVestRefData;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDIHDRAddrEx':
+                                    curDictField = new DictField(tmpVestAddrExEntityEntity.id(), tmpVestAddrExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVestAddrExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVestAddrExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDIHDRPrcAdjEx':
+                                    curDictField = new DictField(tmpVestPrcAdjExEntityEntity.id(), tmpVestPrcAdjExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVestPrcAdjExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVestPrcAdjExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDIHDRNotexEx':
+                                    curDictField = new DictField(tmpVestNotexExEntityEntity.id(), tmpVestNotexExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVestNotexExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVestNotexExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'TCEDIDateExHdr':
+                                    curDictField = new DictField(tmpHdrDateEntity.id(), tmpHdrDateEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpHdrDate.setFieldValue(LastFieldName, fieldValue);
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpHdrDate;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'ItemInfoEx':
+                                    curDictField = new DictField(tmpItemExEntityEntity.id(), tmpItemExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpItemTable.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpItemTable;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'SLItemInfoEx':
+                                    curDictField = new DictField(tmpSLItemExEntityEntity.id(), tmpSLItemExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpSLItemExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpSLItemExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDILineRefData':
+                                    curDictField = new DictField(tmpVeslRefDataEntity.id(), tmpVeslRefDataEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVeslRefData.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVeslRefData;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDILineAddrEx':
+                                    curDictField = new DictField(tmpVeslAddrExEntityEntity.id(), tmpVeslAddrExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVeslAddrExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVeslAddrExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDILinePrcAdjEx':
+                                    curDictField = new DictField(tmpVeslPrcAdjExEntityEntity.id(), tmpVeslPrcAdjExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVeslPrcAdjExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVeslPrcAdjExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDILineNotexEx':
+                                    curDictField = new DictField(tmpVeslNotesExEntityEntity.id(), tmpVeslNotesExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVeslNotesExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVeslNotesExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'TCEDIDateExSL':
+                                    curDictField = new DictField(tmpLineDateEntity.id(), tmpLineDateEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        tmpType = dictType ? dictType.baseType() : curDictField.baseType();
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpLineDate.setFieldValue(LastFieldName, fieldValue);
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpLineDate;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'EDISubLineEx':
+                                    curDictField = new DictField(tmpVeslSubLineExEntityEntity.id(), tmpVeslSubLineExEntityEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpVeslSubLineExEntity.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpVeslSubLineExEntity;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'MarkupTransLine':
+                                    curDictField = new DictField(tmpLineMarkupTransEntity.id(), tmpLineMarkupTransEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpLineMarkupTrans.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpLineMarkupTrans;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'DocuRefLine':
+                                    curDictField = new DictField(tmpLineDocuRefEntity.id(), tmpLineDocuRefEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpLineDocuRef.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpLineDocuRef;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                                case 'MCRHoldCodeTrans':
+                                    curDictField = new DictField(tmpMCRHoldCodeTransEntity.id(), tmpMCRHoldCodeTransEntity.fieldName2Id(LastFieldName));
+                                    if (curDictField == null)
+                                    {
+                                        throw error(strFmt("@TRC:BadXMLForDataEntiy", curLevel, LastFieldName));
+                                    }
+                                    if (curDictField.enumId())
+                                    {
+                                        tmpType = Types::Enum;
+                                    }
+                                    else
+                                    {
+                                        DictType dictType = new DictType(curDictField.typeId());
+                                        if (dictType)
+                                        {
+                                            tmpType = dictType.baseType();
+                                        }
+                                        else
+                                        {
+                                            tmpType = curDictField.type();
+                                        }
+                                    }
+
+                                    if (tmpType == Types::Enum)
+                                    {
+                                        bWasEnum = true;
+                                        DictEnum dictEnum = new DictEnum(curDictField.enumId());
+                                        anytype fieldValue = dictEnum.symbol2Value(reader.Value);
+                                        tmpMCRHoldCodeTrans.setFieldValue(LastFieldName, fieldValue);
+
+                                    }
+                                    else
+                                    {
+                                        tmpRowRecord = tmpMCRHoldCodeTrans;
+                                        tmpCurFieldId = curDictField.id();
+                                    }
+                                    break;
+                            }
+                            if (!bWasEnum)
+                            {
+                                switch(tmpType)
+                                {
+                                    case Types::VarString:
+                                    case Types::String:
+                                        tmpRowRecord.setFieldValue(LastFieldName, reader.Value);
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::Integer:
+                                        tmpRowRecord.setFieldValue(LastFieldName, str2Int(reader.Value));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::Real:
+                                        tmpRowRecord.setFieldValue(LastFieldName, str2Num(reader.Value));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::Int64:
+                                        tmpRowRecord.setFieldValue(LastFieldName, str2Int64(reader.Value));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::Date:
+                                        tmpRowRecord.setFieldValue(LastFieldName, str2Date(reader.Value,321));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                    case Types::UtcDateTime:
+                                        tmpRowRecord.setFieldValue(LastFieldName, str2Datetime(reader.Value,321));
+                                        tmpRowRecord.validateField(tmpCurFieldId);
+                                        break;
+                                }
+                            }
+
+                        }
+                        break;
+                    case System.Xml.XmlNodeType::EndElement:
+                        switch(reader.Name)
+                        {
+                            case 'SalesOrderHeader':
+                                curLevel = '';
+                                break;
+                            case 'SalesOrderLine':
+                                if (tmpOrderLine.RecId == 0 && tmpOrderLine.SONum != '')
+                                {
+                                    tmpOrderLine.defaultRow();
+                                    tmpOrderLine.validateWrite();
+                                    TCLogger::LogInformation('SalesOrderLine orderLine.write ' + System.DateTime::Now.ToString('mm:ss.fff'));
+                                    tmpOrderLine.write();
+                                    lLineCount++;
+                                    if ((lLineCount mod 20) == 0)
+                                    {
+                                        connection.ttsbegin();
+                                        if (queueRecId != 0)
+                                        {
+                                            select forupdate tmpQueTracker where tmpQueTracker.RecId == queueRecId;
+                                            tmpQueTracker.QueExpireDateTime = DateTimeUtil::addMinutes(DateTimeUtil::utcNow(), 20);
+                                            tmpQueTracker.update();
+                                        }
+                                        select forupdate tmpMailboxMessage where tmpMailboxMessage.AppServerRecId == messageAppserverRecId && tmpMailboxMessage.MessageID == messageMessageId;
+                                        if (tmpMailboxMessage)
+                                        {
+                                            tmpMailboxMessage.CheckpointDateTime = DateTimeUtil::utcNow();
+                                            tmpMailboxMessage.update();
+                                        }
+                                        connection.ttscommit();
+                                    }
+                                    TCLogger::LogInformation('SalesOrderLine DONE orderLine.write ' + System.DateTime::Now.ToString('mm:ss.fff'));
+                                }
+                                curLevel = 'SalesOrderHeader';
+                                break;
+                            case 'MarkupTransHeader':
+                                if (tmpHdrMarkupTrans.RecId == 0 && tmpHdrMarkupTrans.TransRecId != 0)
+                                {
+                                    SalesTable tmpTable = SalesTable::findRecId(tmpOrderHeader.RecId, false);
+                                    MarkupTable tmpMarkup = MarkupTable::find(MarkupModuleType::Cust, tmpHdrMarkupTrans.MarkupCode, false);
+                                    MarkupTrans markupTrans;
+                                    markupTrans.clear();
+                                    markupTrans.TransTableId    = tmpTable.TableId;
+                                    markupTrans.TransRecId      = tmpTable.RecId;
+                                    markupTrans.initValue();    //initValue call must be later then transTableId and transRecId are populated
+                                    markupTrans.initFromMarkupTable(tmpMarkup);
+                                    markupTrans.initFromSalesTable(tmpTable);
+                                    markupTrans.MarkupCode      = tmpMarkup.MarkupCode;
+                                    markupTrans.ModuleCategory  = HeadingLine::Heading;
+                                    markupTrans.ModuleType      = MarkupModuleType::Cust;
+                                    markupTrans.MarkupCategory  = tmpHdrMarkupTrans.MarkupCategory;
+                                    markupTrans.Value           = tmpHdrMarkupTrans.Value;
+                                    markupTrans.Keep            = tmpHdrMarkupTrans.Keep;
+                                    markupTrans.insert();
+                                    tmpHdrMarkupTrans.clear();
+                                }
+                                curLevel = 'SalesOrderHeader';
+                                break;
+                            case 'DocuRefHeader':
+                                if (tmpHdrDocuRef.RecId == 0 && tmpHdrDocuRef.RefRecId != 0)
+                                {
+                                    tmpHdrDocuRef.defaultRow();
+                                    tmpHdrDocuRef.validateWrite();
+                                    tmpHdrDocuRef.write();
+                                }
+                                curLevel = 'SalesOrderHeader';
+                                break;
+                            case 'EDIHDRRefData':
+                                if (tmpVestRefData.RecId == 0 && tmpVestRefData.RefRecId != 0)
+                                {
+                                    tmpVestRefData.defaultRow();
+                                    tmpVestRefData.validateWrite();
+                                    tmpVestRefData.write();
+                                }
+                                curLevel = 'SalesOrderHeader';
+                                break;
+                            case 'EDIHDRAddrEx':
+                                if (tmpVestAddrExEntity.RecId == 0 && tmpVestAddrExEntity.RefRecId != 0)
+                                {
+                                    tmpVestAddrExEntity.defaultRow();
+                                    tmpVestAddrExEntity.validateWrite();
+                                    tmpVestAddrExEntity.write();
+                                }
+                                curLevel = 'SalesOrderHeader';
+                                break;
+                            case 'EDIHDRPrcAdjEx':
+                                if (tmpVestPrcAdjExEntity.RecId == 0 && tmpVestPrcAdjExEntity.RefRecId != 0)
+                                {
+                                    tmpVestPrcAdjExEntity.defaultRow();
+                                    tmpVestPrcAdjExEntity.validateWrite();
+                                    tmpVestPrcAdjExEntity.write();
+                                }
+                                curLevel = 'SalesOrderHeader';
+                                break;
+                            case 'EDIHDRNotexEx':
+                                if (tmpVestNotexExEntity.RecId == 0 && tmpVestNotexExEntity.RefRecId != 0)
+                                {
+                                    tmpVestNotexExEntity.defaultRow();
+                                    tmpVestNotexExEntity.validateWrite();
+                                    tmpVestNotexExEntity.write();
+                                }
+                                curLevel = 'SalesOrderHeader';
+                                break;
+                            case 'TCEDIDateExHdr':
+                                if (tmpHdrDate.RecId == 0 && tmpHdrDate.refRecID != 0)
+                                {
+                                    tmpHdrDate.defaultRow();
+                                    tmpHdrDate.validateWrite();
+                                    tmpHdrDate.write();
+                                }
+                                curLevel = 'SalesOrderHeader';
+                                break;
+                            case 'ItemInfoEx':
+                                if (bItemTableNeedsSaved == true && (tmpItemTable.Code != '' || tmpItemTable.CodeQual != ''))
+                                {
+                                    tmpItemTableList.add(tmpItemTable);
+                                    bItemTableNeedsSaved = false;
+                                    bItemTableNeedsInsert = true;
+                                }
+                                curLevel = 'SalesOrderLine';
+                                break;
+                            case 'SLItemInfoEx':
+                                if (tmpSLItemExEntity.RecId == 0 && (tmpSLItemExEntity.Code != '' || tmpSLItemExEntity.CodeQual != ''))
+                                {
+                                    tmpSLItemExEntity.defaultRow();
+                                    tmpSLItemExEntity.validateWrite();
+                                    tmpSLItemExEntity.write();
+                                }
+                                curLevel = 'EDISubLineEx';
+                                break;
+                            case 'MarkupTransLine':
+                                if (tmpLineMarkupTrans.RecId == 0 && tmpLineMarkupTrans.TransRecId != 0)
+                                {
+                                    SalesLine tmpLine = SalesLine::findRecId(tmpOrderLine.RecId, false);
+                                    MarkupTable tmpMarkup = MarkupTable::find(MarkupModuleType::Cust, tmpLineMarkupTrans.MarkupCode, false);
+                                    MarkupTrans markupTrans;
+                                    markupTrans.clear();
+                                    markupTrans.TransTableId    = tmpLine.TableId;
+                                    markupTrans.TransRecId      = tmpLine.RecId;
+                                    markupTrans.initValue();    //initValue call must be later then transTableId and transRecId are populated
+                                    markupTrans.initFromMarkupTable(tmpMarkup);
+                                    markupTrans.initFromSalesLine(tmpline);
+                                    markupTrans.MarkupCode      = tmpMarkup.MarkupCode;
+                                    markupTrans.ModuleCategory  = HeadingLine::Line;
+                                    markupTrans.ModuleType      = MarkupModuleType::Cust;
+                                    markupTrans.MarkupCategory  = tmpLineMarkupTrans.MarkupCategory;
+                                    markupTrans.Value           = tmpLineMarkupTrans.Value;
+                                    markupTrans.Keep            = tmpLineMarkupTrans.Keep;
+                                    markupTrans.insert();
+                                    tmpLineMarkupTrans.clear();
+                                }
+                                curLevel = 'SalesOrderLine';
+                                break;
+                            case 'EDILineRefData':
+                                if (tmpVeslRefData.RecId == 0 && tmpVeslRefData.refRecID != 0)
+                                {
+                                    tmpVeslRefData.defaultRow();
+                                    tmpVeslRefData.validateWrite();
+                                    tmpVeslRefData.write();
+                                }
+                                curLevel = 'SalesOrderLine';
+                                break;
+                            case 'EDILineAddrEx':
+                                if (tmpVeslAddrExEntity.RecId == 0 && tmpVeslAddrExEntity.refRecID != 0)
+                                {
+                                    tmpVeslAddrExEntity.defaultRow();
+                                    tmpVeslAddrExEntity.validateWrite();
+                                    tmpVeslAddrExEntity.write();
+                                }
+                                curLevel = 'SalesOrderLine';
+                                break;
+                            case 'EDILinePrcAdjEx':
+                                if (tmpVeslPrcAdjExEntity.RecId == 0 && tmpVeslPrcAdjExEntity.refRecID != 0)
+                                {
+                                    tmpVeslPrcAdjExEntity.defaultRow();
+                                    tmpVeslPrcAdjExEntity.validateWrite();
+                                    tmpVeslPrcAdjExEntity.write();
+                                }
+                                curLevel = 'SalesOrderLine';
+                                break;
+                            case 'EDILineNotesEx':
+                                if (tmpVeslNotesExEntity.RecId == 0 && tmpVeslNotesExEntity.refRecID != 0)
+                                {
+                                    tmpVeslNotesExEntity.defaultRow();
+                                    tmpVeslNotesExEntity.validateWrite();
+                                    tmpVeslNotesExEntity.write();
+                                }
+                                curLevel = 'SalesOrderLine';
+                                break;
+                            case 'TCEDIDateExSL':
+                                if (tmpLineDate.RecId == 0 && tmpLineDate.refRecID != 0)
+                                {
+                                    tmpLineDate.defaultRow();
+                                    tmpLineDate.validateWrite();
+                                    tmpLineDate.write();
+                                }
+                                curLevel = 'SalesOrderLine';
+                                break;
+                            case 'EDISubLineEx':
+                                if (tmpVeslSubLineExEntity.RecId == 0 && tmpVeslSubLineExEntity.refRecID != 0)
+                                {
+                                    tmpVeslSubLineExEntity.defaultRow();
+                                    tmpVeslSubLineExEntity.validateWrite();
+                                    tmpVeslSubLineExEntity.write();
+                                }
+                                curLevel = 'SalesOrderLine';
+                                break;
+                            case 'DocuRefLine':
+                                if (tmpLineDocuRef.RecId == 0 && tmpLineDocuRef.RefRecId != 0)
+                                {
+                                    tmpLineDocuRef.defaultRow();
+                                    tmpLineDocuRef.validateWrite();
+                                    tmpLineDocuRef.write();
+                                }
+                                curLevel = 'SalesOrderLine';
+                                break;
+                            case 'MCRHoldCodeTrans':
+                                if (tmpMCRHoldCodeTrans.RecId == 0 && tmpMCRHoldCodeTrans.InventRefId != '')
+                                {
+                                    tmpMCRHoldCodeTrans.defaultRow();
+                                    tmpMCRHoldCodeTrans.validateWrite();
+                                    tmpMCRHoldCodeTrans.write();
+                                }
+                                curLevel = 'SalesOrderHeader';
+                                break;
+                            default:
+                                LastFieldName = '';
+                        }
+                        break;
+                }
+            }
+            if (tmpOrderLine.RecId == 0 && tmpOrderLine.SONum != '')
+            {
+                tmpOrderLine.defaultRow();
+                tmpOrderLine.validateWrite();
+                TCLogger::LogInformation('cleanup orderLine.write ' + System.DateTime::Now.ToString('mm:ss.fff'));
+                tmpOrderLine.write();
+                lLineCount++;
+                if ((lLineCount mod 20) == 0)
+                {
+                    connection.ttsbegin();
+                    if (queueRecId != 0)
+                    {
+                        select forupdate tmpQueTracker where tmpQueTracker.RecId == queueRecId;
+                        tmpQueTracker.QueExpireDateTime = DateTimeUtil::addMinutes(DateTimeUtil::utcNow(), 20);
+                        tmpQueTracker.update();
+                    }
+                    select forupdate tmpMailboxMessage where tmpMailboxMessage.AppServerRecId == messageAppserverRecId && tmpMailboxMessage.MessageID == messageMessageId;
+                    if (tmpMailboxMessage)
+                    {
+                        tmpMailboxMessage.CheckpointDateTime = DateTimeUtil::utcNow();
+                        tmpMailboxMessage.update();
+                    }
+                    connection.ttscommit();
+                }
+                TCLogger::LogInformation('cleanup DONE orderLine.write ' + System.DateTime::Now.ToString('mm:ss.fff'));
+            }
+            if (tmpHdrMarkupTrans.RecId == 0 && tmpHdrMarkupTrans.TransRecId != 0)
+            {
+                tmpHdrMarkupTrans.defaultRow();
+                tmpHdrMarkupTrans.validateWrite();
+                tmpHdrMarkupTrans.write();
+            }
+            if (tmpHdrDocuRef.RecId == 0 && tmpHdrDocuRef.RefRecId != 0)
+            {
+                tmpHdrDocuRef.defaultRow();
+                tmpHdrDocuRef.validateWrite();
+                tmpHdrDocuRef.write();
+            }
+            if (tmpVestRefData.RecId == 0 && tmpVestRefData.RefRecId != 0)
+            {
+                tmpVestRefData.defaultRow();
+                tmpVestRefData.validateWrite();
+                tmpVestRefData.write();
+            }
+            if (tmpVestAddrExEntity.RecId == 0 && tmpVestAddrExEntity.refRecID != 0)
+            {
+                tmpVestAddrExEntity.defaultRow();
+                tmpVestAddrExEntity.validateWrite();
+                tmpVestAddrExEntity.write();
+            }
+            if (tmpVestPrcAdjExEntity.RecId == 0 && tmpVestPrcAdjExEntity.refRecID != 0)
+            {
+                tmpVestPrcAdjExEntity.defaultRow();
+                tmpVestPrcAdjExEntity.validateWrite();
+                tmpVestPrcAdjExEntity.write();
+            }
+            if (tmpVestNotexExEntity.RecId == 0 && tmpVestNotexExEntity.refRecID != 0)
+            {
+                tmpVestNotexExEntity.defaultRow();
+                tmpVestNotexExEntity.validateWrite();
+                tmpVestNotexExEntity.write();
+            }
+            if (tmpHdrDate.RecId == 0 && tmpHdrDate.refRecID != 0)
+            {
+                tmpHdrDate.defaultRow();
+                tmpHdrDate.validateWrite();
+                tmpHdrDate.write();
+            }
+            if (bItemTableNeedsSaved == true && (tmpItemTable.Code != '' || tmpItemTable.CodeQual != ''))
+            {
+                tmpItemTableList.add(tmpItemTable);
+                bItemTableNeedsSaved = false;
+                bItemTableNeedsInsert = true;
+            }
+            if (bItemTableNeedsInsert == true)
+            {
+                TCLogger::LogInformation('cleanup itemListINsert ' + System.DateTime::Now.ToString('mm:ss.fff'));
+                tmpItemTableList.insertDatabase();
+                TCLogger::LogInformation('cleanup itemListINsert Done ' + System.DateTime::Now.ToString('mm:ss.fff'));
+            }
+            if (tmpSLItemExEntity.RecId == 0 && (tmpSLItemExEntity.Code != '' || tmpSLItemExEntity.CodeQual != ''))
+            {
+                tmpSLItemExEntity.defaultRow();
+                tmpSLItemExEntity.validateWrite();
+                tmpSLItemExEntity.write();
+            }
+            if (tmpLineMarkupTrans.RecId == 0 && tmpLineMarkupTrans.TransRecId != 0)
+            {
+                tmpLineMarkupTrans.defaultRow();
+                tmpLineMarkupTrans.validateWrite();
+                tmpLineMarkupTrans.write();
+            }
+            if (tmpLineDocuRef.RecId == 0 && tmpLineDocuRef.RefRecId != 0)
+            {
+                tmpLineDocuRef.defaultRow();
+                tmpLineDocuRef.validateWrite();
+                tmpLineDocuRef.write();
+            }
+            if (tmpVeslRefData.RecId == 0 && tmpVeslRefData.refRecID != 0)
+            {
+                tmpVeslRefData.defaultRow();
+                tmpVeslRefData.validateWrite();
+                tmpVeslRefData.write();
+            }
+            if (tmpVeslAddrExEntity.RecId == 0 && tmpVeslAddrExEntity.refRecID != 0)
+            {
+                tmpVeslAddrExEntity.defaultRow();
+                tmpVeslAddrExEntity.validateWrite();
+                tmpVeslAddrExEntity.write();
+            }
+            if (tmpVeslPrcAdjExEntity.RecId == 0 && tmpVeslPrcAdjExEntity.refRecID != 0)
+            {
+                tmpVeslPrcAdjExEntity.defaultRow();
+                tmpVeslPrcAdjExEntity.validateWrite();
+                tmpVeslPrcAdjExEntity.write();
+            }
+            if (tmpVeslNotesExEntity.RecId == 0 && tmpVeslNotesExEntity.refRecID != 0)
+            {
+                tmpVeslNotesExEntity.defaultRow();
+                tmpVeslNotesExEntity.validateWrite();
+                tmpVeslNotesExEntity.write();
+            }
+            if (tmpLineDate.RecId == 0 && tmpLineDate.refRecID != 0)
+            {
+                tmpLineDate.defaultRow();
+                tmpLineDate.validateWrite();
+                tmpLineDate.write();
+            }
+            if (tmpVeslSubLineExEntity.RecId == 0 && tmpVeslSubLineExEntity.refRecID != 0)
+            {
+                tmpVeslSubLineExEntity.defaultRow();
+                tmpVeslSubLineExEntity.validateWrite();
+                tmpVeslSubLineExEntity.write();
+            }
+            if (tmpMCRHoldCodeTrans.RecId == 0 && tmpMCRHoldCodeTrans.InventRefId != '')
+            {
+                tmpMCRHoldCodeTrans.defaultRow();
+                tmpMCRHoldCodeTrans.validateWrite();
+                tmpMCRHoldCodeTrans.write();
+            }
+            ttscommit;
+            if (tmpXML)
+            {
+                this.interCompanyAutoCreateOrders(tmpXML);
+            }
+        }
+        finally
+        {
+            connection.finalize();
+        }
+        return tmpXML;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canInterCompanyAutoCreateOrders</Name>
+				<Source><![CDATA[
+    internal boolean canInterCompanyAutoCreateOrders(SalesTable salesTable)
+    {
+        return salesTable.InterCompanyAutoCreateOrders
+                &&  salesTable.ReturnStatus != ReturnStatusHeader::Canceled
+                &&  salesTable.ReturnStatus != ReturnStatusHeader::Closed
+                && (salesTable.CreatedBy  == curUserId() ||
+                    salesTable.ModifiedBy == curUserId() ||
+                   !SalesTable::find(salesTable.SalesId).InterCompanyAutoCreateOrders)
+                &&  SalesTableType::construct(salesTable).canCreatePurchOrder()
+                && (!salesTable.existInterCompanySales());
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>interCompanyAutoCreateOrders</Name>
+				<Source><![CDATA[
+    private void interCompanyAutoCreateOrders(SalesId salesId)
+    {
+        boolean     interCompanyVendorFound;
+
+        SalesTable salesTableLocal = SalesTable::find(salesId);
+        if (this.canInterCompanyAutoCreateOrders(salesTableLocal))
+        {
+            SalesLine   salesLineLocal;
+
+            // <GIN>
+            if (TaxParameters::find().Excise_IN
+                || TaxParameters::find().vat_in
+                || TaxWithholdParameters_IN::checkTaxParameters())
+            {
+                while select forceplaceholders salesLineLocal
+                      where salesLineLocal.SalesId == salesTableLocal.SalesId
+                      &&    salesLineLocal.ItemId  != ''
+                {
+                    if (salesLineLocal.defaultIntercompanyVendor().interCompanyTradingPartnerCustomer())
+                    {
+                        interCompanyVendorFound = true;
+                        break;
+                    }
+                }
+            }
+            else
+            // </GIN>
+            {
+                while select forceplaceholders salesLineLocal
+                      where salesLineLocal.SalesId     == salesTableLocal.SalesId
+                      &&    salesLineLocal.InventRefId == ''
+                      &&    salesLineLocal.ItemId      != ''
+                {
+                    if (salesLineLocal.defaultIntercompanyVendor().interCompanyTradingRelationActive())
+                    {
+                        interCompanyVendorFound = true;
+                        break;
+                    }
+                }
+            }
+
+            // Don't execute intercompany logic for exchange orders - intercompany processing
+            // will happen when the exchange is completed via the
+            // returns process or payments are approved or when the last hold
+            // is released against it.
+            if (interCompanyVendorFound
+                && (!salesTableLocal.mcrIsCallCenter() || !salesTableLocal.mcrReturnSalesTable().IsExchange))
+            {
+                TradeInterCompany::autoCreateOrder(salesTableLocal);
+            }
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>readDocument</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Reads a specific sales order document
+    /// </summary>
+    /// <param name = "salesID">The SAles id of the document to read</param>
+    /// <returns>An XML representation of the documnet</returns>
+    public str readDocument(str salesID)
+    {
+        TCSalesOrderHeaderEntity salesHeader;
+        TCSalesOrderLineEntity salesLine;
+        
+        select firstonly salesHeader where salesHeader.SONum == salesID;
+        System.Xml.XmlWriter tmpXMLDoc;
+        System.Text.StringBuilder tmpBuilder = new System.Text.StringBuilder();
+        tmpXMLDoc = System.Xml.XmlWriter::Create(tmpBuilder);
+        str returnXML;
+        if (salesHeader.RecId)
+        {
+            tmpXMLDoc.WriteStartDocument();
+            
+            tmpXMLDoc.WriteStartElement('SalesOrderHeader');
+            ListEnumerator tmpHdrFields = salesHeader.GetFieldNames().getEnumerator();
+            while(tmpHdrFields.moveNext())
+            {
+                tmpXMLDoc.WriteElementString(tmpHdrFields.current(), salesHeader.getFieldValue(tmpHdrFields.current()));
+            }
+            
+            
+            while select salesLine where salesLine.SONum == salesHeader.SONum
+            {
+                tmpXMLDoc.WriteStartElement('SalesOrderLine');
+
+                ListEnumerator tmpLineFields = salesLine.GetFieldNames().getEnumerator();
+
+                while(tmpLineFields.moveNext())
+                {
+                    tmpXMLDoc.WriteElementString(tmpLineFields.current(), salesLine.getFieldValue(tmpLineFields.current()));
+                }
+
+                tmpXMLDoc.WriteEndElement();
+            }
+            tmpXMLDoc.WriteEndElement();
+            tmpXMLDoc.Close();
+            returnXML = tmpBuilder.ToString();
+        }
+        return returnXML;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

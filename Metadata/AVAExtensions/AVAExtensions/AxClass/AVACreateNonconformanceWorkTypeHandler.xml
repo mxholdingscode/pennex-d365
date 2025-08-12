@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVACreateNonconformanceWorkTypeHandler</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+[WhsWorkTypeFactory(WhsWorkType::AVANonconformance)]
+class AVACreateNonconformanceWorkTypeHandler extends WhsWorkTypeHandler
+{
+    #AVAWHSRFNonconformance
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>determineStep</Name>
+				<Source><![CDATA[
+    public void determineStep(WhsWorkStepContext _context)
+    {
+        WHSWorkLine workLine = _context.workLine;
+        WHSWorkTable workTable = _context.workLine.whsWorkTable();
+        WhsrfPassthrough pass = _context.pass;
+        WhsWorkExecuteDisplay workExecuteDisplay = _context.workExecuteDisplay;
+        WHSLicensePlateId LP = workTable.TargetLicensePlateId;
+     
+        if(_context.step == #StepMax)
+        {
+            if(LP && (!AVANonConformanceHelper::existByLP(LP)))
+            {
+                pass.insert(#CreateNonconformance,workLine.WorkId);
+                _context.nextForm = workExecuteDisplay.buildNonconformanceScreen(_context.nextForm,"@AVAExtensions:CreateNonconformance");
+                _context.step = #ProcessNonconformance;
+            }
+            else
+            {
+                _context.nextForm = workExecuteDisplay.buildConfirmScreen(_context.nextForm,"@AVAExtensions:FoundLPNonconformance");
+                _context.step = #CustomConfirmation;
+            }
+        }
+        else if(_context.step == #ProcessNonconformance)
+        {
+            
+            _context.nextForm = workExecuteDisplay.buildNonconformanceScreen(_context.nextForm,"@AVAExtensions:CreateNonconformance");
+
+            //determine next step
+            if(pass.lookupStr(#RefNum))
+            {
+                if(pass.lookupStr(#NCSelectedValueProblemType))
+                {
+                    InventTestDefectQty selectedDefectiveQty = pass.exists(#inventQtyWork) ? pass.lookup(#InventQtyWork) : 0;
+
+                    str selectedRefNum = pass.lookup(#RefNum);
+               
+                    if(selectedDefectiveQty == 0)
+                    {
+                        _context.step = #ProcessNonconformance;
+                    }
+                    else if(AVANonConformanceHelper::existByLP(LP))
+                    {
+                        _context.step = #CustomConfirmation;
+                        _context.recall = true;
+                       
+                    }
+                    else
+                    {
+                      
+                        //create nonconformance
+                        InventNonConformanceTable nonConformanceTable;
+                        InventNonConformanceType enumNonconformanceType;
+                        PurchLine                purchLine;
+                        container selectedProblemTypeValue = str2con(pass.lookupStr(#NCSelectedValueProblemType),",");
+                        InventDim batchId;
+                        ItemId itemId = pass.lookupStr(#Itemid);
+
+                        select firstonly inventBatchId from batchId where batchId.LicensePlateId == LP && batchId.inventBatchId != '';
+
+                        InventDim toInventDim = InventDim::find(pass.lookupstr(#InventDimId));
+                        toInventDim.LicensePlateId = LP;
+                        toInventDim.inventBatchId = batchId.inventBatchId;
+                        toInventDim.wMSLocationId = pass.lookupstr(#LocOrLP);
+                        toInventDim = InventDim::findOrCreate(toInventDim);
+
+                        nonConformanceTable.initValue();
+                        nonConformanceTable.InventNonConformanceID = NumberSeq::newGetNum(InventParameters::numRefNonConformanceId()).num();
+                        nonConformanceTable.InventRefId = selectedRefNum;
+                        nonConformanceTable.InventNonConformanceType = str2Enum(enumNonconformanceType,pass.lookupStr(#NonconformanceType));
+                        nonConformanceTable.InventTestProblemTypeId = conPeek(selectedProblemTypeValue,1);
+                        nonConformanceTable.TestDefectQty = selectedDefectiveQty;
+                        nonConformanceTable.initFromReference();
+                        nonConformanceTable.ItemId      =   itemId;
+                        nonConformanceTable.InventDimId = toInventDim.inventDimId;
+
+
+                        if (nonConformanceTable.validateWrite())
+                        {
+                            nonConformanceTable.insert();
+                            _context.step = #CustomConfirmation;
+                            _context.recall = true;
+
+                        }
+                        else
+                        {
+                            _context.step = #ProcessNonconformance;
+                        }
+                    }
+                }
+                else
+                {
+                    _context.step = #ProcessNonconformance;
+                }
+            }
+            else
+            {
+                _context.step = #ProcessNonconformance;
+            }
+           
+        }
+      
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>executeWorkLine</Name>
+				<Source><![CDATA[
+    public WHSWorkLine executeWorkLine(WhsWorkExecute _workExecute, WHSWorkLine _workLine, WHSUserId _userId)
+    {
+        return _workExecute.confirmCustomWork(_workLine.WorkId, _workLine.LineNum, _userId);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

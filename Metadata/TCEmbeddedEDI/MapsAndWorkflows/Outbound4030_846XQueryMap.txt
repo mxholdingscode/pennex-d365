@@ -1,0 +1,449 @@
+﻿(: Module-AR :)
+(: Function-PRICAT :)
+(: SubFunction-Catalog :)
+(: DocClass-X12_846_4030Class :)
+(: DataEngine-Default :)
+declare namespace c = "http://www.w3.org/2001/XMLSchema";
+declare namespace d = "http://www.w3.org/2001/XMLSchema-instance";
+declare namespace s = "http://tempuri.org/SettingsLayout.xsd";
+declare namespace g = "http://tempuri.org/SystemGlobalsLayout.xsd";
+(: declare variable $crossreferences external; :)
+(: declare variable $originaldocs external; :)
+
+declare function local:repeat-string 
+  ( $stringToRepeat as xs:string? ,
+    $count as xs:integer )  as xs:string {
+       
+   string-join((for $i in 1 to $count return $stringToRepeat),
+                        '')
+ } ;
+
+
+declare function local:pad-integer-to-length 
+  ( $integerToPad as xs:anyAtomicType? ,
+    $length as xs:integer )  as xs:string {
+       
+   if ($length < string-length(string($integerToPad)))
+   then error(xs:QName('local:Integer_Longer_Than_Length'))
+   else concat
+         (local:repeat-string(
+            '0',$length - string-length(string($integerToPad))),
+          string($integerToPad))
+ } ;
+
+declare function local:fnDateToEDIString($inDate as xs:date) as xs:string
+{
+  let $yr := local:pad-integer-to-length(fn:year-from-date($inDate),4)
+  let $mn := local:pad-integer-to-length(fn:month-from-date($inDate),2)
+  let $dy := local:pad-integer-to-length(fn:day-from-date($inDate),2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+declare function local:fnAXDateStrToEDIString($inDate as xs:string) as xs:string
+{
+  let $yr := fn:substring($inDate, 1, 4)
+  let $mn := fn:substring($inDate, 6, 2)
+  let $dy := fn:substring($inDate, 9, 2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+
+declare function local:fnGetOutboundItemInfo($inVal as element()*, $extItems as element()*) as element()*
+{
+	let $returnRef := $extItems//OutboundExternalItemInfo[IdentifyingID = $inVal/RecId]
+
+	return $returnRef
+
+};
+
+declare function local:fnProductID_To_LineInfo
+	($qualifier as xs:string , 
+	$productID as xs:string ) as element()
+{	
+	<LineInfo>
+		<ProdSrvcIdQual>
+			{
+			$qualifier
+			}
+		</ProdSrvcIdQual>,
+		<ProdSrvcId>
+			{
+			$productID
+			}
+		</ProdSrvcId>
+	</LineInfo>
+};
+
+
+declare function local:fnGetXRefItemProductIDsFromLineStructure($inElem as element()*, $inQuals as element()*, $inItemInfo as element()*) as element()*
+{
+let $OrderLine := $inElem
+return
+	<LineInformation>
+	{
+	if ($inItemInfo/PartnerItemNumber and string-length($inItemInfo/PartnerItemNumber/text()) > 0) then
+		local:fnProductID_To_LineInfo($inQuals/s:ExternalItemQualifier/text(), $inItemInfo/PartnerItemNumber/text())
+	else()
+	}
+	{
+	if ($inItemInfo/EdiColor and string-length($inItemInfo/EdiColor/text()) > 0) then
+		local:fnProductID_To_LineInfo($inQuals/s:ColorCodeQualifier/text(), $inItemInfo/EdiColor/text())
+	else()
+	}
+	{
+	if ($inItemInfo/EdiSize and string-length($inItemInfo/EdiSize/text()) > 0) then
+		local:fnProductID_To_LineInfo($inQuals/s:SizeCodeQualifier/text(), $inItemInfo/EdiSize/text())
+	else()
+	}
+	{
+	if ($inItemInfo/EdiStyle and string-length($inItemInfo/EdiStyle/text()) > 0) then
+		local:fnProductID_To_LineInfo($inQuals/s:StyleCodeQualifier/text(), $inItemInfo/EdiStyle/text())
+	else()
+	}
+	{
+	if ($inItemInfo/GTIN and string-length($inItemInfo/GTIN/text()) > 0) then
+		local:fnProductID_To_LineInfo($inQuals/s:GTINQualifier/text(), $inItemInfo/GTIN/text())
+	else()
+	}
+	{
+	if ($inItemInfo/UPC and string-length($inItemInfo/UPC/text()) > 0) then
+		local:fnProductID_To_LineInfo($inQuals/s:UPCQualifier/text(), $inItemInfo/UPC/text())
+	else()
+	}
+	{
+	if ($inItemInfo/SCC14Number and string-length($inItemInfo/SCC14Number/text()) > 0) then
+		local:fnProductID_To_LineInfo($inQuals/s:SCC14Qualifier/text(), $inItemInfo/SCC14Number/text())
+	else()
+	}
+	</LineInformation>
+};
+
+declare function local:fnGetAXItemProductIDsFromLineStructure($inElem as element()*, $inQuals as element()*, $inItemInfo as element()*) as element()*
+{
+let $OrderLine := $inElem
+return
+	<LineInformation>
+	{
+	if ($OrderLine/ItemID) then
+		local:fnProductID_To_LineInfo($inQuals/s:ExternalItemQualifier/text(), $OrderLine/ItemID/text())
+	else()
+	}
+	{
+	if ($OrderLine/VendorPartNumber) then
+		local:fnProductID_To_LineInfo('VN', $OrderLine/VendorPartNumber/text())
+	else()
+	}
+	{
+	if ($OrderLine/ConsumerPackageCode) then
+		local:fnProductID_To_LineInfo('UP', $OrderLine/ConsumerPackageCode/text())
+	else()
+	}
+	{
+	if ($OrderLine/GTIN) then
+		local:fnProductID_To_LineInfo('UK', $OrderLine/GTIN/text())
+	else()
+	}
+	{
+	if ($OrderLine/UPCCaseCode) then
+		local:fnProductID_To_LineInfo('UN', $OrderLine/UPCCaseCode/text())
+	else()
+	}
+	{
+	if ($OrderLine/EAN) then
+		local:fnProductID_To_LineInfo('EN', $OrderLine/EAN/text())
+	else()
+	}
+	
+	{
+	for $ProductID in $OrderLine/ProductID
+	where $ProductID/PartNumberQual and $ProductID/PartNumber
+	return
+		local:fnProductID_To_LineInfo($ProductID/PartNumberQual/text(), $ProductID/PartNumber/text())
+	}
+	
+	{
+	if ($OrderLine/ApplicationID) then
+		local:fnProductID_To_LineInfo('UC', $OrderLine/ApplicationID/text())
+	else()
+	}
+	{
+	if ($OrderLine/NatlDrugCode) then
+		local:fnProductID_To_LineInfo('ND', $OrderLine/NatlDrugCode/text())
+	else()
+	}
+	{
+	if ($OrderLine/InternationalStandardBookNumber) then
+		local:fnProductID_To_LineInfo('IB', $OrderLine/InternationalStandardBookNumber/text())
+	else()
+	}
+	{
+	if ($OrderLine/ProductSizeCode) then
+		local:fnProductID_To_LineInfo('IZ', $OrderLine/ProductSizeCode/text())
+	else()
+	}
+	{
+	if ($OrderLine/ProductColorCode) then
+		local:fnProductID_To_LineInfo('BO', $OrderLine/ProductColorCode/text())
+	else()
+	}
+	{
+	if ($OrderLine/ProductFabricCode) then
+		local:fnProductID_To_LineInfo('FP', $OrderLine/ProductFabricCode/text())
+	else()
+	}
+	{
+	if ($OrderLine/ProductProcessCode) then
+		local:fnProductID_To_LineInfo('PR', $OrderLine/ProductProcessCode/text())
+	else()
+	}
+	{
+	if ($OrderLine/Class) then
+		local:fnProductID_To_LineInfo('C3', $OrderLine/Class/text())
+	else()
+	}
+	{
+	if ($OrderLine/SellerDateCode) then
+		local:fnProductID_To_LineInfo('SC', $OrderLine/SellerDateCode/text())
+	else()
+	}
+	{
+	if ($OrderLine/NRFStandardColorAndSize/NRFColorCode) then
+		local:fnProductID_To_LineInfo('CM', $OrderLine/NRFStandardColorAndSize/NRFColorCode/text())
+	else()
+	}
+	{
+	if ($OrderLine/NRFStandardColorAndSize/NRFSizeCode) then
+		local:fnProductID_To_LineInfo('SM', $OrderLine/NRFStandardColorAndSize/NRFSizeCode/text())
+	else()
+	}
+	</LineInformation>
+};
+
+declare function local:fnGetItemProductIDsFromLineStructure($inElem as element()*, $inQuals as element()*, $inItemInfo as element()*, $isXRef as xs:string*) as element()*
+{
+let $OrderLine := $inElem
+return
+
+		local:fnGetXRefItemProductIDsFromLineStructure($inElem, $inQuals, $inItemInfo)
+
+};
+
+declare function local:fnAssignPO1ProductID
+	($qualifier as xs:string , 
+	$productID as xs:string , 
+	$productIDPosition as xs:integer ) as element()*
+{	
+	if ($productIDPosition eq 1) then
+	(
+		<ProdSrvcIdQual>
+			{
+			$qualifier
+			}
+		</ProdSrvcIdQual>,
+		<ProdSrvcId>
+			{
+			$productID
+			}
+		</ProdSrvcId>
+	)
+	else
+	(
+		let $qualElemName := concat('ProdSrvcIdQual', $productIDPosition - 1)
+		let $idElemName := concat('ProdSrvcId', $productIDPosition - 1)
+		return (element {$qualElemName} {$qualifier}, element {$idElemName} {$productID})
+	)
+};
+
+declare function local:fnProductIDsToLINs($inElem as element()*) as element()*
+{
+	if ($inElem[1]) then
+	<LIN>
+		{
+		for $LineInfo at $pos in $inElem
+		where $pos lt 11 and $LineInfo/*:ProdSrvcIdQual and $LineInfo/*:ProdSrvcId
+		return local:fnAssignPO1ProductID($LineInfo/*:ProdSrvcIdQual/text(), $LineInfo/*:ProdSrvcId/text(), $pos)
+		}
+	</LIN>
+	else()
+};
+
+
+for $tcCatalogDoc in OutDoc/TCCatDoc 
+return 
+<X12_846_4030Class>
+<TS_846>
+	<HDR>
+		<ClientCode>
+			{
+			/OutDoc/CustomerXRef[1]/s:ProfileID/text()
+			}
+		</ClientCode>
+		<OrigEDIDocClass>X</OrigEDIDocClass>
+
+		<EDIDocVersion>004030</EDIDocVersion>
+
+		<EDIDocType>846</EDIDocType>
+
+		<ProductionFlag>P</ProductionFlag>
+
+		<ComponentElementSeparater>&gt;</ComponentElementSeparater>
+
+		<ElementSeparater>*</ElementSeparater>
+
+		<LineSeparater>~</LineSeparater>
+
+	</HDR>
+	<BIA>
+		<TransSetPurpCd>
+			{
+				if (/OutDoc/CustomerXRef[1]/s:OutboundSettings/s:CatalogSettings/s:CatalogTypeSettings/s:OutboundCatalogTypeSettings[s:CatalogType/text() = $tcCatalogDoc/DocTypeCode/text()]/s:PurposeCode) then
+					/OutDoc/CustomerXRef[1]/s:OutboundSettings/s:CatalogSettings/s:CatalogTypeSettings/s:OutboundCatalogTypeSettings[s:CatalogType/text() = $tcCatalogDoc/DocTypeCode/text()]/s:PurposeCode/text()
+				else ()
+			}
+		</TransSetPurpCd>
+		<RefIdn>
+			{
+			$tcCatalogDoc/CatalogNumber/text()
+			}
+		</RefIdn>
+		<Date>
+			{
+			substring(local:fnAXDateStrToEDIString($tcCatalogDoc/CreatedAt),1,8)
+			}
+		</Date>
+	</BIA>
+	<DTM>
+		<DateTimeQual>184</DateTimeQual>
+		<Date>
+			{
+			substring(local:fnAXDateStrToEDIString($tcCatalogDoc/CreatedAt),1,8)
+			}
+		</Date>
+	</DTM>
+	<REF>
+		<RefIdnQual>VR</RefIdnQual>
+		<RefIdn>
+			{if (/OutDoc/CustomerXRef[1]/s:OutboundSettings[1]/s:VendorNumber) then
+				/OutDoc/CustomerXRef[1]/s:OutboundSettings[1]/s:VendorNumber/text()
+			else (xs:string("UNKNOWN"))
+			}
+		</RefIdn>
+	</REF>
+	<BaseN1Grp>
+		<N1>
+			<EntityIdrCd>RL</EntityIdrCd>
+			<IdnCdQual>92</IdnCdQual>
+			<IdnCd>
+				{if (/OutDoc/CustomerXRef[1]/s:OutboundSettings[1]/s:VendorNumber) then
+					/OutDoc/CustomerXRef[1]/s:OutboundSettings[1]/s:VendorNumber/text()
+				else (xs:string("UNKNOWN"))
+				}
+			</IdnCd>
+		</N1>
+	</BaseN1Grp>
+	{
+	for $CatalogLine at $LineCount in $tcCatalogDoc/TCCatLine
+	let $itemInfo := local:fnGetItemProductIDsFromLineStructure($CatalogLine, /OutDoc/CustomerXRef[1]/s:OutboundSettings[1]/s:QualifierSettings[1],local:fnGetOutboundItemInfo($CatalogLine, /OutDoc/ArrayOfOutboundExternalItemInfo), /OutDoc/CustomerXRef[1]/s:UseItemXRefs[1]/text())
+	return 
+	<BaseLINGrp>
+		{
+		local:fnProductIDsToLINs($itemInfo/*:LineInfo)
+		}
+		<CTP>
+			<ClsOfTrdCd>RS</ClsOfTrdCd>
+			<PrcIdrCd>CAT</PrcIdrCd>
+			{
+			if ($CatalogLine/Price) then
+			<UnitPrc>
+				{
+				$CatalogLine/Price/text()
+				}
+			</UnitPrc>
+			else()
+			}
+			{
+			if ($CatalogLine/PriceQty) then
+			<Qnty>
+				{
+				$CatalogLine/PriceQty/text()
+				}
+			</Qnty>
+			else()
+			}
+			{
+			if ($CatalogLine/SalesUnit) then
+			<CompUofM>
+			<UorBforM>
+				{
+				$CatalogLine/SalesUnit/text()
+				}
+			</UorBforM>
+			</CompUofM>
+			else()
+			}
+		</CTP>
+		<BaseLINGrpQTYGrp>
+		<QTY>
+			<QntyQual>17</QntyQual>
+			{
+			 if ($CatalogLine/CalcTotalAvail) then
+			<Qnty>
+				{
+				$CatalogLine/CalcTotalAvail/text()
+				}
+			</Qnty>
+			else(<Qnty>0</Qnty>)
+			}
+		</QTY>
+		{
+		for $ATPLine in $CatalogLine/ATPLine
+		return
+		<BaseLINGrpQTYGrpSCHGrp>
+		<SCH>
+			{
+				if ($ATPLine/CalcATPQty) then
+					<Qnty>
+					{
+					$ATPLine/CalcATPQty/text()
+					}
+					</Qnty>
+				else()
+			}
+			{
+				if ($ATPLine/SalesUnit) then
+					<UorBforM>
+					{
+					$ATPLine/SalesUnit/text()
+					}
+					</UorBforM>
+				else()
+			}
+			{
+				if ($ATPLine/ATPDate) then
+					<DateTimeQual>33</DateTimeQual>
+				else()
+			}
+			{
+				if ($ATPLine/ATPDate) then
+					<Date>
+					{
+						local:fnAXDateStrToEDIString($ATPLine/ATPDate)
+					}
+					</Date>
+				else()
+			}
+		</SCH>
+		</BaseLINGrpQTYGrpSCHGrp>
+		}
+		</BaseLINGrpQTYGrp>
+	</BaseLINGrp>
+	}
+	<CTT>
+		<NumberOfLineItems>
+		{count($tcCatalogDoc/TCCatLine)}
+		</NumberOfLineItems>
+	</CTT>
+</TS_846>
+</X12_846_4030Class>

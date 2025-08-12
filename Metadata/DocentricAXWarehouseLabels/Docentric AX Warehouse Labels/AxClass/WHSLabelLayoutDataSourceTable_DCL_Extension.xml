@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>WHSLabelLayoutDataSourceTable_DCL_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The class WHSLabelLayoutDataSourceTable_DCL_Extension is an extension of the table WHSLabelLayoutDataSource.
+/// </summary>
+[ExtensionOf(tableStr(WHSLabelLayoutDataSource))]
+final class WHSLabelLayoutDataSourceTable_DCL_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>isDocentricDSConfigured_DCL</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A display method indicating whether the Docentric data source query is configured.
+    /// </summary>
+    /// <returns>True/False</returns>
+    [SysClientCacheDataMethod(true)]
+    public display DocWHSLabelLayoutIsDocentricDSConfigured isDocentricDSConfigured_DCL()
+    {
+        return this.DocentricDSQuery_DCL != conNull();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>modifiedField</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the value of the field is changed.
+    /// </summary>
+    /// <param name = "_fieldId">Field Id</param>
+    public void modifiedField(FieldId _fieldId)
+    {
+        next modifiedField(_fieldId);
+
+        switch (_fieldId)
+        {
+            case fieldNum(WHSLabelLayoutDataSource, IsDocentricDSActive_DCL):
+                // Warn the user that deactivating the Docentric data source associated
+                // with the Docentric template will cause label printing to fail.
+                if (this.IsDocentricDSActive_DCL == false)
+                {
+                    DocReportTemplate docReportTemplate;
+
+                    // Count the number of Docentric templates that use the Docentric DS query
+                    select count(RecId)
+                        from docReportTemplate
+                        where docReportTemplate.LabelLayoutDataSourceId_DCL == this.LabelLayoutDataSourceId;
+
+                    int64 docTemplateCnt = docReportTemplate.RecId;
+
+                    if (FormDataUtil::isFormDataSource(this) && docTemplateCnt > 0)
+                    {
+                        if (Box::yesNo(strFmt("@DocentricAXLicensePlateLabels:WHSLabelLayoutDocentricDSDeactivated", docTemplateCnt), DialogButton::No) == DialogButton::No)
+                        {
+                            this.IsDocentricDSActive_DCL = this.orig().IsDocentricDSActive_DCL;
+                        }
+                    }
+                }
+                // Warn the user that the Docentric data source cannot be activated
+                // if the Docentric DS query is not configured.
+                else if (this.IsDocentricDSActive_DCL == true && !this.isDocentricDSConfigured_DCL())
+                {
+                    this.IsDocentricDSActive_DCL = this.orig().IsDocentricDSActive_DCL;
+                    DocGlobalHelper::handleWarning("@DocentricAXLicensePlateLabels:WHSLabelLayoutDocentricDSActivated");
+                }
+                break;
+        }
+           
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

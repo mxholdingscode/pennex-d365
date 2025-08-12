@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocPlaceholderContextMenuDefinition</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using System.ComponentModel.Composition;
+
+#define.DocPlaceholderContextMenuDefinition_ID('SelectedPlaceholders')
+
+/// <summary>
+/// The DocPlaceholderContextMenuDefinition class defines the context menu definition for report and label placeholders.
+/// </summary>
+[ExportAttribute(identifierStr(Dynamics.AX.Application.DocContextMenuDefinitionBase)),
+    ExportMetadataAttribute(extendedTypeStr(DocContextMenuDefinitionId), #DocPlaceholderContextMenuDefinition_ID)
+]
+public class DocPlaceholderContextMenuDefinition extends DocContextMenuDefinitionBase
+{
+    public const int CopyMenuOption = 1;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the ID of the context menu definition.
+    /// </summary>
+    /// <returns>The context menu definition ID</returns>
+    public DocContextMenuDefinitionId getId()
+    {
+        return #DocPlaceholderContextMenuDefinition_ID;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isEnabled</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Indicates whether the custom context menu definition is enabled.
+    /// </summary>
+    /// <returns>True if the context definition is enabled; otherwise false</returns>
+    public boolean isEnabled()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getContextMenuOptions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the custom context menu definition for the specified form control.
+    /// </summary>
+    /// <param name = "_formControl">An instance of the FormControl object</param>
+    /// <returns>An instance of the ContextMenu object</returns>
+    public ContextMenu getContextMenuOptions(FormControl _formControl)
+    {
+        ContextMenu menu = new ContextMenu();
+
+        // Add the Copy to clipboard menu item to the context menu
+        this.addContextMenuOption(menu, _formControl, "@DocentricAX5:CopyPlaceholders", CopyMenuOption);
+
+        return menu;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>selectedMenuOption</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Performs an action specified for the selected menu option (menu item) from the context menu definition.
+    /// </summary>
+    /// <param name = "_selectedOption">Selected menu option (menu item) from the context menu</param>
+    /// <param name = "_formControl">An instance of the FormControl object</param>
+    public void selectedMenuOption(int _selectedOption, FormControl _formControl)
+    {
+        // Get the selected placeholder control from the form.
+        FormRun callerFormRun = _formControl.formRun();
+        
+        switch (_selectedOption)
+        {
+            case CopyMenuOption:
+                if (callerFormRun.name() == formstr(DocReportPlaceholderList))
+                { 
+                    FormStringControl selectedPlaceholders = callerFormRun.design().controlName(formControlStr(DocReportPlaceholderList, SelectedPlaceholders));
+                    DocClipboardHelper::copyToClipboard(selectedPlaceholders.valueStr(), "@DocentricAX5:CopyPlaceholdersToClipboard");
+                }
+
+                if (callerFormRun.name() == formStr(DocLabelPlaceholderList))
+                {
+                    FormStringControl selectedLabelPlaceholders = callerFormRun.design().controlName(formControlStr(DocLabelPlaceholderList, SelectedLabelPlaceholders));
+                    DocClipboardHelper::copyToClipboard(selectedLabelPlaceholders.valueStr(), "@DocentricAX5:CopyPlaceholdersToClipboard");
+                }
+
+                break;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canAddContextMenuOption</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks whether the specified menu option (menu item) can be added to the context menu for
+    /// the specified form control.
+    /// </summary>
+    /// <param name = "_formControl">An instance of the FormControl object</param>
+    /// <param name = "_menuOptionId">Menu option (menu item) ID</param>
+    /// <returns>True if the specified menu option (menu item) can be added to the context menu; otherwise false</returns>
+    public boolean canAddContextMenuOption(FormControl _formControl, int _menuOptionId)
+    {
+        switch (_menuOptionId)
+        {
+            case CopyMenuOption:
+                // Check whether the menu item can be added to the context menu
+                return this.canAddCopyPlaceholderMenuItem(_formControl);
+        }
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canAddCopyPlaceholderMenuItem</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks whether the menu item can be added to the context menu for
+    /// the specified form control.
+    /// </summary>
+    /// <param name = "_formControl">An instance of the FormControl object</param>
+    /// <returns>True if the menu item can be added to the context menu; otherwise false</returns>
+    private boolean canAddCopyPlaceholderMenuItem(Object _formControl)
+    {
+        // Check whether the menu item Copy can be added to the context menu
+        if (_formControl.formRun().name() != formStr(DocReportPlaceholderList) 
+                && _formControl.formRun().name() != formStr(DocLabelPlaceholderList))
+        {
+            return false;
+        }
+        // Check whether a form control is visible
+        if (!_formControl.visible())
+        {
+            return false;
+        }
+        // Check if the control is data bound
+        if (!objectHasMethod(_formControl, 'dataField') || !objectHasMethod(_formControl, 'dataSource'))
+        {
+            return false;
+        }
+        // Check whether a form control is bound to the form data source and is not the control for displaying selected placeholders.
+        // The control that displays the selected placeholders is not linked to the form data source, but we want to display the Copy context menu for this control.
+        if ((!_formControl.dataField() || !_formControl.dataSource()) 
+                && _formControl.name() != formControlStr(DocReportPlaceholderList, SelectedPlaceholders)
+                && _formControl.name() != formControlStr(DocLabelPlaceholderList, SelectedLabelPlaceholders))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

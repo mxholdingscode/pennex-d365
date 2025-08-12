@@ -1,0 +1,473 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.TCInboundRawMessages_ID(1)
+    #define.TCAppServerList_ID(2)
+    
+    // Data source buffers
+    TCInboundRawMessages m_TCInboundRawMessages;
+    TCAppServerList m_TCAppServerList;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('TCInboundRawMessages'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('TCAppServerList'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(TCAppServerList _tCAppServerList, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_tCAppServerList.isFieldSet(fieldnum(TCAppServerList,Name)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _tCAppServerList) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, TCInboundRawMessages _tCInboundRawMessages)
+    {
+        TCAppServerList tCAppServerList_ = _entityCtx.getRuntimeContextByName('TCAppServerList').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('TCAppServerList').conflictDetectionInvoked() || tCAppServerList_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_tCInboundRawMessages.AppServerRecID != tCAppServerList_.RecId)
+            {
+                _tCInboundRawMessages.AppServerRecID = tCAppServerList_.RecId;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('TCInboundRawMessages').getDatabaseOperation();
+        TCInboundRawMessageEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(TCInboundRawMessageEntity, AppServerRecID)))
+        {
+            if(!this.validateDataSourceFieldInCompanyContext(_entityCtx.getRuntimeContextByName('TCInboundRawMessages'), _entityCtx.getRuntimeContextByName('TCAppServerList'), dataSourceDBOperation, 'TCInboundRawMessages.AppServerRecID', _tCInboundRawMessages, fieldnum(TCInboundRawMessages, AppServerRecID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [TCInboundRawMessages].
+            {
+                // handle datasources which are part of extensions and need to be saved before [TCAppServerList]
+                if(!this.preSaveDataSource(_entityCtx, 'TCAppServerList'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCAppServerList');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    TCAppServerList resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        TCAppServerList tCAppServerList_ = _dataSourceCtx.getBuffer();
+                        if((tCAppServerList_.AppServerGUID) || (tCAppServerList_.Name))
+                        {
+                            container dataSourceKeys = ["AppServerGUID", "Name"];
+                            container resolvedRecordValues = [resolvedRecord.AppServerGUID, resolvedRecord.Name];
+                            container dataSourceConflictingValues = [tCAppServerList_.AppServerGUID, tCAppServerList_.Name];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [TCAppServerList].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [TCInboundRawMessages]
+            if(!this.preSaveDataSource(_entityCtx, 'TCInboundRawMessages'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCInboundRawMessages');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [TCInboundRawMessages].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [TCInboundRawMessages]
+            if(!this.preSaveDataSource(_entityCtx, 'TCInboundRawMessages'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCInboundRawMessages');
+            // deletes data source [TCInboundRawMessages].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [TCInboundRawMessages].
+            {
+                // handle datasources which are part of extensions and need to be saved before [TCAppServerList]
+                if(!this.preSaveDataSource(_entityCtx, 'TCAppServerList'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCAppServerList');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [TCAppServerList].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCInboundRawMessages _tCInboundRawMessages, TCInboundRawMessageEntity _tCInboundRawMessageEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, AppServerRecID), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, AppServerRecID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, InboundNumber), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, InboundNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, RemoteNumber), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, RemoteNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, MailboxID), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, MailboxID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, FileName), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, FileName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, FileDateStamp), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, FileDateStamp), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, ProcessDateStamp), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, ProcessDateStamp), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, ReceivedDocument), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, ReceivedDocument), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _tCInboundRawMessages, _tCInboundRawMessageEntity);
+        _tCInboundRawMessages.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _tCAppServerList, TCInboundRawMessageEntity _tCInboundRawMessageEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, TCAppServerList_Name), _tCAppServerList, fieldnum(TCAppServerList, Name), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _tCAppServerList, _tCInboundRawMessageEntity);
+        _tCAppServerList.trackFieldExternallySet(false);
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCInboundRawMessages_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #TCAppServerList_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCInboundRawMessages _tCInboundRawMessages, TCInboundRawMessageEntity _tCInboundRawMessageEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_tCInboundRawMessages, fieldnum(TCInboundRawMessages, AppServerRecID), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, AppServerRecID), false);
+        this.mapDataSourceFieldToEntityField(_tCInboundRawMessages, fieldnum(TCInboundRawMessages, InboundNumber), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, InboundNumber), false);
+        this.mapDataSourceFieldToEntityField(_tCInboundRawMessages, fieldnum(TCInboundRawMessages, RemoteNumber), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, RemoteNumber), false);
+        this.mapDataSourceFieldToEntityField(_tCInboundRawMessages, fieldnum(TCInboundRawMessages, MailboxID), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, MailboxID), false);
+        this.mapDataSourceFieldToEntityField(_tCInboundRawMessages, fieldnum(TCInboundRawMessages, FileName), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, FileName), false);
+        this.mapDataSourceFieldToEntityField(_tCInboundRawMessages, fieldnum(TCInboundRawMessages, FileDateStamp), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, FileDateStamp), false);
+        this.mapDataSourceFieldToEntityField(_tCInboundRawMessages, fieldnum(TCInboundRawMessages, ProcessDateStamp), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, ProcessDateStamp), false);
+        this.mapDataSourceFieldToEntityField(_tCInboundRawMessages, fieldnum(TCInboundRawMessages, ReceivedDocument), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, ReceivedDocument), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _tCInboundRawMessages, _tCInboundRawMessageEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCInboundRawMessageEntity.fromViewDataSource(_dataSourceCtx.id(), _tCInboundRawMessages);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _tCAppServerList, TCInboundRawMessageEntity _tCInboundRawMessageEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_tCAppServerList, fieldnum(TCAppServerList, Name), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, TCAppServerList_Name), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _tCAppServerList, _tCInboundRawMessageEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCInboundRawMessageEntity.fromViewDataSource(_dataSourceCtx.id(), _tCAppServerList);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCInboundRawMessages_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #TCAppServerList_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCInboundRawMessages_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #TCAppServerList_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(TCInboundRawMessageEntity _tCInboundRawMessageEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCInboundRawMessageEntity.isFieldSet(fieldnum(TCInboundRawMessageEntity, AppServerRecID)))
+        {
+            return true;
+        }
+        if(_tCInboundRawMessageEntity.isFieldSet(fieldnum(TCInboundRawMessageEntity, InboundNumber)))
+        {
+            return true;
+        }
+        if(_tCInboundRawMessageEntity.isFieldSet(fieldnum(TCInboundRawMessageEntity, RemoteNumber)))
+        {
+            return true;
+        }
+        if(_tCInboundRawMessageEntity.isFieldSet(fieldnum(TCInboundRawMessageEntity, MailboxID)))
+        {
+            return true;
+        }
+        if(_tCInboundRawMessageEntity.isFieldSet(fieldnum(TCInboundRawMessageEntity, FileName)))
+        {
+            return true;
+        }
+        if(_tCInboundRawMessageEntity.isFieldSet(fieldnum(TCInboundRawMessageEntity, FileDateStamp)))
+        {
+            return true;
+        }
+        if(_tCInboundRawMessageEntity.isFieldSet(fieldnum(TCInboundRawMessageEntity, ProcessDateStamp)))
+        {
+            return true;
+        }
+        if(_tCInboundRawMessageEntity.isFieldSet(fieldnum(TCInboundRawMessageEntity, ReceivedDocument)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCInboundRawMessageEntity, 'TCInboundRawMessages', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(TCInboundRawMessageEntity _tCInboundRawMessageEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCInboundRawMessageEntity.isFieldSet(fieldnum(TCInboundRawMessageEntity, TCAppServerList_Name)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCInboundRawMessageEntity, 'TCAppServerList', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCInboundRawMessages_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #TCAppServerList_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, TCInboundRawMessageEntity _tCInboundRawMessageEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCInboundRawMessages _tCInboundRawMessages)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, InboundNumber), 'TCInboundRawMessageEntity.InboundNumber', _tCInboundRawMessages, fieldnum(TCInboundRawMessages, InboundNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, RemoteNumber), 'TCInboundRawMessageEntity.RemoteNumber', _tCInboundRawMessages, fieldnum(TCInboundRawMessages, RemoteNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, MailboxID), 'TCInboundRawMessageEntity.MailboxID', _tCInboundRawMessages, fieldnum(TCInboundRawMessages, MailboxID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, FileName), 'TCInboundRawMessageEntity.FileName', _tCInboundRawMessages, fieldnum(TCInboundRawMessages, FileName), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, FileDateStamp), 'TCInboundRawMessageEntity.FileDateStamp', _tCInboundRawMessages, fieldnum(TCInboundRawMessages, FileDateStamp), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, ProcessDateStamp), 'TCInboundRawMessageEntity.ProcessDateStamp', _tCInboundRawMessages, fieldnum(TCInboundRawMessages, ProcessDateStamp), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCInboundRawMessageEntity, fieldnum(TCInboundRawMessageEntity, ReceivedDocument), 'TCInboundRawMessageEntity.ReceivedDocument', _tCInboundRawMessages, fieldnum(TCInboundRawMessages, ReceivedDocument), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _tCInboundRawMessageEntity, _dataSourceCtx, _tCInboundRawMessages) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCInboundRawMessages_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCInboundRawMessages _tCInboundRawMessages, TCInboundRawMessages _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, AppServerRecID), _matchingRecord, fieldnum(TCInboundRawMessages, AppServerRecID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, InboundNumber), _matchingRecord, fieldnum(TCInboundRawMessages, InboundNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, RemoteNumber), _matchingRecord, fieldnum(TCInboundRawMessages, RemoteNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, MailboxID), _matchingRecord, fieldnum(TCInboundRawMessages, MailboxID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, FileName), _matchingRecord, fieldnum(TCInboundRawMessages, FileName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, FileDateStamp), _matchingRecord, fieldnum(TCInboundRawMessages, FileDateStamp), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, ProcessDateStamp), _matchingRecord, fieldnum(TCInboundRawMessages, ProcessDateStamp), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCInboundRawMessages, fieldnum(TCInboundRawMessages, ReceivedDocument), _matchingRecord, fieldnum(TCInboundRawMessages, ReceivedDocument), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCInboundRawMessageEntity), _tCInboundRawMessages, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _tCAppServerList, TCAppServerList _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCAppServerList, fieldnum(TCAppServerList, Name), _matchingRecord, fieldnum(TCAppServerList, Name), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCInboundRawMessageEntity), _tCAppServerList, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCInboundRawMessages_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #TCAppServerList_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #TCAppServerList_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS2(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'TCInboundRawMessages', m_TCInboundRawMessages, this.getDataSourceId('TCInboundRawMessages'), this.getDataSourceRuntimeId('TCInboundRawMessages'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'TCAppServerList', m_TCAppServerList, this.getDataSourceId('TCAppServerList'), this.getDataSourceRuntimeId('TCAppServerList'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS2(TCAppServerList _originalRecord, TCAppServerList _updatedRecord)
+    {
+        if (_originalRecord.Name != _updatedRecord.Name)
+        {
+            return true;
+        }
+        return false;
+    }
+    private TCInboundRawMessages LookForUniqueKeyMatch_DS1(TCInboundRawMessageEntity _tCInboundRawMessageEntity, TCInboundRawMessages _tCInboundRawMessages)
+    {
+        TCInboundRawMessages tCInboundRawMessages_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                tCInboundRawMessages_
+        where
+            tCInboundRawMessages_.AppServerRecID == _tCInboundRawMessages.AppServerRecID && tCInboundRawMessages_.InboundNumber == _tCInboundRawMessages.InboundNumber
+        ;
+        
+        if (tCInboundRawMessages_)
+        {
+            return tCInboundRawMessages_;
+        }
+        
+        return tCInboundRawMessages_;
+    }
+    private TCAppServerList LookForUniqueKeyMatch_DS2(TCInboundRawMessageEntity _tCInboundRawMessageEntity, TCAppServerList _tCAppServerList)
+    {
+        TCAppServerList tCAppServerList_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        tCAppServerList_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                Name, RecId
+            from
+                tCAppServerList_
+        where
+            tCAppServerList_.Name == _tCAppServerList.Name
+        ;
+        
+        if (tCAppServerList_)
+        {
+            return tCAppServerList_;
+        }
+        
+        return tCAppServerList_;
+    }
+
+}
+

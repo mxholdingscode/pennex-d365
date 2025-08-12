@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAPurchPurchaseOrderDPCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class PurchPurchaseOrderDP
+/// </summary>
+[ExtensionOf(classStr(PurchPurchaseOrderDP))]
+public final class AVAPurchPurchaseOrderDPCls_Extension
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getAuthorizedBy</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get the approved worker 
+    /// </summary>
+    /// <param name = "_purchTable">_purchTable</param>
+    /// <returns>It returns the user id</returns>
+    public UserId getAuthorizedBy(PurchTable _purchTable)
+    {
+        WorkflowTrackingTable           workflowTrackingTable;
+        WorkflowTrackingStatusTable     workflowTrackingStatusTable;
+        WorkflowTrackingCommentTable    workflowTrackingCommentTable;
+        UserId                          id;
+
+        select firstonly RecId, User,CreatedDateTime from workflowTrackingTable
+            order by RecId desc
+                join workflowTrackingCommentTable
+                    where   workflowTrackingCommentTable.WorkflowTrackingTable == workflowTrackingTable.RecId
+                        exists join workflowTrackingStatusTable
+                where workflowTrackingTable.WorkflowTrackingStatusTable == workflowTrackingStatusTable.RecId
+                    && workflowTrackingStatusTable.ContextRecId         == _purchTable.RecId
+                    && workflowTrackingStatusTable.ContextTableId       == _purchTable.TableId
+                    && workflowTrackingTable.TrackingType               == WorkflowTrackingType::Approval;
+
+        if (workflowTrackingTable)
+        {
+            id = workflowTrackingTable.User;
+        }
+
+        return id;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializePurchaseOrderHeader</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the purchase order header.
+    /// </summary>
+    /// <param name = "_vendPurchOrderJour">
+    /// A <c>VendPurchOrderJour</c> purchase order journal header which the order header is initialized from.
+    /// </param>
+    /// <returns>
+    /// The initialized <c>PurchPurchaseOrderHeader</c> record.
+    /// </returns>
+    protected PurchPurchaseOrderHeader initializePurchaseOrderHeader(VendPurchOrderJour _vendPurchOrderJour) 
+    {
+        PurchPurchaseOrderHeader        purchPurchaseOrderHeaderLocal;
+        PurchTable                      purchTable;
+        HcmWorker                       worker;
+        const                           str            emptyString = "@AVAExtensions:EmptyString";
+        SysDocuBrands                   sysDocuBrands;
+
+        purchPurchaseOrderHeaderLocal   = next initializePurchaseOrderHeader(_vendPurchOrderJour);
+
+        purchTable                      = PurchTable::find(purchPurchaseOrderHeaderLocal.PurchId);
+
+        worker = HcmWorker::find(purchTable.Requester);
+
+        purchPurchaseOrderHeaderLocal.AVADlvMode      = purchTable.DlvMode;
+        purchPurchaseOrderHeaderLocal.Payment         = purchTable.Payment;
+        purchPurchaseOrderHeaderLocal.AVAAuthorized   = worker.name();
+        purchPurchaseOrderHeaderLocal.AVAEmail        = (purchPurchaseOrderHeaderLocal.AVAAuthorized != emptyString) ? worker.email() : emptyString;
+
+        sysDocuBrands = SysDocuBrands::find(curExt());
+
+        purchPurchaseOrderHeaderLocal.CompanyName = sysDocuBrands.Description;
+
+        return purchPurchaseOrderHeaderLocal;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeOrderLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes an order line.
+    /// </summary>
+    /// <param name = "_purchaseOrderHeader">
+    /// A <c>PurchPurchaseOrderHeader</c> record which is the order header.
+    /// </param>
+    /// <param name = "_highlightUpdated">
+    /// A Boolean describing whether an updated order line must be highlighted.
+    /// </param>
+    /// <param name = "_orderLineSelection">
+    /// A <c>PurchPurchaseOrderDPOrderLineQuerySelection</c> object which the order line should be created for.
+    /// </param>
+    /// <returns>
+    /// The initialized <c>PurchPurchaseOrderTmp</c> order line record.
+    /// </returns>
+    protected PurchPurchaseOrderTmp initializeOrderLine( 
+        PurchPurchaseOrderHeader                    _purchaseOrderHeader,
+        boolean                                     _highlightUpdated,
+        PurchPurchaseOrderDPOrderLineQuerySelection _orderLineSelection)
+    {
+        PurchPurchaseOrderTmp purchPurchaseOrderTmpLocal;
+        PurchLine             purchLine;
+        const  str            emptyString = "@AVAExtensions:EmptyString";
+
+        purchPurchaseOrderTmpLocal = next initializeOrderLine(_purchaseOrderHeader, _highlightUpdated, _orderLineSelection);
+
+        purchLine = PurchLine::findInventTransId(purchPurchaseOrderTmpLocal.PurchLineInventTransId);
+
+        purchPurchaseOrderTmpLocal.AVAInventRefId   = purchLine.InventRefId;
+        purchPurchaseOrderTmpLocal.AVATax1099Amount = purchLine.Tax1099Amount;
+
+        purchPurchaseOrderTmpLocal.AVAAuthorized   = HcmWorker::findByPerson(purchLine.purchTable().Requester).name();
+        purchPurchaseOrderTmpLocal.AVAEmail        = (purchPurchaseOrderTmpLocal.AVAAuthorized != emptyString) ? SysUserInfo::find(purchPurchaseOrderTmpLocal.AVAAuthorized).Email : emptyString;
+
+        return purchPurchaseOrderTmpLocal;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>insertOrderHeader</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Insert the purchase order header 
+    /// </summary>
+    /// <param name = "_purchaseOrderHeader">_purchaseOrderHeader</param>
+    protected void insertOrderHeader(PurchPurchaseOrderHeader _purchaseOrderHeader)
+    {
+        _purchaseOrderHeader.AVAPOReportSummary = strFmt("@AVAExtensions:POReportSummary",
+                                                        date2Str(_purchaseOrderHeader.PurchOrderDate,
+                                                                213,
+                                                                DateDay::Digits2,
+                                                                DateSeparator::Space,
+                                                                DateMonth::Long,
+                                                                DateSeparator::Auto,
+                                                                DateYear::Digits4, DateFlags::None),
+                                                                _purchaseOrderHeader.CompanyName, 
+                                                                _purchaseOrderHeader.VendName);
+        next insertOrderHeader(_purchaseOrderHeader);
+
+        
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

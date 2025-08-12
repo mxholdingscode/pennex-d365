@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocPsaManageInvoiceGroupedDSP_DR_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of <c>DocPsaManageInvoiceGroupedDSP</c> class.
+/// </summary>
+[ExtensionOf(classStr(DocPsaManageInvoiceGroupedDSP))]
+final class DocPsaManageInvoiceGroupedDSP_DR_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overriding report run settings in case of running CBD replicas to fill the missing custom-placeholders
+    /// </summary>
+    /// <param name="_reportRunContext">Report run context.</param>
+    /// <param name="_replaceStandardPlaceholders">Should be standard placeholders replaced.</param>
+    /// <returns> DocPlaceholderManager instance to enable replacing of custom placeholders, if the method is overridden.</returns>
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders)
+    {
+        if (_reportRunContext.isCbdDataSourceGenMode())
+        {
+            PSAManageInvoiceTmp psaManageInvoiceTmp = this.getReportDataTableContext(tableStr(PSAManageInvoiceTmp));
+
+            // Store custom placeholders' values.
+            this.placeholder_invoiceNum = psaManageInvoiceTmp.InvoiceNum;
+            this.placeholder_invoiceDate = psaManageInvoiceTmp.InvoiceDate;
+            this.placeholder_invoiceDueDate = psaManageInvoiceTmp.DueDate;
+            this.placeholder_projContract = psaManageInvoiceTmp.ContractId;
+            this.placeholder_custAccount = psaManageInvoiceTmp.CustAccountExt;
+            this.placeholder_custName = psaManageInvoiceTmp.CustCompanyName;
+            this.placeholder_paymTerms = psaManageInvoiceTmp.PaymTermId;
+            this.placeholder_projId = psaManageInvoiceTmp.ProjId;
+            this.placeholder_projEmail = ProjTable::find(placeholder_projId).Email;
+
+            // Copying the header record to buffer
+            this.headerTableBuffer = psaManageInvoiceTmp.data();
+            CreatedTransactionId ctId = psaManageInvoiceTmp.CreatedTransactionId;
+
+            select count(RecId) from psaManageInvoiceTmp group by ProjId
+                where psaManageInvoiceTmp.CreatedTransactionId == ctId;
+
+            // Check for multiple projects
+            if (psaManageInvoiceTmp.RecId > 1)
+            {
+                this.placeholder_projId = DocConstantDSP::MULTIPLE;
+            }
+        }
+
+        DocPlaceholderManager placeholderManager = next overrideReportRunSettings(_reportRunContext, _replaceStandardPlaceholders);
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

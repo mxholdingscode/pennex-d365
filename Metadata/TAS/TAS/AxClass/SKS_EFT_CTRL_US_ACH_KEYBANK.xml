@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_EFT_CTRL_US_ACH_KEYBANK</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Control file for ACH Key bank
+/// </summary>
+class SKS_EFT_CTRL_US_ACH_KEYBANK extends SKS_EFT_CTRL_US_ACH
+{
+    int mEntryCnt;
+    str mCustPoint;
+    boolean mIsAddenda;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setEntryCount</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Return File entry count value
+    /// </summary>
+    /// <param name = "_entryCnt">Entry count</param>
+    public void setEntryCount(int _entryCnt)
+    {
+        mEntryCnt = _entryCnt;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setCustPoint</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Return File Cust point value
+    /// </summary>
+    /// <param name = "_CustPoint">Field Id</param>
+    public void setCustPoint(str _CustPoint)
+    {
+        mCustPoint = _CustPoint;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setIsAddenda</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Return File Cust point value
+    /// </summary>
+    /// <param name = "_CustPoint">Field Id</param>
+    public void setIsAddenda(boolean _IsAddenda)
+    {
+        mIsAddenda = _IsAddenda;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>FormatStructure</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Behave like has run method
+    /// </summary>
+    protected void FormatStructure()
+    {
+        System.Text.StringBuilder sb = new System.Text.StringBuilder();
+
+        //Control Total Indicator
+        sb.Append('CT');
+
+        //Customer point
+        sb.Append(SKS_PP_StringFormats::strFill(8, mCustPoint, SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        //Customer CA
+        sb.Append(SKS_PP_StringFormats::strFill(9, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        //Customer CA Type
+        sb.Append(SKS_PP_StringFormats::strFill(6, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        //Entry/Addenda count indicator
+        if(!mIsAddenda)
+        {
+            sb.Append('E');
+        }
+        else
+        {
+            sb.Append('A');
+        }
+
+        //Entry/Addenda count
+        sb.Append(SKS_PP_StringFormats::strFill(8, num2Str(mEntryCnt, 0,0,0,0), SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+
+        //Debit Amount
+        sb.Append(SKS_PP_StringFormats::strMoney(mDebitTotal,13));
+
+        //Credit Amount
+        sb.Append(SKS_PP_StringFormats::strMoney(mCreditTotal * -1, 13));
+
+        //Hash
+        sb.Append(SKS_PP_StringFormats::strFill(10, '', SKS_PP_FillCharacter::Zero, SKS_PP_FillSide::Left));
+
+        //Filler
+        sb.Append(SKS_PP_StringFormats::strFill(24, '', SKS_PP_FillCharacter::Space, SKS_PP_FillSide::Right));
+
+        this.fileWrite(sb.ToString());
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

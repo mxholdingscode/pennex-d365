@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENWHSLicensePlateLabel_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for the <c>WHSLicensePlateLabel</c> table.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Change Request 52508: Custom field additions in Document Routing Layout dated 03/02/2025
+/// </remarks>
+[ExtensionOf(tableStr(WHSLicensePlateLabel))]
+final class PENWHSLicensePlateLabel_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>insert</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Inserts the batch manufacturing date, product description and product die number in document routing layout.
+    /// </summary>
+    public void insert()
+    {
+        InventBatch inventBatch;
+        select firstonly prodDate from inventBatch
+            where inventBatch.ItemId     == this.ItemId
+            && inventBatch.InventBatchId == this.InventBatchId;
+
+        this.PENProdDate = inventBatch.prodDate;
+
+        WHSInventTable whsInventTable;
+        select firstonly RFDescription1 from whsInventTable
+            where whsInventTable.ItemId == this.ItemId;
+
+        this.PENWHSRFDescription = whsInventTable.RFDescription1;
+
+        this.PENDieNum = this.extractDieNum(this.ItemId);
+
+        next insert();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>extractDieNum</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Extracts the Die number from product description.
+    /// </summary>
+    /// <param name = "_itemId">Item number</param>
+    /// <returns>Die number</returns>
+    private str extractDieNum(ItemId _itemId)
+    {
+        #Characters
+        #define.Dcolon('D: ')
+
+        InventTable inventTable;
+        select firstonly Product from inventTable
+            where inventTable.ItemId == _itemId;
+
+        EcoResProductTranslation productTranslation;
+
+        select firstonly Name from productTranslation
+            where productTranslation.Product == inventTable.Product;
+
+        str result = '';
+
+        str inputString = productTranslation.Name;
+        int startPos, endPos;
+
+        // Find the position of "D: "
+        startPos = strScan(inputString, #Dcolon, 1, strLen(inputString));
+
+        if (startPos)
+        {
+            startPos += strLen(#Dcolon);
+        
+            // Find the position of the next space after "D:"
+            endPos = strScan(inputString, #comma, startPos, strLen(inputString));
+
+            if (endPos == 0)
+            {
+                // If there is no comma after "D:", set endIndex to the length of the string
+                endPos = strLen(inputString) + 1;
+            }
+        }
+        
+        if (startPos && endPos)
+        {
+            // Extract the value after "D:"
+            result = subStr(inputString, startPos, endPos - startPos);
+        }
+    
+        return result;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

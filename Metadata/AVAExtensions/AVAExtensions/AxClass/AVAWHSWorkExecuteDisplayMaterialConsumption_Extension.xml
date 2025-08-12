@@ -1,0 +1,1031 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAWHSWorkExecuteDisplayMaterialConsumption_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>WHSWorkExecuteDisplayPOReceivingSpoke_Extension</c> class is an extension class for the <c>WHSWorkExecuteDisplayPOReceiving</c> class
+/// and contains code related to purchase order receiving on a spoke.
+/// </summary>
+[ExtensionOf(classStr(WHSWorkExecuteDisplayMaterialConsumption))]
+internal final class AVAWHSWorkExecuteDisplayMaterialConsumption_Extension 
+{
+    #WHSWorkExecuteControlElements
+    #WHSWorkExecuteDisplayCases
+    #WHSRF
+    #XmlDocumentation
+    #OCCRetryCount
+
+    #define.IndexOfDataInBuildControl(5) // This is the index at which data is set in the buildControl function
+    #define.IndexOfNameInBuildControl(2) // This is the index at which control name is set in the buildControl function
+    #define.IndexOfErrorControlInContainer(3)
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>avaMustShowLocOrLPCheck</Name>
+				<Source><![CDATA[
+    internal boolean avaMustShowLocOrLPCheck(str _locOrLpIdentifier, boolean _isFeatureEnabled)
+    {
+        boolean ret = _locOrLpIdentifier
+            && _isFeatureEnabled
+            && !pass.exists(AVAWHSWorkExecuteDisplayLocOrLPCheckControls::LocOrLPCheck)
+            && WHSLicensePlate::exist(_locOrLpIdentifier)
+            && WMSLocation::whsGetLocationId(_locOrLpIdentifier, pass.lookup(#InventLocationId));
+
+        if (ret)
+        {
+            WMSLocationId locationId = WhsrfControlData::findLocationByLP(_locOrLpIdentifier, pass.lookup(#InventLocationId), mode == WHSWorkExecuteMode::MaterialConsumption);
+
+            ret = locationId && locationId != _locOrLpIdentifier;
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaBuildLocOrLPCheck</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds controls to form state for checking Location or License Plate was scanned in the LocOrLP control.
+    /// </summary>
+    /// <param name = "_con">Container containing the form state before the controls are added.</param>
+    /// <returns>Container containing the form state after the controls are added.</returns>
+    [Hookable(false)]
+    internal container avaBuildLocOrLPCheck(container _con)
+    {
+        container ret = _con;
+    
+        ret += [this.buildControl(#RFLabel, #Enter, strFmt("@WAX:ValueEnteredForLocLPIdentifiesBothLPAndLocation", pass.lookup(#LocOrLP)), 1, '', #WHSRFUndefinedDataType, '', 0)];
+
+        ret += [this.buildControl(#RFLabel, #Enter, "@WAX:WHSLocOrLPCheckWhichOfTheseToUse", 1, '', #WHSRFUndefinedDataType, '', 0)];
+
+        ret += [this.buildControl(#RFButton, AVAWHSWorkExecuteDisplayLocOrLPCheckControls::ConfirmLocation, "@WAX248", 1, '', #WHSRFUndefinedDataType, '', 0)];
+        ret += [this.buildControl(#RFButton, AVAWHSWorkExecuteDisplayLocOrLPCheckControls::ConfirmLicensePlate, "@WAX359", 1, '', #WHSRFUndefinedDataType, '', 0)];
+    
+        ret += [this.buildControl(#RFButton, #RFCancel, "@SYS50163", 1, '', #WHSRFUndefinedDataType, '', 0)];
+        
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaDisplayLocOrLPCheck</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Displays checking Location or License Plate RF form based on conditions.
+    /// </summary>
+    /// <param name = "_con">Container containing the form state before the controls are added.</param>
+    /// <param name = "_locOrLpIdentifier">Location or License Plate identifier.</param>
+    /// <returns>Container containing the form state after the controls are added.</returns>
+    [Hookable(false)]
+    internal container avaDisplayLocOrLPCheck(container _con, str _locOrLpIdentifier)
+    {
+        container ret = _con;
+
+        if (!_locOrLpIdentifier || (pass.lookupStr(#LocOrLP) && _locOrLpIdentifier != pass.lookupStr(#LocOrLP)))
+        {
+            pass.remove(AVAWHSWorkExecuteDisplayLocOrLPCheckControls::LocOrLPCheck);
+        }
+
+        if (this.avaMustShowLocOrLPCheck(_locOrLpIdentifier, true))
+        {
+            pass.insert(#LocOrLP, _locOrLpIdentifier);
+            ret = this.avaBuildLocOrLPCheck(conNull());
+            step = #LocOrLPCheck;
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaProcessLocOrLPCheck</Name>
+				<Source><![CDATA[
+    public container avaProcessLocOrLPCheck(container _con, str _buttonClicked)
+    {
+        step = #GetLocationOrLicensePlate;
+
+        var locOrLpIdentifier = pass.lookupStr(#LocOrLP);
+        pass.remove(#LocOrLP);
+        pass.insert(AVAWHSWorkExecuteDisplayLocOrLPCheckControls::LocOrLPCheck, _buttonClicked);
+        pass.insert(#Initiation, '1');
+
+        container ret = this.updateModeStepPass(conNull(), mode, step, pass);
+        ret = this.buildMaterialConsumptionControls(ret, locOrLpIdentifier);
+        ret = this.displayForm(ret, _buttonClicked);
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaProcessWeightCapture</Name>
+				<Source><![CDATA[
+    private container avaProcessWeightCapture(boolean _hasError, container _con)
+    {
+        container           ret = _con;
+        container           tmpFieldValues;
+        WHSRFPassthrough    fieldValues = new WHSRFPassthrough(Types::String, Types::String);
+        boolean             hasError;
+        boolean             complete;
+
+        if (_hasError)
+        {
+            ret = conDel(ret, #RFErrorLoc, 1);
+        }
+
+        [ret, tmpFieldValues] = WHSRFControlData::processData(ret, pass);
+        fieldValues = WHSRFPassthrough::create(tmpFieldValues);
+        pass = this.combineMaps(pass, fieldValues);
+        hasError = this.hasError(ret);
+
+        if (hasError)
+        {
+            return ret;
+        }
+
+        if (!fieldValues.empty())
+        {
+            [ret, complete] = this.processFieldValues(ret, fieldValues);
+
+            if (complete)
+            {
+                pass.insert(AVAWHSWorkExecuteDisplayCatchWeightControls::CatchWeightTagCounter, (pass.lookupInt64(AVAWHSWorkExecuteDisplayCatchWeightControls::CatchWeightTagCounter) + 1));
+
+                // Increment total weight to consume
+                if (!pass.exists(AVAWHSWorkExecuteDisplayCatchWeightControls::WeightToConsume))
+                {
+                    pass.insert(AVAWHSWorkExecuteDisplayCatchWeightControls::WeightToConsume, pass.lookupNum(AVAWHSWorkExecuteDisplayCatchWeightControls::CatchWeightQtyOutboundWeight));
+                }
+                else
+                {
+                    pass.insert(AVAWHSWorkExecuteDisplayCatchWeightControls::WeightToConsume, (pass.lookupNum(AVAWHSWorkExecuteDisplayCatchWeightControls::WeightToConsume) + pass.lookupNum(AVAWHSWorkExecuteDisplayCatchWeightControls::CatchWeightQtyOutboundWeight)));
+                }
+
+                pass.remove(AVAWHSWorkExecuteDisplayCatchWeightControls::CatchWeightQtyOutboundWeight);
+
+                // Check to see if weight has been captured for total quantity
+                if (pass.lookupInt64(AVAWHSWorkExecuteDisplayCatchWeightControls::CatchWeightTagCounter) > pass.lookupInt64(AVAWHSWorkExecuteDisplayCatchWeightControls::CatchWeightTagQty))
+                {
+                    pass.remove(AVAWHSWorkExecuteDisplayCatchWeightControls::CatchWeightTagCounter);
+                    pass.remove(AVAWHSWorkExecuteDisplayCatchWeightControls::CatchWeightTagQty);
+
+                    step = #CreateJournalLine;
+                    ret = [this.buildControl(#RFLabel, #Scan, "@WAX:CaptureWeight", 1, '', #WHSRFUndefinedDataType, '', 0)];
+                    ret = this.updateModeStepPass(ret, mode, step, pass);
+                    ret = this.displayForm(ret);
+                }
+                else
+                {
+                    ret = this.buildWeightCapture(conNull());
+                }
+            }
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaCreateJournalLines</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates journal lines.
+    /// </summary>
+    private void avaCreateJournalLines()
+    {
+        WHSMaterialConsumptionJournalHelper materialConsumptionHelper = this.initializeMaterialConsumptionJournalHelper();
+
+        materialConsumptionHelper.avaCreatePickingListJournalLinesHandling(pass.lookup(#ProdId),
+                                                                        pass.lookup(#ItemId),
+                                                                        this.createInventDimFromPass().inventDimId,
+                                                                        pass.lookupNum(#QtyToConsume),
+                                                                        pass.lookup(#SelectedValueUOM),
+                                                                        pass.lookupReal(AVAWHSWorkExecuteDisplayCatchWeightControls::WeightToConsume));
+
+        pass.insert(#ContinueOpenJournal, materialConsumptionHelper.parmExistingJournalId());
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getTotalConsumeQty</Name>
+				<Source><![CDATA[
+    public Qty getTotalConsumeQty(ItemId _itemId, InventDimId _inventDimId)
+    {
+        InventSum   inventSum;
+        InventTable inventTable;
+
+        select sum(PhysicalInvent)  from inventSum
+                where   inventSum.ClosedQty       == 0
+                    &&  inventSum.PhysicalInvent  > 0
+                    &&  inventSum.ItemId          == _itemId
+                    &&  inventSum.InventDimId     ==  _inventDimId
+             exists join inventTable
+                    where  inventTable.ItemId == inventSum.ItemId;
+
+        return  inventSum.PhysicalInvent;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaConsumeFullLicensePlate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates journal lines based on an entire License Plate.
+    /// </summary>
+    private void avaConsumeFullLicensePlate()
+    {
+        WHSMaterialConsumptionJournalHelper materialConsumptionHelper = this.initializeMaterialConsumptionJournalHelper();
+
+        materialConsumptionHelper.createPickingListJournalLinesByLP(pass.lookup(#ProdId), this.createInventDimFromPass().inventDimId);
+
+        pass.insert(#ContinueOpenJournal, materialConsumptionHelper.parmExistingJournalId());
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaConsumeLicensePlateClicked</Name>
+				<Source><![CDATA[
+    private container avaConsumeLicensePlateClicked(container _con)
+    {
+        container ret = _con;
+
+        if (this.validateLPInventoryForProdConsumption())
+        {
+            this.avaConsumeFullLicensePlate();
+            if (this.canBuildMaterialConsumption())
+            {
+                ret = this.prepareBuildMaterialConsumption("@WAX:MaterialConsumptionEntireLPConsumed");
+            }
+        }
+        else
+        {
+            throw error(strFmt("@WAX:ErrorMaterialConsumptionLPItemNotOnBOM", pass.lookupStr(#ProdId)));
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaGetKnownWeight</Name>
+				<Source><![CDATA[
+    private WHSTransWeight avaGetKnownWeight(ItemId _itemId)
+    {
+        WHSTransWeight weight = 0;
+
+        if (this.avaIsExactWeightKnown())
+        {
+            InventDim inventDim = pass.createInventDimFromPass();
+
+            if (pass.lookupNum(AVAWHSWorkExecuteDisplayCatchWeightControls::HandlingQtyPicked))
+            {
+                weight += this.avaGetRemainingTransQuantitiesForConsumptionForPick(pass.lookupStr(#ProdId), pass.lookupStr(#ItemId), inventDim).parmInventQty();
+            }
+            
+            if (pass.lookupNum(AVAWHSWorkExecuteDisplayMovementControls::PhysicalInventoryQty) && pass.lookupNum(#QtyToConsume) == pass.lookupNum(AVAWHSWorkExecuteDisplayMovementControls::PhysicalInventoryQty) + pass.lookupNum(AVAWHSWorkExecuteDisplayCatchWeightControls::HandlingQtyPicked))
+            {
+                weight += whsInventOnHand::getWorkPhysicalAvailByInventDim(_itemId, inventDim, true);
+            }
+        }
+
+        return weight;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaIsExactWeightKnown</Name>
+				<Source><![CDATA[
+    private boolean avaIsExactWeightKnown()
+    {
+        Qty totalAvail = pass.lookupNum(WHSWorkExecuteDisplayMovementControls::PhysicalInventoryQty) + pass.lookupNum(AVAWHSWorkExecuteDisplayCatchWeightControls::HandlingQtyPicked);
+
+        return (totalAvail && totalAvail == pass.lookupNum(#QtyToConsume))
+            || (pass.lookupNum(AVAWHSWorkExecuteDisplayCatchWeightControls::HandlingQtyPicked) && pass.lookupNum(AVAWHSWorkExecuteDisplayCatchWeightControls::HandlingQtyPicked) == pass.lookupNum(#QtyToConsume));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaGetRemainingTransQuantitiesForConsumptionForPick</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Retrieves the BOM catch weight and inventory quantity that is in status picked.
+    /// </summary>
+    /// <param name = "_prodId">
+    /// The production order ID.
+    /// </param>
+    /// <param name = "_itemId">
+    /// The BOM item ID.
+    /// </param>
+    /// <param name = "_inventDimCriteria">
+    /// The inventory dimensions criteria.
+    /// </param>
+    /// <param name = "_inventDimCriteriaParm">
+    /// The inventory dimensions criteria flags.
+    /// </param>
+    /// <returns>
+    /// Returns an instance of <c>PmfQtyDataCarrier</c> containing the catch weight and inventory quantity picked.
+    /// </returns>
+    [Hookable(false)]
+    internal PmfQtyDataCarrier avaGetRemainingTransQuantitiesForConsumptionForPick(
+        ProdId          _prodId,
+        ItemId          _itemId,
+        InventDim       _inventDimCriteria,
+        InventDimParm   _inventDimCriteriaParm = null)
+    {
+        InventTrans         inventTrans;
+        InventDim           inventDimJoin;
+        InventTransOrigin   inventTransOrigin;
+
+        if (_inventDimCriteriaParm.isAllFlagNo())
+        {
+            select sum(Qty), sum(PdsCWQty) from inventTrans
+                where inventTrans.itemId            == _itemId
+                    &&    inventTrans.TransChildType    == InventTransChildType::None
+                    &&    inventTrans.StatusIssue      == StatusIssue::Picked
+                #WHSInventDimExistsJoin(inventTrans.InventDimId, inventDimJoin, _inventDimCriteria)
+            exists join inventTransOrigin
+                    where inventTransOrigin.RecId               == inventTrans.InventTransOrigin
+                        &&    inventTransOrigin.ReferenceCategory   == InventTransType::ProdLine
+                        &&    InventTransOrigin.ReferenceId         == _prodId;
+        }
+        else
+        {
+            select sum(Qty), sum(PdsCWQty) from inventTrans
+                where inventTrans.itemId            == _itemId
+                    &&    inventTrans.TransChildType    == InventTransChildType::None
+                    &&    inventTrans.StatusIssue      == StatusIssue::Picked
+                #InventDimExistsJoin(inventTrans.InventDimId, inventDimJoin, _inventDimCriteria, _inventDimCriteriaParm)
+            exists join inventTransOrigin
+                    where inventTransOrigin.RecId               == inventTrans.InventTransOrigin
+                        &&    inventTransOrigin.ReferenceCategory   == InventTransType::ProdLine
+                        &&    InventTransOrigin.ReferenceId         == _prodId;
+        }
+
+        return PmfQtyDataCarrier::newStandard(-inventTrans.Qty, -inventTrans.PdsCWQty);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addConsumeLPButton</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///  Create a button for consuming an entire license plate within the material consumption mobile device flow.
+    /// </summary>
+    /// <param name="_con">
+    ///  A container of mobile device fields.
+    /// </param>
+    /// <param name="_newLine">
+    ///  Defines whether the button should be on a new line or not.
+    /// </param>
+    /// <returns>
+    ///  Returns a container with a button to consume an entire license plate.
+    /// </returns>
+    public container addConsumeLPButton(
+        container   _con,
+        int         _newLine)
+    {
+        container ret;
+        int       i;
+        WHSRFMenuItemTable  whsRFMenuItemTable;
+        
+        ret = next  addConsumeLPButton(_con, _newLine);
+
+        whsRFMenuItemTable = WHSRFMenuItemTable::find(pass.lookup(#MenuItem));
+
+        if (whsRFMenuItemTable.AVAPostJournalPick == NoYes::Yes)
+        {
+            if (conLen(ret) > conLen(_con))
+            {
+                i = conLen(ret);
+
+                ret = conDel(ret, i, 1);
+            }
+        }
+
+        return  ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaCatchWeightItemHandlingPolicy</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Fetch the catch weight handling policy for a catch weight item.
+    /// </summary>
+    /// <param name = "_itemId">
+    /// The item to determine the policy
+    /// </param>
+    /// <returns>
+    /// Returns a <c>WHSCatchWeightItemHandlingPolicy</c> buffer.
+    /// </returns>
+    [Hookable(false)]
+    internal WHSCatchWeightItemHandlingPolicy avaCatchWeightItemHandlingPolicy(ItemId _itemId)
+    {
+        WHSCatchWeightItemHandlingPolicy itemHandlingPolicy;
+
+        if (PdsGlobal::pdsIsCWItem(_itemId))
+        {
+            WHSCatchWeightItemHandlingPolicyName policyName = WHSInventTable::find(_itemId).CatchWeightItemHandlingPolicyName;
+            itemHandlingPolicy = WHSCatchWeightItemHandlingPolicy::find(policyName);
+        }
+
+        return itemHandlingPolicy;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaGetAverageWeight</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Average weight 
+    /// </summary>
+    /// <param name = "_itemId">_itemId</param>
+    /// <returns>WHSTransWeight</returns>
+    private WHSTransWeight avaGetAverageWeight(ItemId _itemId)
+    {
+        WHSTransWeight weight = 0;
+
+        InventDim inventDim = pass.createInventDimFromPass();
+
+        if (pass.lookupNum(AVAWHSWorkExecuteDisplayCatchWeightControls::HandlingQtyPicked))
+        {
+            WHSTransWeight pickedWeight = this.avaGetRemainingTransQuantitiesForConsumptionForPick(pass.lookupStr(#ProdId), pass.lookupStr(#ItemId), inventDim).parmInventQty();
+
+            weight += AVAWHSCatchWeightHelper::calculateAverageWeight(min(pass.lookupNum(#QtyToConsume), pass.lookupNum(AVAWHSWorkExecuteDisplayCatchWeightControls::HandlingQtyPicked)), pass.lookupNum(AVAWHSWorkExecuteDisplayCatchWeightControls::HandlingQtyPicked), pickedWeight, InventTable::inventDecimals(_itemId));
+        }
+
+        if (pass.lookupNum(#QtyToConsume) > pass.lookupNum(AVAWHSWorkExecuteDisplayCatchWeightControls::HandlingQtyPicked))
+        {
+            weight += AVAWHSCatchWeightHelper::calculateDefaultWeightForPick(_itemId, inventDim, pass.lookupNum(#QtyToConsume) - pass.lookupNum(AVAWHSWorkExecuteDisplayCatchWeightControls::HandlingQtyPicked), InventTable::inventDecimals(_itemId));
+        }
+
+        return weight;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getTotalQtyPicked</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get total qty picked 
+    /// </summary>
+    /// <param name = "_prodId">_prodId</param>
+    /// <param name = "_itemId">_itemId</param>
+    /// <returns>Qty</returns>
+    public Qty getTotalQtyPicked(ProdId _prodId, ItemId _itemId)
+    {
+        ProdJournalBOM  prodJournalBOM;
+
+        select SUM(BOMConsump) from prodJournalBOM 
+            where prodJournalBOM.ProdId == _prodId && prodJournalBOM.ItemId == _itemId;
+
+        return   prodJournalBOM.BOMConsump;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validateOverproductionLimit</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validate over production limit 
+    /// </summary>
+    /// <param name = "_qty">_qty</param>
+    public void validateOverproductionLimit(Qty _qty)
+    {
+        Qty                 getTotalQtyPicked;
+        Qty                 getAlreadyQtyPicked;
+        Qty                 qtyConsume;
+        Qty                 getRemQtyPicked;
+        WHSRFMenuItemTable  whsRFMenuItemTable;
+        ItemId              itemId;
+        ProdId              prodId;
+        ProdBOM             prodBOM;
+        
+        prodId      = pass.lookupStr(#ProdId);
+        itemId      = pass.lookupStr(#ItemId);
+        qtyConsume  = _qty;  
+
+        if (prodId && itemId)
+        {
+            select firstonly prodBOM
+                where  prodBOM.ProdId ==  prodId
+                    && prodBOM.ItemId ==  itemId;
+            // bom = prodBOM.bom(prodBOM.ItemId);
+
+            getAlreadyQtyPicked = this.getTotalQtyPicked(prodId, itemId);
+
+            if (getAlreadyQtyPicked >= prodBOM.AVAOverproductionEstimatedQty)
+            {
+                throw error("@AVAExtensions:DoNotPickMoreRAF");
+            }
+
+            getTotalQtyPicked =  getAlreadyQtyPicked +  qtyConsume;
+                
+            if (getTotalQtyPicked && (getTotalQtyPicked >  prodBOM.AVAOverproductionEstimatedQty))
+            {
+                getRemQtyPicked = prodBOM.AVAOverproductionEstimatedQty - getAlreadyQtyPicked; // - getTotalQtyPicked;
+
+                throw error(strFmt("@AVAExtensions:MoreMaterialIsPickedThanAllowed", prodId, getRemQtyPicked));
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Post journal 
+    /// </summary>
+    /// <returns>container</returns>
+    public container postJournal()
+    {
+        container ret, con;
+        boolean checkPosting = true;
+
+        if (pass.exists(#ContinueOpenJournal) && pass.lookup(#ContinueOpenJournal) != '')
+        {
+            ttsBegin;
+
+            ProdJournalTable prodJournalTable = ProdJournalTable::find(pass.lookup(#ContinueOpenJournal));
+
+            if (prodJournalTable.RecId)
+            {
+                ProdJournalCheckPostBOM prodJournalCheckPostBOM = ProdJournalCheckPostBOM::newPostJournal(prodJournalTable.JournalId,
+                                                                                                                  NoYes::No);
+                prodJournalCheckPostBOM.parmThrowCheckFailed(false);
+                prodJournalCheckPostBOM.runOperation();
+                checkPosting = checkPosting && prodJournalCheckPostBOM.parmCheckJournalResult();
+            }
+
+            ttsCommit;
+        }
+
+        if (!checkPosting)
+        {
+            throw (Exception::Error);
+        }
+        else
+        {
+            // Reset RF
+            ret  = conNull();
+
+            ret = this.addErrorLabel(ret, strFmt("@WAX:MaterialConsumptionJournalPosted", pass.lookupStr(#ContinueOpenJournal)), WHSRFColorText::Success);
+
+            pass = WHSRFPassthrough::newReset(pass);
+
+            con  = this.buildProductionOrderIdControls(ret);
+
+            ret = con;
+
+            step = #GetProductionOrderIdStep;
+
+            ret = this.resetButtonClicked(ret);
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>displayForm</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Display form 
+    /// </summary>
+    /// <param name = "_con">_con</param>
+    /// <param name = "_buttonClicked">_buttonClicked</param>
+    /// <returns>container</returns>
+    public container displayForm(container _con, str _buttonClicked)
+    {
+        container           con = _con;
+        str                 buttonClicked =  _buttonClicked;
+        container           ret = conNull();
+        int                 getStep = step;
+        Qty                 prodBOMQty;
+        WHSRFMenuItemTable  whsRFMenuItemTable;
+        ProdBOM             prodBOM;
+        ItemId              itemId;
+        ProdId              prodId;
+        ProdTable           prodTable;
+        BOM                 bom;
+        Qty                 getTotalQtyPicked;
+        Qty                 getAlreadyQtyPicked;
+        Qty                 qtyConsume;
+        Qty                 getRemQtyPicked;
+        Qty                 totalConsumeQty;
+        #WHSWorkExecuteControlElements
+        #WHSWorkExecuteDisplayCases
+        #WHSRF
+        #XmlDocumentation
+        #OCCRetryCount
+
+        step = -0;
+
+        WHSRFPassthrough globalPass = pass;
+
+        next   displayForm(_con, '');
+
+        step =  getStep;
+        container                   tmpFieldValues;
+        int                         hasError = 0;
+        boolean                     complete;
+        boolean                     addCancel = true;
+        WHSRFPassthrough            fieldValues = new WHSRFPassthrough(Types::String, Types::String);
+
+        boolean                     checkPosting = true;
+
+        mode = conPeek(conPeek(con, 1), 1);
+
+        
+        pass = WHSRFPassthrough::create(conPeek(con, 2));
+        pass = this.combineMaps(globalPass, pass);
+
+        hasError = this.hasError(con);
+
+        if (_buttonClicked == #RFDone && pass.exists(#ContinueOpenJournal) && pass.lookup(#ContinueOpenJournal) != '')
+        {
+            if (step < #CreateJournalLine || (pass.exists(#ItemId) && pass.lookup(#ItemId) == ''))
+            {
+                step = #PostJournal;
+            }
+        }
+
+        whsRFMenuItemTable = WHSRFMenuItemTable::find(pass.lookup(#MenuItem));
+               
+        switch (step)
+        {
+            // Initialize RF
+            case 0:
+                if (!pass.exists(#ProdId) || pass.lookup(#ProdId) == '')
+                {
+                    con = this.buildProductionOrderIdControls(ret);
+
+                    ret = con;
+
+                    step = #GetProductionOrderIdStep;
+                }
+                break;
+
+            case #GetProductionOrderIdStep:
+                if (hasError)
+                {
+                    con = conDel(con, 3, 1);
+                }
+
+                // The production order Id will default finished good
+                [con, tmpFieldValues] = WHSRFControlData::processDataWithCallback(this, con, pass);
+                fieldValues = WHSRFPassthrough::create(tmpFieldValues);
+                pass = this.combineMaps(pass, fieldValues);
+
+                hasError = this.hasError(con);
+
+                if (hasError)
+                {
+                    ret = con;
+                    addCancel = false;
+                    break;
+                }
+
+                if (whsRFMenuItemTable.AVADoNotPickRAF)
+                {
+                    prodId = pass.lookupStr(#ProdId);
+
+                    prodTable = ProdTable::find(prodId);
+
+                    if (prodTable.ProdStatus == ProdStatus::ReportedFinished)
+                    {
+                        throw error(strFmt("@AVAExtensions:ProductionOrderIsRAF", prodId));
+                    }
+                }
+
+
+                if (pass.exists(#ProdId) && pass.lookup(#ProdId) != '')
+                {
+                    con = this.buildMaterialConsumptionControls(ret);
+
+                    ret = con;
+
+                    step = #GetLocationOrLicensePlate;
+                }
+                else
+                {
+                    ret = con;
+                }
+                break;
+
+            case #GetLocationOrLicensePlate:
+                if (hasError)
+                {
+                    con = conDel(con, 3, 1);
+                }
+
+                ret = this.avaDisplayLocOrLPCheck(ret, this.getControlDataFromContainer(con, #LocOrLP));
+
+                if (step == #LocOrLPCheck)
+                {
+                    break;
+                }
+
+                // The production order Id will default finished good
+                [con, tmpFieldValues] = WHSRFControlData::processDataWithCallback(this, con, pass);
+                fieldValues = WHSRFPassthrough::create(tmpFieldValues);
+                pass = this.combineMaps(pass, fieldValues);
+
+                hasError = this.hasError(con);
+
+                if (hasError)
+                {
+                    ret = con;
+                    addCancel = false;
+                    break;
+                }    
+
+                if (whsRFMenuItemTable.AVACheckItemPicked)
+                {
+                    prodId = pass.lookupStr(#ProdId);
+                    itemId = pass.lookupStr(#ItemId);
+
+                    if (prodId && itemId)
+                    {
+                        select firstonly prodBOM
+                            where  prodBOM.ProdId ==  prodId
+                                && prodBOM.ItemId ==  itemId;
+                        if (!prodBOM)
+                        {
+                            throw error(strFmt("@AVAExtensions:PickedMaterialIsNotOntheBOMOrFormula", itemId));
+                        }
+                    }
+                }
+
+                con = this.buildMaterialConsumptionControls(ret, pass.lookupStr(#WMSLocationId));
+
+                if (!fieldValues.empty())
+                {
+                    [ret, complete] = this.processFieldValues(con, fieldValues);
+
+                    if (complete)
+                    {
+                        step = #CreateJournalLine;
+                    }
+                    else
+                    {
+                        step = #GetUserDefinedFields;
+                    }
+                }
+
+                ret = con;
+                break;
+
+            case #GetUserDefinedFields:
+                if (hasError)
+                {
+                    con = conDel(con, 3, 1);
+                }
+
+                [con, tmpFieldValues] = WHSRFControlData::processDataWithCallback(this, con, pass);
+                fieldValues = WHSRFPassthrough::create(tmpFieldValues);
+                pass = this.combineMaps(pass, fieldValues);
+
+                hasError = this.hasError(con);
+
+                if (hasError)
+                {
+                    ret = con;
+                    addCancel = false;
+                    break;
+                }
+
+                con = this.buildMaterialConsumptionControls(ret, pass.lookupStr(#WMSLocationId));
+
+                if (pass.hasValue(#QtyToConsume)
+                &&  pass.lookupNum(#QtyToConsume) != fieldValues.lookupNum(#QtyToConsume))
+                {
+                    fieldValues.insert(#QtyToConsume, pass.lookup(#QtyToConsume));
+                }
+
+                if (!fieldValues.empty())
+                {
+                    [ret, complete] = this.processFieldValues(con, fieldValues);
+
+                    if (_buttonClicked == #RFConsumeLP)
+                    {
+                        if (whsRFMenuItemTable.AVAEnableLimitToOverproductionLimit == NoYes::Yes)
+                        {
+                            this.validateOverproductionLimit(totalConsumeQty);
+                        }
+
+                        ret = this.avaConsumeLicensePlateClicked(ret);
+                    }
+                    else if (complete)
+                    {
+                        [ret, complete] = this.processFieldValues(con, fieldValues);
+                        step = #CreateJournalLine;
+                    }    
+                }
+                else
+                {
+                    ret = con;
+                }
+                break;
+
+            case #CreateJournalLine:
+                if (hasError)
+                {
+                    con = conDel(con, 3, 1);
+                }
+
+                [con, tmpFieldValues] = WHSRFControlData::processDataWithCallback(this, con, pass);
+                fieldValues = WHSRFPassthrough::create(tmpFieldValues);
+                pass = this.combineMaps(pass, fieldValues);
+
+                hasError = this.hasError(con);
+
+                if (hasError)
+                {
+                    ret = con;
+                    addCancel = false;
+                    break;
+                }
+
+                if (!fieldValues.empty())
+                {
+                    [ret, complete] = this.processFieldValues(con, fieldValues);
+
+                    if (complete
+                        && _buttonClicked != #RFConsumeLP
+                        && !pass.hasValue(AVAWHSWorkExecuteDisplayCatchWeightControls::WeightPrompt)
+                        && PdsGlobal::pdsIsCWItem(pass.lookup(#ItemId)))
+                    {
+                        WHSProductionPickingWeightCapturingMethod capturingMethod = this.avaCatchWeightItemHandlingPolicy(pass.lookup(#ItemId)).ProductionPickingWeightCapturingMethod;
+
+                        if (capturingMethod == WHSProductionPickingWeightCapturingMethod::NotCaptured)
+                        {
+                            pass.insert(AVAWHSWorkExecuteDisplayCatchWeightControls::WeightToConsume, this.avaGetAverageWeight(pass.lookup(#ItemId)));
+                        }
+                        else
+                        {
+                            pass.insert(AVAWHSWorkExecuteDisplayCatchWeightControls::WeightPrompt, 1);
+                            
+                            if (this.avaisExactWeightKnown()
+                                && this.avaCatchWeightItemHandlingPolicy(pass.lookup(#ItemId)).OutboundWeightVarianceMethod == WHSOutboundWeightVarianceMethod::Restrict)
+                            {
+                                pass.insert(AVAWHSWorkExecuteDisplayCatchWeightControls::WeightToConsume, this.avaGetKnownWeight(pass.lookup(#ItemId)));
+                            }
+                            else if (!pass.exists(AVAWHSWorkExecuteDisplayCatchWeightControls::WeightToConsume)
+                                || (!this.avaIsExactWeightKnown()
+                                    && AVAWHSInventTableHelper::catchWeightItemHandlingPolicy(pass.lookup(#ItemId)).OutboundWeightVarianceMethod == WHSOutboundWeightVarianceMethod::Restrict))
+                            {
+                                complete = false;
+
+                                if (capturingMethod == WHSProductionPickingWeightCapturingMethod::PerCatchWeightUnit)
+                                {
+                                    ret = this.buildWeightCapture(conNull());
+                                    step = #CWOutboundWeightCapture;
+                                }
+                                else
+                                {
+                                    ret = this.buildMaterialConsumptionControls(conNull(), pass.lookupStr(#WMSLocationId));
+                                }
+                            }
+                        }
+                    }  
+
+                    if (_buttonClicked == #RFConsumeLP)
+                    {
+                        if (whsRFMenuItemTable.AVAEnableLimitToOverproductionLimit == NoYes::Yes)
+                        {
+                            totalConsumeQty = this.getTotalConsumeQty(pass.lookupStr(#ItemId), this.createInventDimFromPass().inventDimId);
+
+                            this.validateOverproductionLimit(totalConsumeQty);
+                        }
+                        ret = this.avaConsumeLicensePlateClicked(ret);
+                    }
+                    else if (complete)
+                    {
+                        if (whsRFMenuItemTable.AVAEnableLimitToOverproductionLimit == NoYes::Yes)
+                        {
+                            qtyConsume = pass.lookupNum(#QtyToConsume);
+                            this.validateOverproductionLimit(pass.lookupNum(#QtyToConsume));
+                        }
+                        this.avaCreateJournalLines();
+
+                        if (this.canBuildMaterialConsumption())
+                        {
+                            ret = this.prepareBuildMaterialConsumption("@WAX:MaterialConsumptionJournalLineCreated");
+                        } 
+
+                        if (whsRFMenuItemTable.AVAPostJournalPick == NoYes::Yes)
+                        {
+                            ret = this.postJournal();
+                        }
+
+                        break;
+                    }
+                }
+                else
+                {
+                    ret = con;
+                    break;
+                }
+                break;
+
+            case #PostJournal:
+                if (pass.exists(#ContinueOpenJournal) && pass.lookup(#ContinueOpenJournal) != '')
+                {
+                    ttsBegin;
+
+                    ProdJournalTable prodJournalTable = ProdJournalTable::find(pass.lookup(#ContinueOpenJournal));
+
+                    if (prodJournalTable.RecId)
+                    {
+                        ProdJournalCheckPostBOM prodJournalCheckPostBOM = ProdJournalCheckPostBOM::newPostJournal(prodJournalTable.JournalId,
+                                                                                                                  NoYes::No);
+                        prodJournalCheckPostBOM.parmThrowCheckFailed(false);
+                        prodJournalCheckPostBOM.runOperation();
+                        checkPosting = checkPosting && prodJournalCheckPostBOM.parmCheckJournalResult();
+                    }
+
+                    ttsCommit;
+                }
+
+                if (!checkPosting)
+                {
+                    throw (Exception::Error);
+                }
+                else
+                {
+                    // Reset RF
+                    ret  = conNull();
+
+                    ret = this.addErrorLabel(ret, strFmt("@WAX:MaterialConsumptionJournalPosted", pass.lookupStr(#ContinueOpenJournal)), WHSRFColorText::Success);
+
+                    pass = WHSRFPassthrough::newReset(pass);
+
+                    con  = this.buildProductionOrderIdControls(ret);
+
+                    ret = con;
+
+                    step = #GetProductionOrderIdStep;
+
+                    ret = this.resetButtonClicked(ret);
+                }
+                break;
+
+            case #CWOutboundWeightCapture:
+                ret = this.avaProcessWeightCapture(hasError, con);
+                break;
+
+            case #LocOrLPCheck:
+                ret = this.avaProcessLocOrLPCheck(con, _buttonClicked);
+                break;
+        }
+
+        ret = this.addButtons(ret);
+
+        // If an open journal exists for the mobile device user and production order, include the done button
+
+        if (pass.exists(#ContinueOpenJournal)
+        &&  pass.lookup(#ContinueOpenJournal) != ''
+            && !hasError && whsRFMenuItemTable.AVAPostJournalPick == NoYes::No)
+        {
+            ret = this.addDoneButton(ret, true);
+        }
+
+        if (addCancel)
+        {
+            ret = this.addCancelButton(ret, 2, true);
+        }
+
+        ret = this.updateModeStepPass(ret, mode, step, pass); 
+
+        return   ret;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

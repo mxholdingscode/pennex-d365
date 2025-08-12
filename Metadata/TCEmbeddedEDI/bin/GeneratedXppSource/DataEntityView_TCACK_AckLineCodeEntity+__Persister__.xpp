@@ -1,0 +1,473 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.TCACK_AckLineCode_ID(1)
+    #define.LineCodeSchedule_ID(2)
+    
+    // Data source buffers
+    TCACK_AckLineCode m_TCACK_AckLineCode;
+    TCACK_AckLineCodeSchedule m_LineCodeSchedule;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('TCACK_AckLineCode'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('LineCodeSchedule'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(TCACK_AckLineCodeSchedule _lineCodeSchedule, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_lineCodeSchedule.isFieldSet(fieldnum(TCACK_AckLineCodeSchedule,ScheduleName)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _lineCodeSchedule) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, TCACK_AckLineCode _tCACK_AckLineCode)
+    {
+        TCACK_AckLineCodeSchedule lineCodeSchedule_ = _entityCtx.getRuntimeContextByName('LineCodeSchedule').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('LineCodeSchedule').conflictDetectionInvoked() || lineCodeSchedule_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_tCACK_AckLineCode.RefRecID != lineCodeSchedule_.RecId)
+            {
+                _tCACK_AckLineCode.RefRecID = lineCodeSchedule_.RecId;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('TCACK_AckLineCode').getDatabaseOperation();
+        TCACK_AckLineCodeEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(TCACK_AckLineCodeEntity, RefRecID)))
+        {
+            if(!this.validateDataSourceFieldInCompanyContext(_entityCtx.getRuntimeContextByName('TCACK_AckLineCode'), _entityCtx.getRuntimeContextByName('LineCodeSchedule'), dataSourceDBOperation, 'TCACK_AckLineCode.RefRecID', _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, RefRecID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [TCACK_AckLineCode].
+            {
+                // handle datasources which are part of extensions and need to be saved before [LineCodeSchedule]
+                if(!this.preSaveDataSource(_entityCtx, 'LineCodeSchedule'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('LineCodeSchedule');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    TCACK_AckLineCodeSchedule resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        TCACK_AckLineCodeSchedule lineCodeSchedule_ = _dataSourceCtx.getBuffer();
+                        if((lineCodeSchedule_.ScheduleName))
+                        {
+                            container dataSourceKeys = ["ScheduleName"];
+                            container resolvedRecordValues = [resolvedRecord.ScheduleName];
+                            container dataSourceConflictingValues = [lineCodeSchedule_.ScheduleName];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [LineCodeSchedule].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [TCACK_AckLineCode]
+            if(!this.preSaveDataSource(_entityCtx, 'TCACK_AckLineCode'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCACK_AckLineCode');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [TCACK_AckLineCode].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [TCACK_AckLineCode]
+            if(!this.preSaveDataSource(_entityCtx, 'TCACK_AckLineCode'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCACK_AckLineCode');
+            // deletes data source [TCACK_AckLineCode].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [TCACK_AckLineCode].
+            {
+                // handle datasources which are part of extensions and need to be saved before [LineCodeSchedule]
+                if(!this.preSaveDataSource(_entityCtx, 'LineCodeSchedule'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('LineCodeSchedule');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [LineCodeSchedule].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCACK_AckLineCode _tCACK_AckLineCode, TCACK_AckLineCodeEntity _tCACK_AckLineCodeEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, Accepted), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Accepted), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, Backordered), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Backordered), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, Cancelled), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Cancelled), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, DateMismatch), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, DateMismatch), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, PriceMismatch), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, PriceMismatch), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, QtyMismatch), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, QtyMismatch), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, RefRecID), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, RefRecID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, Shipped), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Shipped), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _tCACK_AckLineCode, _tCACK_AckLineCodeEntity);
+        _tCACK_AckLineCode.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCACK_AckLineCodeSchedule _lineCodeSchedule, TCACK_AckLineCodeEntity _tCACK_AckLineCodeEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, LineCodeSchedule_ScheduleName), _lineCodeSchedule, fieldnum(TCACK_AckLineCodeSchedule, ScheduleName), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _lineCodeSchedule, _tCACK_AckLineCodeEntity);
+        _lineCodeSchedule.trackFieldExternallySet(false);
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCACK_AckLineCode_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #LineCodeSchedule_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCACK_AckLineCode _tCACK_AckLineCode, TCACK_AckLineCodeEntity _tCACK_AckLineCodeEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Accepted), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, Accepted), false);
+        this.mapDataSourceFieldToEntityField(_tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Backordered), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, Backordered), false);
+        this.mapDataSourceFieldToEntityField(_tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Cancelled), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, Cancelled), false);
+        this.mapDataSourceFieldToEntityField(_tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, DateMismatch), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, DateMismatch), false);
+        this.mapDataSourceFieldToEntityField(_tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, PriceMismatch), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, PriceMismatch), false);
+        this.mapDataSourceFieldToEntityField(_tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, QtyMismatch), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, QtyMismatch), false);
+        this.mapDataSourceFieldToEntityField(_tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, RefRecID), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, RefRecID), false);
+        this.mapDataSourceFieldToEntityField(_tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Shipped), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, Shipped), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _tCACK_AckLineCode, _tCACK_AckLineCodeEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCACK_AckLineCodeEntity.fromViewDataSource(_dataSourceCtx.id(), _tCACK_AckLineCode);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCACK_AckLineCodeSchedule _lineCodeSchedule, TCACK_AckLineCodeEntity _tCACK_AckLineCodeEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_lineCodeSchedule, fieldnum(TCACK_AckLineCodeSchedule, ScheduleName), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, LineCodeSchedule_ScheduleName), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _lineCodeSchedule, _tCACK_AckLineCodeEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCACK_AckLineCodeEntity.fromViewDataSource(_dataSourceCtx.id(), _lineCodeSchedule);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCACK_AckLineCode_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #LineCodeSchedule_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCACK_AckLineCode_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #LineCodeSchedule_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(TCACK_AckLineCodeEntity _tCACK_AckLineCodeEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCACK_AckLineCodeEntity.isFieldSet(fieldnum(TCACK_AckLineCodeEntity, Accepted)))
+        {
+            return true;
+        }
+        if(_tCACK_AckLineCodeEntity.isFieldSet(fieldnum(TCACK_AckLineCodeEntity, Backordered)))
+        {
+            return true;
+        }
+        if(_tCACK_AckLineCodeEntity.isFieldSet(fieldnum(TCACK_AckLineCodeEntity, Cancelled)))
+        {
+            return true;
+        }
+        if(_tCACK_AckLineCodeEntity.isFieldSet(fieldnum(TCACK_AckLineCodeEntity, DateMismatch)))
+        {
+            return true;
+        }
+        if(_tCACK_AckLineCodeEntity.isFieldSet(fieldnum(TCACK_AckLineCodeEntity, PriceMismatch)))
+        {
+            return true;
+        }
+        if(_tCACK_AckLineCodeEntity.isFieldSet(fieldnum(TCACK_AckLineCodeEntity, QtyMismatch)))
+        {
+            return true;
+        }
+        if(_tCACK_AckLineCodeEntity.isFieldSet(fieldnum(TCACK_AckLineCodeEntity, RefRecID)))
+        {
+            return true;
+        }
+        if(_tCACK_AckLineCodeEntity.isFieldSet(fieldnum(TCACK_AckLineCodeEntity, Shipped)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCACK_AckLineCodeEntity, 'TCACK_AckLineCode', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(TCACK_AckLineCodeEntity _tCACK_AckLineCodeEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCACK_AckLineCodeEntity.isFieldSet(fieldnum(TCACK_AckLineCodeEntity, LineCodeSchedule_ScheduleName)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCACK_AckLineCodeEntity, 'LineCodeSchedule', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCACK_AckLineCode_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #LineCodeSchedule_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, TCACK_AckLineCodeEntity _tCACK_AckLineCodeEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCACK_AckLineCode _tCACK_AckLineCode)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, Accepted), 'TCACK_AckLineCodeEntity.Accepted', _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Accepted), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, Backordered), 'TCACK_AckLineCodeEntity.Backordered', _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Backordered), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, Cancelled), 'TCACK_AckLineCodeEntity.Cancelled', _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Cancelled), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, DateMismatch), 'TCACK_AckLineCodeEntity.DateMismatch', _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, DateMismatch), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, PriceMismatch), 'TCACK_AckLineCodeEntity.PriceMismatch', _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, PriceMismatch), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, QtyMismatch), 'TCACK_AckLineCodeEntity.QtyMismatch', _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, QtyMismatch), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCACK_AckLineCodeEntity, fieldnum(TCACK_AckLineCodeEntity, Shipped), 'TCACK_AckLineCodeEntity.Shipped', _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Shipped), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _tCACK_AckLineCodeEntity, _dataSourceCtx, _tCACK_AckLineCode) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCACK_AckLineCode_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCACK_AckLineCode _tCACK_AckLineCode, TCACK_AckLineCode _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Accepted), _matchingRecord, fieldnum(TCACK_AckLineCode, Accepted), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Backordered), _matchingRecord, fieldnum(TCACK_AckLineCode, Backordered), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Cancelled), _matchingRecord, fieldnum(TCACK_AckLineCode, Cancelled), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, DateMismatch), _matchingRecord, fieldnum(TCACK_AckLineCode, DateMismatch), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, PriceMismatch), _matchingRecord, fieldnum(TCACK_AckLineCode, PriceMismatch), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, QtyMismatch), _matchingRecord, fieldnum(TCACK_AckLineCode, QtyMismatch), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, RefRecID), _matchingRecord, fieldnum(TCACK_AckLineCode, RefRecID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCACK_AckLineCode, fieldnum(TCACK_AckLineCode, Shipped), _matchingRecord, fieldnum(TCACK_AckLineCode, Shipped), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCACK_AckLineCodeEntity), _tCACK_AckLineCode, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCACK_AckLineCodeSchedule _lineCodeSchedule, TCACK_AckLineCodeSchedule _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _lineCodeSchedule, fieldnum(TCACK_AckLineCodeSchedule, ScheduleName), _matchingRecord, fieldnum(TCACK_AckLineCodeSchedule, ScheduleName), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCACK_AckLineCodeEntity), _lineCodeSchedule, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCACK_AckLineCode_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #LineCodeSchedule_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #LineCodeSchedule_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS2(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'TCACK_AckLineCode', m_TCACK_AckLineCode, this.getDataSourceId('TCACK_AckLineCode'), this.getDataSourceRuntimeId('TCACK_AckLineCode'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'LineCodeSchedule', m_LineCodeSchedule, this.getDataSourceId('LineCodeSchedule'), this.getDataSourceRuntimeId('LineCodeSchedule'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS2(TCACK_AckLineCodeSchedule _originalRecord, TCACK_AckLineCodeSchedule _updatedRecord)
+    {
+        if (_originalRecord.ScheduleName != _updatedRecord.ScheduleName)
+        {
+            return true;
+        }
+        return false;
+    }
+    private TCACK_AckLineCode LookForUniqueKeyMatch_DS1(TCACK_AckLineCodeEntity _tCACK_AckLineCodeEntity, TCACK_AckLineCode _tCACK_AckLineCode)
+    {
+        TCACK_AckLineCode tCACK_AckLineCode_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                tCACK_AckLineCode_
+        where
+            tCACK_AckLineCode_.Accepted == _tCACK_AckLineCode.Accepted && tCACK_AckLineCode_.Shipped == _tCACK_AckLineCode.Shipped && tCACK_AckLineCode_.Backordered == _tCACK_AckLineCode.Backordered && tCACK_AckLineCode_.Cancelled == _tCACK_AckLineCode.Cancelled && tCACK_AckLineCode_.PriceMismatch == _tCACK_AckLineCode.PriceMismatch && tCACK_AckLineCode_.QtyMismatch == _tCACK_AckLineCode.QtyMismatch && tCACK_AckLineCode_.DateMismatch == _tCACK_AckLineCode.DateMismatch && tCACK_AckLineCode_.RefRecID == _tCACK_AckLineCode.RefRecID
+        ;
+        
+        if (tCACK_AckLineCode_)
+        {
+            return tCACK_AckLineCode_;
+        }
+        
+        return tCACK_AckLineCode_;
+    }
+    private TCACK_AckLineCodeSchedule LookForUniqueKeyMatch_DS2(TCACK_AckLineCodeEntity _tCACK_AckLineCodeEntity, TCACK_AckLineCodeSchedule _lineCodeSchedule)
+    {
+        TCACK_AckLineCodeSchedule tCACK_AckLineCodeSchedule_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        tCACK_AckLineCodeSchedule_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                ScheduleName, RecId
+            from
+                tCACK_AckLineCodeSchedule_
+        where
+            tCACK_AckLineCodeSchedule_.ScheduleName == _lineCodeSchedule.ScheduleName
+        ;
+        
+        if (tCACK_AckLineCodeSchedule_)
+        {
+            return tCACK_AckLineCodeSchedule_;
+        }
+        
+        return tCACK_AckLineCodeSchedule_;
+    }
+
+}
+

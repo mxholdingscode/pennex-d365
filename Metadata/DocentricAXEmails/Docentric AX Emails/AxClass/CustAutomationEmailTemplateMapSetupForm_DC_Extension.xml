@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>CustAutomationEmailTemplateMapSetupForm_DC_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The class CustAutomationEmailTemplateMapSetupForm_DC_Extension is an extension of the form CustAutomationEmailTemplateMapSetup.
+/// </summary>
+[ExtensionOf(formStr(CustAutomationEmailTemplateMapSetup))]
+public final class CustAutomationEmailTemplateMapSetupForm_DC_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>init</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the form.
+    /// </summary>
+    public void init()
+    {
+        next init();
+
+        // Check the passed args
+        if (this.args() && this.args().record() is SysEmailSystemTable)
+        {
+            SysEmailSystemTable sysEmailSystemTable = this.args().record();
+
+            // Show/hide the Docentric placeholder field, depending on whether
+            // the specified email template is a Docentric template
+            CustAutomationEmailTemplateMap_placeholderName_DC.visible(this.isDocentricTemplate_DC(sysEmailSystemTable.EmailId));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isDocentricTemplate_DC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the flag indicating whether the specified email template is a Docentric template
+    /// based on the DocCustAutomationETH class.
+    /// </summary>
+    /// <param name = "_emailId">Email ID</param>
+    /// <returns>True if the specified email template is a Docentric template; otherwise false</returns>
+    private boolean isDocentricTemplate_DC(SysEmailSystemId _emailId)
+    {
+        SysEmailSystemTable sysEmailSystemTable;
+
+        // Fill the in-memory table with all ETH classes that are equal to or extend the DocCustAutomationETH class
+        DocTmpIdRef ethClassIdRef = DocEmailTemplateHelper::buildEmailTemplateHandlerClassIdRef(classNum(DocCustAutomationETH));
+
+        // Check if the specified email template is based on the ETH class contained in the in-memory table.
+        // We need to do this in two steps because an in-memory table cannot be joined in an X++
+        // SQL statement with regular/TempDB tables.
+        while select sysEmailSystemTable
+            where sysEmailSystemTable.EmailId == _emailId
+               && sysEmailSystemTable.UseDocentricEmailEditor_DC == true
+        {
+            select firstonly ethClassIdRef where ethClassIdRef.Name == sysEmailSystemTable.EmailTemplateHandlerClass_DC;
+            if (ethClassIdRef)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

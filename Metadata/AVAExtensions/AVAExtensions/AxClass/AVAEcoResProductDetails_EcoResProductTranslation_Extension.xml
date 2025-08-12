@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAEcoResProductDetails_EcoResProductTranslation_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class  EcoResProductDetails
+/// </summary>
+[ExtensionOf(formDataSourceStr(EcoResProductDetails, EcoResProductTranslation))]
+final class AVAEcoResProductDetails_EcoResProductTranslation_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>write</Name>
+				<Source><![CDATA[
+    public void write()
+    {
+        EcoResProductTranslation ecoResProductTranslationLoc,ecoResProductTranslationLocOrig;
+        InventTable              inventTable;
+        #OCCRetryCount
+        #define.Update('Update')
+
+        ecoResProductTranslationLoc = this.cursor();
+
+        select firstonly ecoResProductTranslationLocOrig
+            where ecoResProductTranslationLocOrig.Product     == ecoResProductTranslationLoc.Product
+                && ecoResProductTranslationLocOrig.LanguageId == ecoResProductTranslationLoc.LanguageId;
+
+        next write();
+
+        try
+        {
+            ttsbegin;
+
+            inventTable = InventTable::findByProduct(ecoResProductTranslationLoc.Product);
+
+            if (inventTable)
+            {
+                if (BusinessEventsConfigurationReader::isBusinessEventEnabled(classStr(AVAItemBusinessEvent)))
+                {
+                    if (ecoResProductTranslationLoc.RecVersion != ecoResProductTranslationLocOrig.RecVersion)
+                    {
+                        AVAWhsItemBusinessEventHelper::callBusinessEvents(inventTable.ItemId, #Update);
+                    }
+                }
+            }
+            ttscommit;
+        }
+        catch (Exception::Deadlock)
+        {
+            if (xSession::currentRetryCount() >= #RetryNum)
+            {
+                throw Exception::Deadlock;
+            }
+            else
+            {
+                retry;
+            }
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch (Exception::DuplicateKeyException)
+        {
+            error("@AVAExtensions:ADuplicateKepErrorFound");
+            ttsabort;
+        }
+        catch (Exception::Error)
+        {
+            ttsabort;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

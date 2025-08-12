@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocPSAQuotationsDSP_DR_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of <c>DocPSAQuotationsDSP</c> class.
+/// </summary>
+[ExtensionOf(classStr(DocPSAQuotationsDSP))]
+final class DocPSAQuotationsDSP_DR_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overriding report run settings in case of running CBD replicas to fill the missing custom-placeholders
+    /// </summary>
+    /// <param name="_reportRunContext">Report run context.</param>
+    /// <param name="_replaceStandardPlaceholders">Should be standard placeholders replaced.</param>
+    /// <returns> DocPlaceholderManager instance to enable replacing of custom placeholders, if the method is overridden.</returns>
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders)
+    {
+        if (_reportRunContext.isCbdDataSourceGenMode())
+        {
+            // Get report parameters from report contract
+            PSAQuotationsContract rdpContract = this.getSrsRdpContract();
+
+            if (rdpContract.parmCustQuotationRecId())
+            {
+                CustQuotationJour jour = CustQuotationJour::findRecId(rdpContract.parmCustQuotationRecId());
+
+                this.placeholder_reportType = 'Project quotation';
+                this.orderCustomer = CustTable::find(jour.OrderAccount);
+                this.invoiceCustomer = CustTable::find(jour.InvoiceAccount);
+                this.prospect = smmBusRelTable::find(jour.BusRelAccount);
+                this.placeholder_quotationId = this.salesQuotationTable(jour.QuotationDocNum).QuotationId;
+                this.placeholder_quotationDocNum = jour.QuotationDocNum;
+                this.placeholder_quotationDate = jour.QuotationDate;
+                this.placeholder_deadlineDate = jour.RespiteDate;
+                this.placeholder_projectId = jour.ProjIdRef;
+                this.placeholder_projectInvoiceId = jour.ProjInvoiceProjId;
+                this.salesTaker = HcmWorker::find(jour.WorkerSalesTaker);
+                this.journal = jour;
+            }
+            else if (rdpContract.parmCustQuotationConfirmRecId())
+            {
+                CustQuotationConfirmJour jour = CustQuotationConfirmJour::findRecId(rdpContract.parmCustQuotationConfirmRecId());
+
+                this.placeholder_reportType = 'Project quotation confirmation';
+                this.orderCustomer = CustTable::find(jour.OrderAccount);
+                this.invoiceCustomer = CustTable::find(jour.InvoiceAccount);
+                this.prospect = smmBusRelTable::find(jour.BusRelAccount);
+                this.placeholder_quotationId = this.salesQuotationTable(jour.QuotationDocNum).QuotationId;
+                this.placeholder_quotationConfirmId = jour.QuotationConfirmId;
+                this.placeholder_quotationDocNum = jour.QuotationDocNum;
+                this.placeholder_quotationDate = jour.QuotationDate;
+                this.placeholder_deadlineDate = jour.RespiteDate;
+                this.placeholder_projectId = jour.ProjIdRef;
+                this.placeholder_projectInvoiceId = jour.ProjInvoiceProjId;
+                this.salesTaker = HcmWorker::find(jour.WorkerSalesTaker);
+                this.journal = jour;
+            }
+
+            this.placeholder_accountContactName = SalesQuotationTable::find(this.placeholder_quotationId).contactPersonName();
+            this.placeholder_projEmail = ProjTable::find(this.placeholder_projectId).Email;
+        }
+        DocPlaceholderManager placeholderManager = next overrideReportRunSettings(_reportRunContext, _replaceStandardPlaceholders);
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

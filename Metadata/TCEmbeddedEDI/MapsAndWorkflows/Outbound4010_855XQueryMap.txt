@@ -1,0 +1,208 @@
+﻿(: Module-AR :)
+(: Function-ACK :)
+(: SubFunction-All :)
+(: DocClass-X12_855_4010Class :)
+(: DataEngine-Default :)
+declare namespace c = "http://www.w3.org/2001/XMLSchema";
+declare namespace d = "http://www.w3.org/2001/XMLSchema-instance";
+declare namespace s = "http://tempuri.org/SettingsLayout.xsd";
+(: declare variable $crossreferences external; :)
+(: declare variable $originaldocs external; :)
+
+declare function local:repeat-string 
+  ( $stringToRepeat as xs:string? ,
+    $count as xs:integer )  as xs:string {
+       
+   string-join((for $i in 1 to $count return $stringToRepeat),
+                        '')
+ } ;
+
+declare function local:pad-integer-to-length 
+  ( $integerToPad as xs:anyAtomicType? ,
+    $length as xs:integer )  as xs:string {
+       
+   if ($length < string-length(string($integerToPad)))
+   then error(xs:QName('local:Integer_Longer_Than_Length'))
+   else concat
+         (local:repeat-string(
+            '0',$length - string-length(string($integerToPad))),
+          string($integerToPad))
+ } ;
+
+declare function local:fnShipString($inDate as xs:dateTime) as xs:string
+{
+  let $yr := local:pad-integer-to-length(fn:year-from-dateTime($inDate),4)
+  let $mn := local:pad-integer-to-length(fn:month-from-dateTime($inDate),2)
+  let $dy := local:pad-integer-to-length(fn:day-from-dateTime($inDate),2)
+  let $hr := local:pad-integer-to-length(fn:hours-from-dateTime($inDate),2)
+  let $min := local:pad-integer-to-length(fn:minutes-from-dateTime($inDate),2)
+  let $sec := local:pad-integer-to-length(fn:seconds-from-dateTime($inDate),2)
+  let $str := fn:concat($yr,$mn,$dy,$hr,$min,$sec)
+
+  return $str
+};
+declare function local:fnDateToString($inDate as xs:date) as xs:string
+{
+  let $yr := local:pad-integer-to-length(fn:year-from-date($inDate),4)
+  let $mn := local:pad-integer-to-length(fn:month-from-date($inDate),2)
+  let $dy := local:pad-integer-to-length(fn:day-from-date($inDate),2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+declare function local:fnAXDateStrToEDIString($inDate as xs:string) as xs:string
+{
+  let $yr := fn:substring($inDate, 1, 4)
+  let $mn := fn:substring($inDate, 6, 2)
+  let $dy := fn:substring($inDate, 9, 2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+
+for $tcACK_Table in OutDoc/TCACK_Table_1
+return 
+<X12_855_4010Class>
+<TS_855>
+	<HDR>
+		<ClientCode>
+			{
+			/OutDoc/CustomerXRef[1]/s:ProfileID/text()
+			}
+		</ClientCode>
+		<OrigEDIDocClass>X</OrigEDIDocClass>
+
+		<EDIDocVersion>004010</EDIDocVersion>
+
+		<EDIDocType>855</EDIDocType>
+
+		<ProductionFlag>P</ProductionFlag>
+
+		<ComponentElementSeparater>&gt;</ComponentElementSeparater>
+
+		<ElementSeparater>*</ElementSeparater>
+
+		<LineSeparater>~</LineSeparater>
+
+	</HDR>
+	<BAK>
+		<TransSetPurpCd>
+			{
+			$tcACK_Table/PurposeCode/text()
+			}
+		</TransSetPurpCd>
+		<AcknmntTyp>
+			{
+			$tcACK_Table/ACKCode/text()
+			}
+		</AcknmntTyp>
+		<PurchaseOrderNumber>
+			{
+			$tcACK_Table/CustPONumber/text()
+			}
+		</PurchaseOrderNumber>
+		<Date>
+			{
+			substring(local:fnAXDateStrToEDIString($tcACK_Table/ACKDate),1,8)
+			}
+		</Date>
+	</BAK>
+	<BaseN1Grp>
+	<N1>
+		<EntityIdrCd>SF</EntityIdrCd>
+		<Name>ABCD</Name>
+		 <IdnCdQual>92</IdnCdQual>
+		 <IdnCd>ABCD</IdnCd>
+	</N1>
+	</BaseN1Grp>
+	{
+	for $ACK_Line in $tcACK_Table/TCACK_Line_1
+	where $tcACK_Table/AckSendDetailType/text() = "WithDetail"
+	return 
+	<BasePO1Grp>
+		<PO1>
+			<AsgndIdn>
+				{
+				$ACK_Line/LineNumber/text()
+				}
+			</AsgndIdn>
+			<QntyOrdered>
+				{
+				$ACK_Line/ERPQtyOrdered/text()
+				}
+			</QntyOrdered>
+			<UorBforM>
+				{
+				$ACK_Line/ERPUofM/text()
+				}
+			</UorBforM>
+			{
+			if( $ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/TCItemInfoEx[CodeQual = 'SK']/Code ) then
+			<ProdSrvcIdQual>SK</ProdSrvcIdQual>
+			else ()
+			}
+			{
+			if( $ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/TCItemInfoEx[CodeQual = 'SK']/Code ) then
+			<ProdSrvcId>
+				{
+				$ACK_Line/TCACK_DocLine_1[1]/SalesLine_1[1]/TCExtSalesLine_1[1]/TCItemInfoEx[CodeQual = 'SK']/Code/text()
+				}
+			</ProdSrvcId>
+			else ()
+			}
+		</PO1>
+		{
+		for $ACK_Sub in $ACK_Line/TCACK_SubLines_1
+		where $ACK_Sub/StatusOperation/text() = "Send"
+		return 
+		<PO1GrpACKGrp>
+		<ACK>
+			<LineItmStatCd>
+			{
+				$ACK_Sub/ACKCode/text()
+			}
+			</LineItmStatCd>
+			{
+			if ($ACK_Sub/SendQty/text() = "Yes") then
+			<Qnty>
+			{
+				$ACK_Sub/ItemQty/text()
+			}
+			</Qnty>
+			else ()
+			}
+			{
+			if ($ACK_Sub/SendQty/text() = "Yes") then
+			<UorBforM>
+			{
+				$ACK_Line/ERPUofM/text()
+			}
+			</UorBforM>
+			else ()
+			}
+			{
+			if ($ACK_Sub/SendDate/text() = "Yes") then
+			<Date>
+			{
+				substring(local:fnAXDateStrToEDIString($ACK_Sub/DateToSend),1,8)
+			}
+			</Date>
+			else ()
+			}
+		</ACK>
+		</PO1GrpACKGrp>
+		}
+	</BasePO1Grp>
+	}
+	<BaseCTTGrp>
+	<CTT>
+		<NumberOfLineItems>
+		{count($tcACK_Table/TCACK_Line_1)}
+		</NumberOfLineItems>
+		<HashTotal>
+		{sum($tcACK_Table/TCACK_Line_1/ERPQtyOrdered)}
+		</HashTotal>
+	</CTT>
+	</BaseCTTGrp>
+</TS_855>
+</X12_855_4010Class>

@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocVendPaymentJournalReportDSP</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The DocVendPaymentJournalReportDSP class is a DSP class for the VendPaymentJournal report.
+/// </summary>
+public class DocVendPaymentJournalReportDSP extends DocDataSourceProviderSrsReporting
+{    
+    VendPaymentJournalTmp   headerTableBuffer;
+    boolean                 paymentLineAdded;
+
+    // Constants for header/line names
+    private const str vendPaymentJournalHeader = 'VendPaymentJournalHeader';
+    private const str vendPaymentJournalLine = 'VendPaymentJournalLine';
+
+    // Variables for custom placeholder values    
+    str placeholderJournalNum;
+    str placeholderJournalDescription;
+    
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>description</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Returns the DSP class description
+    /// </summary>
+    /// <returns>Description of this DSP class</returns>
+    public ClassDescription description()
+    {
+        return 'Vendor payment journal DSP';
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addCustomLabels</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This overridden method adds additional custom labels to the DDSP to use them in template designer.
+    /// Learn more: https://ax.docentric.com/d365-how-to-manuals/d365-miscellaneous/d365-how-to-add-missing-labels-to-multilingual-reports/
+    /// </summary>
+    /// <param name = "_labelsMap">Label map</param>
+    protected void addCustomLabels(Map _labelsMap)
+    {
+        super(_labelsMap);
+
+        // Labels in order of appearance on document from top to bottom, left to right.        
+        // Pagination.
+        _labelsMap.insert(literalStr("@SYS5250"), 'Page');
+        _labelsMap.insert(literalStr("@SYS26401"), 'of');
+        
+        // Header
+        _labelsMap.insert(literalStr("@SYS17795"), 'Journal number');
+        _labelsMap.insert(literalStr("@SYS36159"), 'No');
+        _labelsMap.insert(literalStr("@SYS4008593"), 'Yes');
+
+        // Lines
+        _labelsMap.insert(literalStr("@SYS24500"), 'Account');
+        _labelsMap.insert(literalStr("@SYS9624"), 'Account name');
+        _labelsMap.insert(literalStr("@SYS73768"), 'Remaining amount');        
+        _labelsMap.insert(literalStr("@SYS7402"), 'Date');
+        _labelsMap.insert(literalStr("@SYS7572"), 'Currency');
+        _labelsMap.insert(literalStr("@SYS81979"), 'Original amount');
+        _labelsMap.insert(literalStr("@SYS828"), 'Payment');
+        _labelsMap.insert(literalStr("@SYS22797"), 'Opening balance');
+        _labelsMap.insert(literalStr("@SYS96101"), 'Cash discount taken');
+        _labelsMap.insert(literalStr("@SYS99195"), 'Write-off');
+        _labelsMap.insert(literalStr("@SYS96102"), 'Payment currency amount');
+        _labelsMap.insert(literalStr("@SYS95975"), '**');
+        
+        // Totals
+        _labelsMap.insert(literalStr("@SYS809"), 'Total');
+
+        // Footer
+        _labelsMap.insert(literalStr("@SYS97332"), '** Indicates that the total amount from marked transactions is different from the journal amount.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addDataFieldsForRdpTableRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This is an overridden method that enables you to exclude particular fields from the currently
+    /// adding record of the RDP (report data provider) table to the report data source,
+    /// by using the _addingRecord.addAllFieldsExcept() method. You can also add additional data to
+    /// the currently adding record.
+    /// Use the methods: _addingRecord.addField(), _addingRecord.addCalculatedFieldXXX(),
+    /// _addingRecord.addDisplayMethod(), etc.
+    /// </summary>
+    /// <param name = "_addingRecord">Data record in the record tree based on the currently adding RDP record table buffer.</param>
+    /// <param name = "_rdpTableRecord">RDP (report data provider) table record.</param>
+    /// <param name = "_rdpTableName">RDP (report data provider) table name.</param>
+    protected void addDataFieldsForRdpTableRecord(DocXmlRecord _addingRecord, Common _rdpTableRecord, TableName _rdpTableName)
+    {
+        if (_rdpTableName == tableStr(VendPaymentJournalTmp))
+        {
+            // Rename the record from 'LedgerJournalTmp' to 'LedgerJournalLines'
+            _addingRecord.setRecordName(vendPaymentJournalLine);
+            // Change the label of the record
+            _addingRecord.setRecordLabel('Vendor payment journal lines'); // NOTE: use literalStr("@LabelID") instead.
+
+            // Add 'line' fields.
+            _addingRecord.addAllFieldsExcept([
+            fieldStr(VendPaymentJournalTmp, JournalNum),
+            fieldStr(VendPaymentJournalTmp, Name),
+            fieldStr(VendPaymentJournalTmp, Posted),
+            fieldStr(VendPaymentJournalTmp, NumberOfJourChecks),
+            fieldStr(VendPaymentJournalTmp, DetailsPrinted)]);
+
+            paymentLineAdded = true;
+        }
+        else
+        {
+            super(_addingRecord, _rdpTableRecord, _rdpTableName);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>onSelectedRdpTableRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This is an overridden method that enables you to store particular data fields
+    /// from the currently adding record of the RDP (report data provider) table to the class
+    /// global variables. This way you can use them in the this.overrideReportRunSettings() method to
+    /// replace custom placeholders or change the selected print destination settings.
+    /// </summary>
+    /// <param name = "_rdpTableRecord">RDP (report data provider) table record.</param>
+    /// <param name = "_rdpTableName">RDP (report data provider) table name.</param>
+    protected void onSelectedRdpTableRecord(Common _rdpTableRecord, TableName _rdpTableName)
+    {
+        super(_rdpTableRecord, _rdpTableName);
+
+        if (_rdpTableName == tableStr(VendPaymentJournalTmp) && headerTableBuffer.RecId == 0)
+        {
+            // Placeholder values are retrieved only once. This report only prints one journal at a time.
+            VendPaymentJournalTmp journal = _rdpTableRecord;
+
+            placeholderJournalNum = journal.JournalNum;
+            placeholderJournalDescription = journal.Name;
+
+            // Copy all fields from the first selected record since some of them
+            // belong to the report header. We will add them as a separate node in the
+            // generateXmlDataSource method.
+            buf2Buf(journal, headerTableBuffer);
+            headerTableBuffer.RecId = journal.RecId;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>generateXmlDataSource</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This is an overridden method that enables you to make structured XML data source
+    /// that is easier to work with when designing templates, or
+    /// when you develop a new custom SSRS report from scratch without using
+    /// temporary tables and the RDP data provider logic to fill them.
+    /// </summary>
+    /// <param name="_recordBuilder">An instance of the record builder</param>
+    protected void generateXmlDataSource(DocXmlRecordBuilder _recordBuilder)
+    {
+        DocXmlRecord            emptyLineDataRecord;
+        VendPaymentJournalTmp   emptyRecord;
+
+        super(_recordBuilder);
+
+        // Add all fields that belong to the header only once.
+        DocXmlRecord headerDataRecord = _recordBuilder.addRecord(headerTableBuffer).setSingleRecord(true);
+        // Rename the record from 'VendPaymentJournalTmp' to 'VendPaymentJournalHeader'
+        headerDataRecord.setRecordName(vendPaymentJournalHeader);
+        // Change the label of the record
+        headerDataRecord.setRecordLabel('Vendor payment journal header'); // NOTE: use literalStr("@LabelID") instead.
+        
+        // Add all 'header' fields
+        headerDataRecord.addFields([
+            fieldStr(VendPaymentJournalTmp, JournalNum),
+            fieldStr(VendPaymentJournalTmp, Name),
+            fieldStr(VendPaymentJournalTmp, Posted),
+            fieldStr(VendPaymentJournalTmp, NumberOfJourChecks),
+            fieldStr(VendPaymentJournalTmp, DetailsPrinted)]);        
+
+        // Add empty record to if it's design time, to prevent empty lines and missing fields on the designer.
+        _recordBuilder.goToTopRecord();
+        
+        if (!this.isRuntime() && !paymentLineAdded)
+        {
+            emptyRecord.clear();
+            emptyLineDataRecord = _recordBuilder.addRecord(emptyRecord);
+            this.addDataFieldsForRdpTableRecord(emptyLineDataRecord, emptyRecord, tableStr(VendPaymentJournalTmp));
+            _recordBuilder.goToTopRecord();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    // List of defined custom placeholders for the report:
+    #define.JournalNum('JournalNum')
+    #define.JournalDescription('JournalDescription')
+
+    /// <summary>
+    /// Overrides the report run settings.
+    /// </summary>
+    /// <param name="_reportRunContext">Report run context.</param>
+    /// <param name="_replaceStandardPlaceholders">Should be standard placeholders replaced.</param>
+    /// <returns> DocPlaceholderManager instance to enable replacing of custom placeholders, if the method is overridden.</returns>
+    [
+        DocPlaceholderAttribute(#JournalNum, 'VPJ - Journal number'),
+        DocPlaceholderAttribute(#JournalDescription, 'VPJ - Journal description')
+    ]
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders = true)
+    {
+        DocPlaceholderManager placeholderManager = super(_reportRunContext, _replaceStandardPlaceholders);
+
+        // Replace placeholder values
+        placeholderManager.replacePlaceholderInCurrentPrintDest(#JournalNum, placeholderJournalNum);
+        placeholderManager.replacePlaceholderInCurrentPrintDest(#JournalDescription, placeholderJournalDescription);
+
+        // Fill print archive contract
+        _reportRunContext.archiveContract().parmDocumentId(placeholderJournalNum);
+       
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

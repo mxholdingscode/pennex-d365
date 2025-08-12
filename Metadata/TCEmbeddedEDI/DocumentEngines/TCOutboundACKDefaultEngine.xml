@@ -1,0 +1,1227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>TCOutboundACKDefaultEngine</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The default engine for Outbound ACK Processing
+/// </summary>
+[System.ComponentModel.Composition.ExportMetadataAttribute("TCOutboundACKEngine", "Default"),
+System.ComponentModel.Composition.ExportAttribute("Dynamics.AX.Application.TCOutboundACKEngineBase")]
+class TCOutboundACKDefaultEngine extends TCOutboundACKEngineBase
+{
+    private System.Xml.XmlWriter tmpXMLDoc;
+    private List subLineFieldNames;
+    private List docLineFieldNames;
+    private List salesLineFieldNames;
+    private List salesLineBundleFieldNames;
+    private SalesLine tmpSalesLine;
+   
+    private List prodBarcodeFieldNames;
+    private CustConfirmTrans tmpConfirmTrans;
+    private TCExtendedSalesLine tmpExtSalesLine;
+    private List extSalesLineFieldNames;
+    private List itemInfoExFieldNames;
+    private List salesTableFieldNames;
+    private List confirmTableFieldNames;
+    private List confirmLineFieldNames;
+    private List ecoResProductFieldNames;
+    private SalesTable tmpSalesTable;
+    private CustConfirmJour tmpConfirmJour;
+    private TCOutACKDocsEntity ackDocs;
+    private List extSalesTableFieldNames;
+    private List extRefDataFieldNames;
+    private List extAddrInfoFieldNames;
+    private List dlvAddrFieldNames;
+    private List legalEntityFieldNames;
+    private List bankAccountEntityFieldNames;
+    private List dirPartyAddrFieldNames;
+    private List markupTransFieldNames;
+    private List docRefFieldNames;
+    private List extNoteDataFieldNames;
+
+    boolean bReadOMLegalEntity = true;
+    boolean bReadOMPartyAdressesEntity = true;
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    public static TCOutboundACKDefaultEngine construct()
+    {
+        TCOutboundACKDefaultEngine engine = new TCOutboundACKDefaultEngine();
+        return engine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createDocument</Name>
+				<Source><![CDATA[
+    public str createDocument(str inboundXML)
+    {
+        str tmpXML;
+        tmpXML = '';
+        return tmpXML;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetTableFields</Name>
+				<Source><![CDATA[
+    private static List GetTableFields(str sTableName)
+    {
+        DictTable tmpDictTable;
+        List tmpFieldNames;
+        SysDictField sysDictField;
+        int i;
+
+        tmpDictTable = new DictTable(tableName2Id(sTableName));
+        tmpFieldNames = new List(Types::String);
+
+        for(i=1; i<= tmpDictTable.fieldCnt(); i++)
+        {
+            sysDictField = new SysDictField(tmpDictTable.id(), tmpDictTable.fieldCnt2Id(i));
+            if (sysDictField.isSystem() && !sysDictField.isSql())
+            {
+                continue;
+            }
+            tmpFieldNames.addEnd(sysDictField.name());
+        }
+        return tmpFieldNames;
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetParameterNames</Name>
+				<Source><![CDATA[
+    public Set GetParameterNames()
+    {
+        Set paramNamesSet = new Set(Types::Enum);
+        paramNamesSet.add(TCEngineParametersType::OMLegalEntity);
+        paramNamesSet.add(TCEngineParametersType::OMLegalPartyAddresses);
+        return paramNamesSet;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>readDocument</Name>
+				<Source><![CDATA[
+    public str readDocument(str ackTblRecID)
+    {
+        TCOutACKTableEntity ackTable;
+        TCOutACKLineEntity ackLine;
+        
+        TCOutACKSubLineEntity subLine;
+        TCOutACKDocLineEntity docLine;
+        TCSalesOrderOutboundLineEntity salesLine;
+//        SalesLineBundle tmpsalesLineBundle;
+        TCSalesOrderOutboundHeaderEntity salesTable;
+        TCSalesOrderConfirmationHeaderEntity tmpConfirmTable;
+        TCSalesOrderConfirmationLineEntity tmpConfirmLines;
+        TCExtSalesLineOutboundEntity extSalesLine;
+        TCExtSalesTableOutboundEntity extSalesTable;
+        TCItemInfoExEntity itemInfoEx;
+        TCLogPostalAddressEntity tmpLogDlvAddr;
+        TCProductBarcodeEntity prodBarCodeEntity;
+        TCOMLegalEntity legalEntityTrans;
+        TCBankAccountEntity bankAccountEntityTrans;
+        TCDirPartyPostalAddressEntity dirPartyAddr;
+        TCMarkupTransOutboundEntity markupTrans;
+        TCEcoResProductEntity ecoResEntity;
+
+        
+        TCEDIRefDataEntity extRefData;
+        TCAddrInfoExEntity extAddrInfo;
+        TCDocuRefEntity docRefTrans;
+        TCEdiNotesExEntity refNoteEntity;
+
+
+        
+
+        List ackTableFieldNames;
+        List ackLineFieldNames;
+        List ackDocsFieldNames;
+        
+        
+        
+        
+        
+        
+        
+        
+        
+
+        ackTableFieldNames = ackTable.GetFieldNames();
+        ackLineFieldNames = ackLine.GetFieldNames();
+        ackDocsFieldNames = ackDocs.GetFieldNames();
+        subLineFieldNames = subLine.GetFieldNames();
+        docLineFieldNames = docLine.GetFieldNames();
+        salesLineFieldNames = salesLine.GetFieldNames();
+//        salesLineBundleFieldNames = tmpsalesLineBundle.GetFieldNames();
+        salesTableFieldNames = salesTable.GetFieldNames();
+        confirmTableFieldNames = tmpConfirmTable.GetFieldNames();
+        confirmLineFieldNames = tmpConfirmLines.GetFieldNames();
+        extSalesLineFieldNames = extSalesLine.GetFieldNames();
+        itemInfoExFieldNames = itemInfoEx.GetFieldNames();
+        extSalesTableFieldNames = extSalesTable.GetFieldNames();
+        extRefDataFieldNames = extRefData.GetFieldNames();
+        extAddrInfoFieldNames = extAddrInfo.GetFieldNames();
+        dlvAddrFieldNames = tmpLogDlvAddr.GetFieldNames();
+        prodBarcodeFieldNames = prodBarCodeEntity.GetFieldNames();
+        legalEntityFieldNames = legalEntityTrans.GetFieldNames();
+        bankAccountEntityFieldNames = bankAccountEntityTrans.GetFieldNames();
+        dirPartyAddrFieldNames = dirPartyAddr.GetFieldNames();
+        markupTransFieldNames = markupTrans.GetFieldNames();
+        docRefFieldNames = docRefTrans.GetFieldNames();
+        extNoteDataFieldNames = refNoteEntity.GetFieldNames();
+        ecoResProductFieldNames = ecoResEntity.GetFieldNames();
+
+
+
+        TCAREngineParameterSettings tcSett = TCAREngineParameterSettings::LoadScchmushed(1, curExt(),_custAccount, TCFunctionType::ACK, "Default", TCEngineParametersType::OMLegalEntity);
+        if (tcSett.ParamValue == TCUseType::DoNotUse)
+        {
+            bReadOMLegalEntity = false;
+        }
+        tcSett = TCAREngineParameterSettings::LoadScchmushed(1, curExt(), _custAccount, TCFunctionType::ACK, "Default", TCEngineParametersType::OMLegalPartyAddresses);
+        if (tcSett.ParamValue == TCUseType::DoNotUse)
+        {
+            bReadOMPartyAdressesEntity = false;
+        }
+
+        select firstonly ackTable where ackTable.AckTblRecID == str2Int64(ackTblRecID);
+        System.Text.StringBuilder tmpBuilder = new System.Text.StringBuilder();
+        tmpXMLDoc = System.Xml.XmlWriter::Create(tmpBuilder);
+        str returnXML;
+        if (ackTable.AckTblRecID)
+        {
+            tmpXMLDoc.WriteStartDocument();
+            
+            tmpXMLDoc.WriteStartElement('TCACK_Table_1');
+            ListEnumerator tmpHdrFields = ackTableFieldNames.getEnumerator();
+            this.DumpFields(ackTable, tmpHdrFields);
+            while select ackLine where ackLine.AckRecID == ackTable.AckTblRecID
+            {
+                tmpXMLDoc.WriteStartElement('TCACK_Line_1');
+
+                ListEnumerator tmpACKLineFields = ackLineFieldNames.getEnumerator();
+
+                this.DumpFields(ackLine, tmpACKLineFields);
+                this.GetSubLine(ackLine.LineRecID);
+                this.GetDocLine(ackLine.LineRecID);
+
+
+                tmpXMLDoc.WriteEndElement();// ACK_Line
+            }
+
+            while select ackDocs where ackDocs.AckRecID == ackTable.AckTblRecID
+            {
+                tmpXMLDoc.WriteStartElement('TCACK_Docs_1');
+
+                ListEnumerator tmpackDocsFields = ackDocsFieldNames.getEnumerator();
+
+                this.DumpFields(ackDocs, tmpackDocsFields);
+                // Sales Table
+                if (ackDocs.refTableID == tmpSalesTable.TableId)
+                {
+                    this.GetSalesTable(ackDocs.refRecID);
+                }
+                if (ackDocs.refTableID == tmpConfirmJour.TableId)
+                {
+                    this.GetConfirmJour(ackDocs.refRecID);
+                }
+                // End Sales Table
+
+                tmpXMLDoc.WriteEndElement();// ACK Docs
+            }
+
+            this.GetLegalEntityInfo();
+
+            tmpXMLDoc.WriteEndElement(); // End ACK Table
+            tmpXMLDoc.Close();
+            returnXML = tmpBuilder.ToString();
+        }
+
+        return returnXML;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetLegalEntityInfo</Name>
+				<Source><![CDATA[
+    private void GetLegalEntityInfo()
+    {
+
+        if (!bReadOMLegalEntity)
+        {
+            return;
+        }
+
+        TCOMLegalEntity legalEntityRec;
+        TCBankAccountEntity tmpBankEntity;
+        CompanyInfo tmpCompInfo = CompanyInfo::find(false);
+        if (tmpCompInfo)
+        {
+            while select legalEntityRec where legalEntityRec.PartyNumber == tmpCompInfo.PartyNumber
+            {
+                tmpXMLDoc.WriteStartElement('TCOMLegalEntity');
+
+                ListEnumerator tmpLegalTransFields = legalEntityFieldNames.getEnumerator();
+                this.DumpFields(legalEntityRec, tmpLegalTransFields);
+                if (bReadOMPartyAdressesEntity)
+                {
+                    this.GetDirPartyAddressses(tmpCompInfo.RecId);
+                }
+                while select tmpBankEntity where tmpBankEntity.BankAccountId == tmpCompInfo.Bank
+                {
+                    tmpXMLDoc.WriteStartElement('TCBankAccount');
+                    ListEnumerator tmpBankTransFields = bankAccountEntityFieldNames.getEnumerator();
+                    this.DumpFields(tmpBankEntity, tmpBankTransFields);
+                    tmpXMLDoc.WriteEndElement();
+                }
+                tmpXMLDoc.WriteEndElement();
+            }
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetDirPartyAddressses</Name>
+				<Source><![CDATA[
+    private void GetDirPartyAddressses(RefRecId tmpPartyRec)
+    {
+        TCDirPartyPostalAddressEntity partyAddrRec;
+        while select partyAddrRec where partyAddrRec.Party == tmpPartyRec
+        {
+            tmpXMLDoc.WriteStartElement('TCDirParyAddress');
+
+            ListEnumerator tmpAddrFields = dirPartyAddrFieldNames.getEnumerator();
+            this.DumpFields(partyAddrRec, tmpAddrFields);
+            tmpXMLDoc.WriteEndElement();
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetWarehouseAddress</Name>
+				<Source><![CDATA[
+    private void GetWarehouseAddress(InventLocationId locationId)
+    {
+        
+        InventLocationLogisticsLocation tmpEntityView;
+        LogisticsPostalAddressView docAddrEntity;
+        InventLocation tmpInventLoc = InventLocation::find(locationId);
+        if (tmpInventLoc)
+        {
+            while select * from docAddrEntity join tmpEntityView where docAddrEntity.Location == tmpEntityView.Location && 
+                tmpEntityView.InventLocation == tmpInventLoc.RecId
+            {
+                this.GetWarehouseLogDlvAddr(tmpEntityView.Location);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetWarehouseLogDlvAddr</Name>
+				<Source><![CDATA[
+    private void GetWarehouseLogDlvAddr(LogisticsLocationRecId tmpDeliveryAddr)
+    {
+        TCLogPostalAddressEntity docAddrEntity;
+        while select docAddrEntity where docAddrEntity.Location == tmpDeliveryAddr
+        {
+            tmpXMLDoc.WriteStartElement('WarehouseDlvAddr');
+
+            ListEnumerator tmpRefEntityFields = dlvAddrFieldNames.getEnumerator();
+
+            this.DumpFields(docAddrEntity, tmpRefEntityFields);
+            if (docAddrEntity.Location)
+            {
+                DirPartyLocation tmpDPL = TCGeneralTools::LoadDirPartyLocationLocationOwner(docAddrEntity.Location);
+                if (tmpDPL && tmpDPL.PostalAddressRoles)
+                {
+                    tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName('Roles'), tmpDPL.PostalAddressRoles);
+                }
+                else
+                {
+                    InventLocationLogisticsLocation tmpILLL = TCGeneralTools::LoadInvetLocationLogisticsLocationFromLogLoc(docAddrEntity.Location);
+                    if (tmpILLL && tmpILLL.locationRoleNames())
+                    {
+                        tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName('Roles'), tmpILLL.locationRoleNames());
+                    }
+                }
+            }
+            tmpXMLDoc.WriteEndElement();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetLogDlvAddr</Name>
+				<Source><![CDATA[
+    private void GetLogDlvAddr(int64 tmpDeliveryAddr)
+    {
+        TCLogPostalAddressEntity docAddrEntity;
+        while select docAddrEntity where docAddrEntity.LPDRecId == tmpDeliveryAddr
+        {
+            tmpXMLDoc.WriteStartElement('LogDlvAddr');
+
+            ListEnumerator tmpRefEntityFields = dlvAddrFieldNames.getEnumerator();
+
+            this.DumpFields(docAddrEntity, tmpRefEntityFields);
+            tmpXMLDoc.WriteEndElement();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetExtNotesInfo</Name>
+				<Source><![CDATA[
+    private void GetExtNotesInfo(int64 tmpESTRecId, int tmpESTTableId)
+    {
+        TCEdiNotesExEntity extNoteData;
+        while select extNoteData where extNoteData.RefRecID == tmpESTRecId
+            && extNoteData.refTableID == tmpESTTableId
+        {
+            tmpXMLDoc.WriteStartElement('TCEdiNotesEx');
+
+            ListEnumerator tmpERDFields = extNoteDataFieldNames.getEnumerator();
+
+            while(tmpERDFields.moveNext())
+            {
+                Types tmpFldType = extNoteData.GetFieldType(tmpERDFields.current());
+                if (tmpFldType == Types::String)
+                {
+                    str tmpStr = extNoteData.getFieldValue(tmpERDFields.current());
+                    if (strLen(tmpStr) > 0)
+                    {
+                        tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(tmpERDFields.current()), tmpStr);
+                    }
+                }
+                else
+                {
+                    tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(tmpERDFields.current()), (extNoteData.getFieldValue(tmpERDFields.current())));
+                }
+            }
+
+            tmpXMLDoc.WriteEndElement(); //TCEDIRefData
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetExtRefData</Name>
+				<Source><![CDATA[
+    private void GetExtRefData(int64 tmpESTRecId, int tmpESTTableId)
+    {
+        TCEDIRefDataEntity extRefData;
+        while select extRefData where extRefData.RefRecID == tmpESTRecId &&
+                                            extRefData.refTableId == tmpESTTableId
+        {
+            tmpXMLDoc.WriteStartElement('TCEDIRefData');
+
+            ListEnumerator tmpERDFields = extRefDataFieldNames.getEnumerator();
+
+            while(tmpERDFields.moveNext())
+            {
+                Types tmpFldType = extRefData.GetFieldType(tmpERDFields.current());
+                if (tmpFldType == Types::String)
+                {
+                    str tmpStr = extRefData.getFieldValue(tmpERDFields.current());
+                    if (strLen(tmpStr) > 0)
+                    {
+                        tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(tmpERDFields.current()), tmpStr);
+                    }
+                }
+                else
+                {
+                    tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(tmpERDFields.current()), (extRefData.getFieldValue(tmpERDFields.current())));
+                }
+            }
+
+            tmpXMLDoc.WriteEndElement(); //TCEDIRefData
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetExtAddrInfo</Name>
+				<Source><![CDATA[
+    private void GetExtAddrInfo(int64 tmpESTRecId, int tmpESTTableId)
+    {
+        TCAddrInfoExEntity extAddrInfo;
+        while select extAddrInfo where extAddrInfo.RefRecID == tmpESTRecId &&
+                                            extAddrInfo.refTableId == tmpESTTableId
+        {
+            tmpXMLDoc.WriteStartElement('TCAddrInfoEx');
+
+            ListEnumerator tmpEADFields = extAddrInfoFieldNames.getEnumerator();
+
+            while(tmpEADFields.moveNext())
+            {
+                Types tmpFldType = extAddrInfo.GetFieldType(tmpEADFields.current());
+                if (tmpFldType == Types::String)
+                {
+                    str tmpStr = extAddrInfo.getFieldValue(tmpEADFields.current());
+                    if (strLen(tmpStr) > 0)
+                    {
+                        tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(tmpEADFields.current()), tmpStr);
+                    }
+                }
+                else
+                {
+                    tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(tmpEADFields.current()), (extAddrInfo.getFieldValue(tmpEADFields.current())));
+                }
+            }
+
+            tmpXMLDoc.WriteEndElement(); //TCAddrInfoEx
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetConfirmJour</Name>
+				<Source><![CDATA[
+    private void GetConfirmJour(int64 tmpRefRecID)
+    {
+        TCSalesOrderConfirmationHeaderEntity confirmTable;
+        while select confirmTable where confirmTable.CJRecId == tmpRefRecID
+        {
+            tmpXMLDoc.WriteStartElement('CustConfirmJour_1');
+
+            ListEnumerator tmpSTFields = confirmTableFieldNames.getEnumerator();
+            this.DumpFields(confirmTable, tmpSTFields);
+            this.GetConfirmTableMarkupHdr(confirmTable);
+            this.GetSalesTableBySalesID(confirmTable.SalesOrderNumber);
+            tmpXMLDoc.WriteEndElement(); //Sales Table
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetSalesTableBySalesID</Name>
+				<Source><![CDATA[
+    private void GetSalesTableBySalesID(SalesId tmpSalesId)
+    {
+        TCSalesOrderOutboundHeaderEntity salesTable;
+        TCExtSalesTableOutboundEntity extSalesTable;
+        TCExtendedSalesTable tmpEST;
+        while select salesTable where salesTable.SalesId == tmpSalesId
+        {
+            tmpXMLDoc.WriteStartElement('SalesTable_2');
+
+            ListEnumerator tmpSTFields = salesTableFieldNames.getEnumerator();
+            this.DumpFields(SalesTable, tmpSTFields);
+            // Extended Sales Table
+            //BP Deviation documented
+            this.GetSalesTableMarkupHdr(SalesTable);
+
+            select extSalesTable where extSalesTable.RefRecID == salesTable.STRecId;
+            if (extSalesTable)
+            {
+                tmpXMLDoc.WriteStartElement('TCExtSalesTable');
+
+                ListEnumerator tmpESTFields = extSalesTableFieldNames.getEnumerator();
+                this.DumpFields(extSalesTable, tmpESTFields);
+                // TCEDIRefData
+                this.GetExtRefData(extSalesTable.ESTRecId, tmpEST.TableId);
+                // TCAddrInfoEx
+                this.GetExtAddrInfo(extSalesTable.ESTRecId, tmpEST.TableId);
+                // TCExtPrcAdj
+                this.GetExtPrcAdjData(extSalesTable.ESTRecId, tmpEST.TableId);
+                // TCExtNotes
+                this.GetExtNotesInfo(extSalesTable.ESTRecId, tmpEST.TableId);
+
+                tmpXMLDoc.WriteEndElement(); //Extended Sales Table
+            }
+            this.GetLogDlvAddr(salesTable.DeliveryPostalAddress);
+            this.GetWarehouseAddress(salesTable.InventLocationId);
+            // End Extended Sales Table
+            this.GetDocRefTrans(salesTable.STRecId, salesTable.DataAreaId, tmpSalesTable.TableId);
+
+
+            tmpXMLDoc.WriteEndElement(); //Sales Table
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetSalesTable</Name>
+				<Source><![CDATA[
+    private void GetSalesTable(int64 tmpRefRecID)
+    {
+        TCSalesOrderOutboundHeaderEntity salesTable;
+        TCExtSalesTableOutboundEntity extSalesTable;
+        TCExtendedSalesTable tmpEST;
+        while select salesTable where salesTable.STRecId == tmpRefRecID
+        {
+            tmpXMLDoc.WriteStartElement('SalesTable_2');
+
+            ListEnumerator tmpSTFields = salesTableFieldNames.getEnumerator();
+            this.DumpFields(SalesTable, tmpSTFields);
+            // Extended Sales Table
+            //BP Deviation documented
+            this.GetSalesTableMarkupHdr(SalesTable);
+            
+            select extSalesTable where extSalesTable.RefRecID == salesTable.STRecId;
+            if (extSalesTable)
+            {
+                tmpXMLDoc.WriteStartElement('TCExtSalesTable');
+
+                ListEnumerator tmpESTFields = extSalesTableFieldNames.getEnumerator();
+                this.DumpFields(extSalesTable, tmpESTFields);
+                // TCEDIRefData
+                this.GetExtRefData(extSalesTable.ESTRecId, tmpEST.TableId);
+                // End TCEDIRefData
+                // TCAddrInfoEx
+                this.GetExtAddrInfo(extSalesTable.ESTRecId, tmpEST.TableId);
+                // End TCAddrInfoEx
+                this.GetExtPrcAdjData(extSalesTable.ESTRecId, tmpEST.TableId);
+                // TCExtNotes
+                this.GetExtNotesInfo(extSalesTable.ESTRecId, tmpEST.TableId);
+
+                tmpXMLDoc.WriteEndElement(); //Extended Sales Table
+            }
+            // End Extended Sales Table
+            this.GetLogDlvAddr(salesTable.DeliveryPostalAddress);
+            this.GetWarehouseAddress(salesTable.InventLocationId);
+            this.GetDocRefTrans(salesTable.STRecId, salesTable.DataAreaId, tmpSalesTable.TableId);
+
+            tmpXMLDoc.WriteEndElement(); //Sales Table
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetDocRefTrans</Name>
+				<Source><![CDATA[
+    private void GetDocRefTrans(int64 tmpPOLineRecId, DataAreaId tmpDataArea, TableId tmpTableId)
+    {
+        TCDocuRefEntity docRefTrans;
+        while select docRefTrans where docRefTrans.RefRecId == tmpPOLineRecId && docRefTrans.RefTableId == tmpTableId &&
+                        docRefTrans.RefCompanyId == tmpDataArea
+        {
+            tmpXMLDoc.WriteStartElement('DocuRefTrans');
+
+            ListEnumerator tmpRefTransFields = docRefFieldNames.getEnumerator();
+
+            this.DumpFields(docRefTrans, tmpRefTransFields);
+            tmpXMLDoc.WriteEndElement();//DocuRef
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetSalesTableMarkupHdr</Name>
+				<Source><![CDATA[
+    private void GetSalesTableMarkupHdr(TCSalesOrderOutboundHeaderEntity salesOrderHeader)
+    {
+        TCMarkupTransOutboundEntity markupTrans;
+        while select markupTrans where markupTrans.TransTableId == tmpSalesTable.TableId &&
+                            markupTrans.TransRecId == salesOrderHeader.STRecId
+        {
+            tmpXMLDoc.WriteStartElement('MarkupTransHeader');
+
+            ListEnumerator tmpMarkupTransFields = markupTransFieldNames.getEnumerator();
+            this.DumpFields(markupTrans, tmpMarkupTransFields);
+            tmpXMLDoc.WriteEndElement();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetSalesLineMarkupTrans</Name>
+				<Source><![CDATA[
+    private void GetSalesLineMarkupTrans(TCSalesOrderOutboundLineEntity salesOrderLine)
+    {
+        TCMarkupTransOutboundEntity markupTrans;
+        while select markupTrans where markupTrans.TransTableId == tmpSalesLine.TableId &&
+                            markupTrans.TransRecId == salesOrderLine.SLRecId
+        {
+            tmpXMLDoc.WriteStartElement('MarkupTransLine');
+
+            ListEnumerator tmpMarkupTransFields = markupTransFieldNames.getEnumerator();
+            this.DumpFields(markupTrans, tmpMarkupTransFields);
+            tmpXMLDoc.WriteEndElement();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetConfirmTableMarkupHdr</Name>
+				<Source><![CDATA[
+    private void GetConfirmTableMarkupHdr(TCSalesOrderConfirmationHeaderEntity confirmHeader)
+    {
+        TCMarkupTransOutboundEntity markupTrans;
+        while select markupTrans where markupTrans.TransTableId == tmpConfirmJour.TableId &&
+                            markupTrans.TransRecId == confirmHeader.CJRecId
+        {
+            tmpXMLDoc.WriteStartElement('MarkupTransHeader');
+
+            ListEnumerator tmpMarkupTransFields = markupTransFieldNames.getEnumerator();
+            this.DumpFields(markupTrans, tmpMarkupTransFields);
+            tmpXMLDoc.WriteEndElement();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetConfirmLineMarkupTrans</Name>
+				<Source><![CDATA[
+    private void GetConfirmLineMarkupTrans(TCSalesOrderConfirmationLineEntity confirmLine)
+    {
+        TCMarkupTransOutboundEntity markupTrans;
+        while select markupTrans where markupTrans.TransTableId == tmpConfirmTrans.TableId &&
+                            markupTrans.TransRecId == confirmLine.CLRecId
+        {
+            tmpXMLDoc.WriteStartElement('MarkupTransLine');
+
+            ListEnumerator tmpMarkupTransFields = markupTransFieldNames.getEnumerator();
+            this.DumpFields(markupTrans, tmpMarkupTransFields);
+            tmpXMLDoc.WriteEndElement();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetConfirmLines</Name>
+				<Source><![CDATA[
+    private void GetConfirmLines(int64 tmpDocLineID, RefTableId tmpDocTableId)
+    {
+        TCSalesOrderConfirmationLineEntity confirmLine;
+        while select confirmLine where confirmLine.CLRecId == tmpDocLineID 
+        {
+            tmpXMLDoc.WriteStartElement('CustConfirmTrans_1');
+            ListEnumerator tmpSLFields = confirmLineFieldNames.getEnumerator();
+            this.DumpFields(confirmLine, tmpSLFields);
+            this.GetProductVariantInfo(confirmLine.ItemNumber, confirmLine.ProductConfigurationId,confirmLine.ProductColorId, confirmLine.ProductSizeId,confirmLine.ProductStyleId);
+
+            this.GetSalesLineByInventTrans(confirmLine.SalesOrderLineInventoryLotId, NoYes::No);
+
+            this.GetConfirmLineMarkupTrans(confirmLine);
+
+            if (TCGeneralTools::IsRevRecFeatureEnabled())
+            {
+                SalesLine revRecSalesLineBundle = SalesLine::findInventTransId(confirmLine.SalesOrderLineInventoryLotId);
+                if (revRecSalesLineBundle.RevRecBundleParent)
+                {
+                    this.GetSalesLineByInventTrans(revRecSalesLineBundle.RevRecBundleParent, NoYes::Yes);
+                }
+            }
+            if (TCGeneralTools::IsBundleFeatureEnabled())
+            {
+                SalesLine bundleSalesLine = SalesLine::findInventTransId(confirmLine.SalesOrderLineInventoryLotId);
+                SalesLineBundle bundleSalesLineBundle = SalesLineBundle::find(bundleSalesLine.RecId);
+
+                if (bundleSalesLineBundle.BundleParent)
+                {
+                    this.GetSalesLineByInventTrans(bundleSalesLineBundle.BundleParent, NoYes::Yes);
+                }
+            }
+            tmpXMLDoc.WriteEndElement(); // Sales Line
+
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetProductVariantInfo</Name>
+				<Source><![CDATA[
+    private void GetProductVariantInfo(str sItemId, str sconfigId, str sInventColorId, str sInventSizeId, str sInventStyleId)
+    {
+        boolean bFoundOne = false;
+        TCEcoResProductEntity ecoResProdEntity;
+        while select ecoResProdEntity where ecoResProdEntity.ItemNumber == sItemId &&
+            ecoResProdEntity.ProductConfigurationId == sconfigId &&
+            ecoResProdEntity.ProductColorId == sInventColorId &&
+            ecoResProdEntity.ProductSizeId == sInventSizeId &&
+            ecoResProdEntity.ProductStyleId == sInventStyleId &&
+            ecoResProdEntity.IDCDataAreaId == curExt()
+        {
+            bFoundOne = true;
+            tmpXMLDoc.WriteStartElement('EcoResProd');
+
+            ListEnumerator tmpRefEntityFields = ecoResProductFieldNames.getEnumerator();
+
+            this.DumpFields(ecoResProdEntity, tmpRefEntityFields);
+            tmpXMLDoc.WriteEndElement();//ItemBarcode
+        }
+        if (!bFoundOne)
+        {
+            InventTable tmpInv1 = InventTable::find(sItemId);
+            if (tmpInv1)
+            {
+                EcoResProduct tmpProd = tmpInv1.Product();
+                if (tmpProd)
+                {
+                    tmpXMLDoc.WriteStartElement('EcoResProd');
+                    tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName('ItemNumber'), sItemId);
+                    tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName('DisplayProductNumber'), tmpProd.DisplayProductNumber);
+                    tmpXMLDoc.WriteEndElement();//ItemBarcode
+                }
+            }
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetItemBarcodes</Name>
+				<Source><![CDATA[
+    private void GetItemBarcodes(str sItemId, str sconfigId, str sInventColorId, str sInventSizeId, str sInventStyleId, str sUnitId)
+    {
+        TCProductBarcodeEntity prodBarcodeEntity;
+        while select prodBarcodeEntity where prodBarcodeEntity.ItemNumber == sItemId &&
+            prodBarcodeEntity.ProductConfigurationId == sconfigId &&
+            prodBarcodeEntity.ProductColorId == sInventColorId &&
+            prodBarcodeEntity.ProductSizeId == sInventSizeId &&
+            prodBarcodeEntity.ProductStyleId == sInventStyleId &&
+            prodBarcodeEntity.ProductQuantityUnitSymbol == sUnitId
+        {
+            tmpXMLDoc.WriteStartElement('ItemBarcode');
+
+            ListEnumerator tmpRefEntityFields = prodBarcodeFieldNames.getEnumerator();
+
+            this.DumpFields(prodBarcodeEntity, tmpRefEntityFields);
+            tmpXMLDoc.WriteEndElement();//ItemBarcode
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetSalesLineByInventTrans</Name>
+				<Source><![CDATA[
+    private void GetSalesLineByInventTrans(InventTransId tmpInventTrans, NoYesId IsBundle)
+    {
+        TCSalesOrderOutboundLineEntity salesLine;
+        TCExtSalesLineOutboundEntity extSalesLine;
+        TCExtendedSalesLine tmpESL;
+
+        while select salesLine where salesLine.InventTransId == tmpInventTrans
+        {
+            if (IsBundle)
+            {
+                tmpXMLDoc.WriteStartElement('SalesLineBundle');
+            }
+            else
+            {
+                tmpXMLDoc.WriteStartElement('SalesLine_1');
+            }
+
+            ListEnumerator tmpSLFields = salesLineFieldNames.getEnumerator();
+            this.DumpFields(SalesLine, tmpSLFields);
+
+            //BP Deviation documented
+            this.GetItemBarcodes(salesLine.ItemId, salesLine.configId, salesLine.InventColorId, salesLine.InventSizeId, salesLine.InventStyleId, salesLine.SalesUnit);
+            this.GetProductVariantInfo(salesLine.ItemId, salesLine.configId, salesLine.InventColorId, salesLine.InventSizeId, salesLine.InventStyleId);
+            select extSalesLine where extSalesLine.RefRecID == salesLine.SLRecId;
+            if (extSalesLine)
+            {
+                tmpXMLDoc.WriteStartElement('TCExtSalesLine_1');
+                            
+                ListEnumerator tmpESLFields = extSalesLineFieldNames.getEnumerator();
+
+                this.DumpFields(extSalesLine, tmpESLFields);
+
+                // TCItemInfoEx
+                //BP Deviation documented
+                this.GetItemInfoEX(extSalesLine.ESLRecId);
+                this.GetExtRefData(extSalesLine.ESLRecId, tmpESL.TableId);
+                // END TCItemInfoEx
+
+                tmpXMLDoc.WriteEndElement(); // Extended Sales Line
+            }
+            // End Extended Sales Line
+            this.GetDocRefTrans(salesLine.SLRecId, salesLine.DataAreaId, tmpSalesLine.TableId);
+
+            tmpXMLDoc.WriteEndElement(); // Sales Line
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetExtPrcAdjData</Name>
+				<Source><![CDATA[
+    private void GetExtPrcAdjData(int64 tmpESTRecID, int tmpESTTableId)
+    {
+        TCPrcAdjExEntity extPrcData;
+        List extPrcDataFieldNames = extPrcData.GetFieldNames();
+        while select extPrcData where extPrcData.RefRecID == tmpESTRecID &&
+                                            extPrcData.refTableId == tmpESTTableId
+        {
+            tmpXMLDoc.WriteStartElement('TCPrcAdjEx');
+
+            ListEnumerator tmpEPDFields = extPrcDataFieldNames.getEnumerator();
+
+            while(tmpEPDFields.moveNext())
+            {
+                Types tmpFldType = extPrcData.GetFieldType(tmpEPDFields.current());
+                if (tmpFldType == Types::String)
+                {
+                    str tmpStr = extPrcData.getFieldValue(tmpEPDFields.current());
+                    if (strLen(tmpStr) > 0)
+                    {
+                        tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(tmpEPDFields.current()), (extPrcData.getFieldValue(tmpEPDFields.current())));
+                    }
+                }
+                else
+                {
+                    tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(tmpEPDFields.current()), (extPrcData.getFieldValue(tmpEPDFields.current())));
+                }
+            }
+
+            tmpXMLDoc.WriteEndElement(); //TCEDIRefData
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetSalesLines</Name>
+				<Source><![CDATA[
+    private void GetSalesLines(int64 tmpDocLineID, RefTableId tmpDocTableId)
+    {
+        TCSalesOrderOutboundLineEntity salesLine;
+        TCExtSalesLineOutboundEntity extSalesLine;
+        TCExtendedSalesLine tmpESL;
+        while select salesLine where salesLine.SLRecId == tmpDocLineID &&
+                                tmpSalesLine.TableId == tmpDocTableId
+        {
+            tmpXMLDoc.WriteStartElement('SalesLine_1');
+
+            ListEnumerator tmpSLFields = salesLineFieldNames.getEnumerator();
+            this.DumpFields(SalesLine, tmpSLFields);
+            this.GetProductVariantInfo(salesLine.ItemId, salesLine.configId, salesLine.InventColorId, salesLine.InventSizeId, salesLine.InventStyleId);
+
+            //BP Deviation documented
+            this.GetSalesLineMarkupTrans(salesLine);
+            select extSalesLine where extSalesLine.RefRecID == salesLine.SLRecId;
+            if (extSalesLine)
+            {
+                tmpXMLDoc.WriteStartElement('TCExtSalesLine_1');
+                            
+                ListEnumerator tmpESLFields = extSalesLineFieldNames.getEnumerator();
+
+                this.DumpFields(extSalesLine, tmpESLFields);
+
+                // TCItemInfoEx
+                //BP Deviation documented
+                this.GetItemInfoEX(extSalesLine.ESLRecId);
+                this.GetExtRefData(extSalesLine.ESLRecId, tmpESL.TableId);
+                // END TCItemInfoEx
+
+                tmpXMLDoc.WriteEndElement(); // Extended Sales Line
+            }
+            // End Extended Sales Line
+            this.GetDocRefTrans(salesLine.SLRecId, salesLine.DataAreaId, tmpSalesLine.TableId);
+
+            if (TCGeneralTools::IsRevRecFeatureEnabled())
+            {
+                SalesLine revRecBundleParent = SalesLine::findInventTransId(salesLine.InventTransId);
+                if (revRecBundleParent.RevRecBundleParent)
+                {
+                    TCSalesOrderOutboundLineEntity salesLine1;
+
+                    while select salesLine1 where salesLine1.SLRecId == tmpDocLineID &&
+                                tmpSalesLine.TableId == tmpDocTableId
+                    {
+
+                        tmpXMLDoc.WriteStartElement('SalesLineBundle');
+
+                        tmpSLFields = salesLineFieldNames.getEnumerator();
+                        this.DumpFields(SalesLine1, tmpSLFields);
+                        this.GetProductVariantInfo(salesLine1.ItemId, salesLine1.configId, salesLine1.InventColorId, salesLine1.InventSizeId, salesLine1.InventStyleId);
+
+                        //BP Deviation documented
+            
+                        select extSalesLine where extSalesLine.RefRecID == salesLine1.SLRecId;
+                        if (extSalesLine)
+                        {
+                            tmpXMLDoc.WriteStartElement('TCExtSalesLine_1');
+                            
+                            ListEnumerator tmpESLFields = extSalesLineFieldNames.getEnumerator();
+
+                            this.DumpFields(extSalesLine, tmpESLFields);
+
+                            // TCItemInfoEx
+                            //BP Deviation documented
+                            this.GetItemInfoEX(extSalesLine.ESLRecId);
+                            this.GetExtRefData(extSalesLine.ESLRecId, tmpESL.TableId);
+                            // END TCItemInfoEx
+
+                            tmpXMLDoc.WriteEndElement(); // Extended Sales Line
+                        }
+                        // End Extended Sales Line
+                        this.GetDocRefTrans(salesLine1.SLRecId, salesLine1.DataAreaId, tmpSalesLine.TableId);
+                        tmpXMLDoc.WriteEndElement(); // Sales Line
+                    }
+                }
+            }
+            if (TCGeneralTools::IsBundleFeatureEnabled())
+            {
+                SalesLine bundleParentSalesLine = SalesLine::findInventTransId(salesLine.InventTransId);
+                SalesLineBundle bundleParentSalesLineBundle = SalesLineBundle::find(bundleParentSalesLine.RecId);
+                if (bundleParentSalesLineBundle.BundleParent)
+                {
+                    TCSalesOrderOutboundLineEntity salesLine1;
+
+                    tmpSLFields = salesLineFieldNames.getEnumerator();
+                    while select salesLine1 where salesLine1.SLRecId == tmpDocLineID &&
+                                tmpSalesLine.TableId == tmpDocTableId
+                    {
+//                        SalesLineBundle salesLineBundle1 = SalesLineBundle::find(salesLine1.RecId);
+                        tmpXMLDoc.WriteStartElement('SalesLineBundle');
+
+                        this.DumpFields(SalesLine1, tmpSLFields);
+                        this.GetProductVariantInfo(salesLine1.ItemId, salesLine1.configId, salesLine1.InventColorId, salesLine1.InventSizeId, salesLine1.InventStyleId);
+//                        this.DumpFields(salesLineBundle1, tmpSLBFields);
+
+                        //BP Deviation documented
+            
+                        select extSalesLine where extSalesLine.RefRecID == salesLine1.SLRecId;
+                        if (extSalesLine)
+                        {
+                            tmpXMLDoc.WriteStartElement('TCExtSalesLine_1');
+                            
+                            ListEnumerator tmpESLFields = extSalesLineFieldNames.getEnumerator();
+
+                            this.DumpFields(extSalesLine, tmpESLFields);
+
+                            // TCItemInfoEx
+                            //BP Deviation documented
+                            this.GetItemInfoEX(extSalesLine.ESLRecId);
+                            this.GetExtRefData(extSalesLine.ESLRecId, tmpESL.TableId);
+                            // END TCItemInfoEx
+
+                            tmpXMLDoc.WriteEndElement(); // Extended Sales Line
+                        }
+                        // End Extended Sales Line
+                        this.GetDocRefTrans(salesLine1.SLRecId, salesLine1.DataAreaId, tmpSalesLine.TableId);
+                        tmpXMLDoc.WriteEndElement(); // Sales Line
+                    }
+                }
+            }
+
+            tmpXMLDoc.WriteEndElement(); // Sales Line
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetItemInfoEX</Name>
+				<Source><![CDATA[
+    private void GetItemInfoEX(int64 tmpESLRecID)
+    {
+        TCItemInfoExEntity itemInfoEx;
+        while select itemInfoEx where itemInfoEx.refRecId == tmpESLRecID &&
+                                            itemInfoEx.refTableId == tmpExtSalesLine.TableId
+        {
+            tmpXMLDoc.WriteStartElement('TCItemInfoEx');
+                                
+            ListEnumerator tmpIIEFields = itemInfoExFieldNames.getEnumerator();
+
+            while(tmpIIEFields.moveNext())
+            {
+                Types tmpFldType = itemInfoEx.GetFieldType(tmpIIEFields.current());
+
+                if (tmpFldType == Types::String)
+                {
+                    str tmpStr = itemInfoEx.getFieldValue(tmpIIEFields.current());
+                    if (strLen(tmpStr) > 0)
+                    {
+                        tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(tmpIIEFields.current()), (itemInfoEx.getFieldValue(tmpIIEFields.current())));
+                    }
+                }
+                else
+                {
+                    tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(tmpIIEFields.current()), (itemInfoEx.getFieldValue(tmpIIEFields.current())));
+                }
+            }
+
+            tmpXMLDoc.WriteEndElement();// TCItemInfoEx
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetDocLine</Name>
+				<Source><![CDATA[
+    private void GetDocLine(int64 tmpLineRecID)
+    {
+        TCOutACKDocLineEntity docLine;
+        while select docLine where docLine.ackLineRecID == tmpLineRecID
+        {
+            tmpXMLDoc.WriteStartElement('TCACK_DocLine_1');
+
+            ListEnumerator docLineFields = docLineFieldNames.getEnumerator();
+
+            this.DumpFields(docLine, docLineFields);
+            if (docLine.docTableID == tmpSalesLine.TableId)
+            {
+                this.GetSalesLines(docLine.docLineID, docLine.docTableID);
+            }
+            if (docLine.docTableID == tmpConfirmTrans.TableId)
+            {
+                this.GetConfirmLines(docLine.docLineID, docLine.docTableID);
+            }
+            // End Sales Line
+            tmpXMLDoc.WriteEndElement();// Doc_Line
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>GetSubLine</Name>
+				<Source><![CDATA[
+    private void GetSubLine(int64 tmpLineRecID)
+    {
+        TCOutACKSubLineEntity subLine;
+        while select subLine where subLine.ackLineRecID == tmpLineRecID
+        {
+            tmpXMLDoc.WriteStartElement('TCACK_SubLines_1');
+
+            ListEnumerator subLineFields = subLineFieldNames.getEnumerator();
+
+            this.DumpFields(subLine, subLineFields);
+            tmpXMLDoc.WriteEndElement();// SUB_Line
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>DumpFields</Name>
+				<Source><![CDATA[
+    private void DumpFields(common inRecord, ListEnumerator curEnum)
+    {
+        while(curEnum.moveNext())
+        {
+            Types tmpFldType = inRecord.GetFieldType(curEnum.current());
+            if (tmpFldType == Types::Date || tmpFldType == Types::UtcDateTime)
+            {
+                if (tmpFldType == Types::Date)
+                {
+                    System.IFormatProvider culture = new System.Globalization.CultureInfo('en-US');
+                    date tmpDate1 = inRecord.getFieldValue(curEnum.current());
+                
+                    if (tmpDate1 != Global::dateNull())
+                    {
+                        System.DateTime tmpDate = System.DateTime::Parse(date2Str(tmpDate1,213, DateDay::Digits2, DateSeparator::Hyphen, DateMonth::Digits2, DateSeparator::Hyphen, DateYear::Digits4), culture);
+
+                        tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), System.Xml.XmlConvert::ToString(tmpDate, System.Xml.XmlDateTimeSerializationMode::Local));
+                    }
+                }
+                else
+                {
+                    utcdatetime tmpDate1 = inRecord.getFieldValue(curEnum.current());
+                    
+                    System.DateTime tmpDate = Global::utcDateTime2SystemDateTime(tmpDate1);
+                    tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), System.Xml.XmlConvert::ToString(tmpDate, System.Xml.XmlDateTimeSerializationMode::Utc));
+                }
+            }
+            else
+            {
+                switch(tmpFldType)
+                {
+                    case Types::VarString:
+                    case Types::String:
+                        str tmpStr = inRecord.getFieldValue(curEnum.current());
+                        if (strLen(tmpStr) > 0)
+                        {
+                            tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), tmpStr);
+                        }
+                        break;
+
+                    case Types::Int64:
+                    case Types::Integer:
+                        if (inRecord.getFieldValue(curEnum.current()) != 0)
+                        {
+                            tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), inRecord.getFieldValue(curEnum.current()));
+                        }
+                        break;
+                    case Types::Real:
+                        if (inRecord.getFieldValue(curEnum.current()) != 0)
+                        {
+                            real tmpRVal = inRecord.getFieldValue(curEnum.current());
+                            tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), System.Xml.XmlConvert::ToString(tmpRVal));
+                        }
+                        break;
+                    case Types::Enum:
+                        if (inRecord is TCOutACKTableEntity)
+                        {
+                            TCOutACKTableEntity tmpRecord = inRecord as TCOutACKTableEntity;
+                            tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), tmpRecord.GetEnumValue(curEnum.current(), tmpRecord.getFieldValue(curEnum.current())));
+                        }
+                        else
+                        {
+                            if (inRecord is TCOutACKLineEntity)
+                            {
+                                TCOutACKLineEntity tmpRecord = inRecord as TCOutACKLineEntity;
+                                tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), tmpRecord.GetEnumValue(curEnum.current(), tmpRecord.getFieldValue(curEnum.current())));
+                            }
+                            else
+                            {
+                                if (inRecord is TCOutACKSubLineEntity)
+                                {
+                                    TCOutACKSubLineEntity tmpRecord = inRecord as TCOutACKSubLineEntity;
+                                    tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), tmpRecord.GetEnumValue(curEnum.current(), tmpRecord.getFieldValue(curEnum.current())));
+                                }
+                                else
+                                {
+                                    tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), inRecord.getFieldValue(curEnum.current()));
+                                }
+                            }
+        
+
+                        }
+                        break;
+                    default:
+                        tmpXMLDoc.WriteElementString(System.Xml.XmlConvert::EncodeName(curEnum.current()), inRecord.getFieldValue(curEnum.current()));
+                        break;
+                }
+            }
+        }
+
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

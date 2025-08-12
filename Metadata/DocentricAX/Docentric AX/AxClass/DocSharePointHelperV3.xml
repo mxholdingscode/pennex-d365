@@ -1,0 +1,2108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocSharePointHelperV3</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using Microsoft.Dynamics.Platform.Integration.SharePoint;
+using Docentric.AX.Storage.SharePoint;
+using Docentric.AX.Storage.SharePoint.Common;
+using Docentric.AX.Storage.SharePoint.Credentials;
+using Docentric.AX.Storage.SharePoint.Model;
+using Docentric.AX.Storage.SharePoint.Exceptions;
+using UL = Docentric.AX.Framework.Utilities;
+
+/// <summary>
+/// Docentric SharePoint helper class.
+/// </summary>
+public class DocSharePointHelperV3
+{
+    // The factory responsible for SharePoint authentication from version 10.0.40
+    private const str SharePointAuthenticatorFactoryTypeName = 'Microsoft.Dynamics.Platform.Integration.SharePoint.AuthenticatorFactory, Microsoft.Dynamics.Platform.Integration.SharePoint';
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getAccessToken</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get SharePoint access token used by D365FO.
+    /// NOTE: This method is used by Docentric.AX .Net assembly to get the internal D365FO SharePoint credentials for each request.
+    /// </summary>
+    /// <param name = "_spSiteHost">The SharePoint host name you are accessing</param>
+    /// <param name = "_spSiteName">The SharePoint site name you are accessing</param>
+    /// <param name = "_externalUserId">The user's Azure AD external ID used for session impersonation</param>
+    /// <returns>The SharePoint access token</returns>
+    internal static str getAccessToken(str _spSiteHost, str _spSiteName, str _externalUserId)
+    {
+        str accessToken = '';
+
+        // Validates the user impersonation
+        void validateUserImpersonation()
+        {
+            // User impersonation is not supported with the new API for accessing SharePoint
+            if (_externalUserId != DocGlobalHelper::getCurrentUserExternalId())
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX5:SharePointCredentialsUserImpersonationError", 
+                    curUserId(), DocGlobalHelper::getUserId(_externalUserId), _spSiteHost), false, '', true);
+            }
+        }
+
+        // With version 10.0.40, MS has changed the API for accessing SharePoint. The old API uses the access token provided
+        // by the SharePointProxy object, while the new API uses the access token provided by the IAuthenticator object.
+        // To maintain compatibility with older versions, we need to use Reflection and check which API is currently in use.
+        // IMPORTANT: 
+        // To enable access on self-hosted Onebox development machines enter in table SysFlighting 
+        // the flight DocuSharePointOverrideToAppOnlyAuth with value 1
+        SysDictClass officeSharePointDictClass = new SysDictClass(classNum(OfficeSharePoint));
+        if (officeSharePointDictClass && officeSharePointDictClass.hasStaticMethod(identifierStr(GetAuthenticator)))
+        {
+            // Valid from version 10.0.40
+            System.Object[] params;
+            System.Type[] types;
+
+            var authenticator = officeSharePointDictClass.callStatic(identifierStr(GetAuthenticator), _spSiteHost); // IAuthenticator
+            if (authenticator != null && UL.ReflectionHelper::GetProperty(authenticator, identifierStr(AuthenticationAvailable), false))
+            {
+                switch (UL.ReflectionHelper::GetProperty(authenticator, identifierStr(AuthenticatorId), false))
+                {
+                    // Legacy token authenticator
+                    case identifierStr(LegacyTokenAuthenticator):
+                        params = new System.Object[2]();
+                        params.Set(0, _externalUserId);
+                        params.Set(1, _spSiteHost);
+
+                        types = new System.Type[2]();
+                        types.Set(0, params.Get(0).GetType());
+                        types.Set(1, params.Get(1).GetType());
+
+                        // We need to request a new authenticator object, because we support impersonation
+                        // The standard code always uses the current logged in user to authenticate to SharePoint
+                        authenticator = UL.ReflectionHelper::InvokeStaticMethod(SharePointAuthenticatorFactoryTypeName, identifierStr(GetLegacy), params, types);
+                        
+                        // We need to check again if the authenticator is available and if the authentication is available
+                        if (authenticator != null && UL.ReflectionHelper::GetProperty(authenticator, identifierStr(AuthenticationAvailable), false))
+                        {
+                            accessToken = UL.ReflectionHelper::GetProperty(authenticator, identifierStr(AccessToken), false);
+                        }
+                        break;
+
+                    // On behalf of authenticator (interactive session)
+                    // IMPORTANT: If changed, update also getOnBehalfOfAccessToken method
+                    case identifierStr(OnBehalfOfAuthenticator):
+                        validateUserImpersonation();
+
+                        // Just read the access token from the authenticator method AquireAccessToken
+                        accessToken = UL.ReflectionHelper::InvokeInstanceMethod(authenticator, identifierStr(AcquireAccessToken));
+                        break;
+
+                    // App token authenticator (non-interactive session)
+                    // NOTE:
+                    // You need to allow D365FO application to access the SharePoint site.
+                    // Learn more here: https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/organization-administration/configure-document-management#one-time-registration-process
+                    // IMPORTANT: If changed, update also getApplicationAccessToken method
+                    case identifierStr(AppTokenAuthenticator):
+                        validateUserImpersonation();
+
+                        HttpExecutor executor = new HttpExecutor();
+                        if (executor != null)
+                        {
+                            // We need to create a dummy request to get the access token from the authenticator
+                            // Authenticator sets the access token to the request headers (e.g., Authorization header)
+                            // NOTE: The URI created here is not used and it's just a dummy one to create the request
+                            IHttpExecutorRequest request = executor.CreateRequest(new System.Uri('https://dummy.com'));
+                            if (request != null)
+                            {
+                                params = new System.Object[1]();
+                                params.Set(0, request);
+
+                                types = new System.Type[1]();
+                                types.Set(0, params.Get(0).GetType());
+
+                                // Request the access token
+                                UL.ReflectionHelper::InvokeInstanceMethod(authenticator, identifierStr(AddAuthentication), params, types);
+                                // Read it from the request headers
+                                str authorization = request.Headers.Get('Authorization');
+                                // Remove the 'Bearer ' prefix
+                                accessToken = strDel(authorization, 1, strLen('Bearer '));
+                            }
+                        }
+                        break;
+
+                    // Static token authenticator (interactive session)
+                    case identifierStr(StaticTokenAuthenticator):
+                        validateUserImpersonation();
+
+                        accessToken = UL.ReflectionHelper::GetProperty(authenticator, identifierStr(AccessToken), false);
+                        break;
+                }
+            }
+        }
+        else  // Valid for version 10.0.39 and below
+        {
+            System.Object[] params = new System.Object[3]();
+            params.Set(0, _spSiteHost);
+            params.Set(1, _spSiteName);
+            params.Set(2, _externalUserId);
+
+            System.Type[] types = new System.Type[3]();
+            types.Set(0, params.Get(0).GetType());
+            types.Set(1, params.Get(1).GetType());
+            types.Set(2, params.Get(2).GetType());
+
+            var proxy = UL.ReflectionHelper::InvokeStaticMethod('Microsoft.Dynamics.Platform.Integration.SharePoint.SharePointHelper, Microsoft.Dynamics.Platform.Integration.SharePoint', 
+                                                                identifierStr(CreateProxy), 
+                                                                params, 
+                                                                types);
+            if (proxy != null)
+            {
+                accessToken = UL.ReflectionHelper::GetProperty(proxy, identifierStr(AccessToken), false);
+            }
+        }
+        return accessToken;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createSharePointProxy</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates an instance of DocSharePointProxy class.
+    /// </summary>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>An instance of DocSharePointProxy class</returns>
+    public static DocSharePointProxy createSharePointProxy(
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        DocSharePointProxy spProxy = null;
+
+        if (!_showErrorMsg && _throwError)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX4:InvalidParameterCombination", identifierStr(_showErrorMsg), _showErrorMsg, identifierStr(_throwError), _throwError));
+        }
+
+        if (_spSiteUrl == '')
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        str errMsg = strFmt("@DocentricAX4:SharePointCreateSharePointProxyError", _spSiteUrl, _spCredentials.toString());
+
+        try
+        {
+            // if DocSharePointOnPremiseCredentials is used exception will be thrown
+            // Feature is part of the FULL edition
+            spProxy = new DocSharePointProxy(_spSiteUrl, _spCredentials.getSPCredentials());
+
+            // if we are connecting to SharePoint on-premises we allow the untrusted connection to sites.
+            // REASON: Server does not trust the certificate chain or the server certificate is not installed in the Trusted Root Authorities machine certificate store
+            if (_spCredentials.getSPCredentials() is DocSharePointOnPremiseCredentials)
+            {
+                spProxy.AllowUntrustedConnectionToSites = true;
+            }
+
+            if (spProxy == null && _showErrorMsg)
+            {
+                DocGlobalHelper::handleError(errMsg, true, funcName(), _throwError);
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errMsg, _throwError);
+            }
+        }
+
+        return spProxy;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getDefaultServer</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the host name of the default SharePoint server if one exists.
+    /// </summary>
+    /// <returns>The default SharePoint server</returns>
+    public static str getDefaultServer()
+    {
+        str serverName;
+        DocuParameters parameters = DocuParameters::find();
+        if (parameters)
+        {
+            serverName = parameters.DefaultSharePointServer;
+        }
+
+        if (!serverName)
+        {
+            str tenantId = DocGlobalHelper::getAADTenantId();
+            if (tenantId != '')
+            {
+                serverName = DocSharePointHelperV3::constructDefaultServerName(tenantId);
+            }
+        }
+
+        return serverName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>constructDefaultServerName</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Constructs the default SharePoint server name.
+    /// </summary>
+    /// <param name = "_tenantId">Azure AD tenant Id</param>
+    /// <returns>SharePoint server name</returns>
+    private static str constructDefaultServerName(str _tenantId)
+    {
+        str serverName = '';
+        if (_tenantId)
+        {
+            str suffix;
+            int tenantNumber = strLen(_tenantId);
+            int endingIndex = strScan(_tenantId, '.onmicrosoft.com', 1, tenantNumber);
+            if (endingIndex > 0)
+            {
+                suffix = 'sharepoint.com';
+            }
+            else
+            {
+                endingIndex = strScan(_tenantId, '.ccsctp.net', 1, tenantNumber);
+                suffix = 'spoppe.com';
+            }
+
+            if (endingIndex > 0)
+            {
+                str tenant = subStr(_tenantId, 0, endingIndex);
+                serverName = tenant + suffix;
+            }
+        }
+
+        return serverName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>testConnection</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tests the connection to SharePoint.
+    /// </summary>
+    /// <param name = "_spFolderPath">SharePoint folder path</param>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>True if the connection to SharePoint was successful; otherwise false</returns>
+    public static boolean testConnection(
+        str _spFolderPath,
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        boolean testResult = false;
+
+        if (!_showErrorMsg && _throwError)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX4:InvalidParameterCombination", identifierStr(_showErrorMsg), _showErrorMsg, identifierStr(_throwError), _throwError));
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            }
+            return testResult;
+        }
+
+        str errMsg = strFmt("@DocentricAX4:SharePointTestConnectionError", _spSiteUrl, _spCredentials.toString());
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, _showErrorMsg, _throwError))
+            {
+                spProxy.TestConnection(_spFolderPath);
+                testResult = true;
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errMsg, _throwError);
+            }
+        }
+
+        return testResult;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getDocumentLibraries</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets a list of SharePoint document libraries for provided SharePoint site.
+    /// </summary>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>A list of SharePoint document libraries</returns>
+    public static DocSharePointDocumentLibraryCollection getDocumentLibraries(
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        DocSharePointDocumentLibraryCollection spDocumentLibraries = null;
+
+        if (!_showErrorMsg && _throwError)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX4:InvalidParameterCombination", identifierStr(_showErrorMsg), _showErrorMsg, identifierStr(_throwError), _throwError));
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        str errMsg = strFmt("@DocentricAX4:SharePointGetDocumentLibraryCollectionError", _spSiteUrl, _spCredentials.toString());
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, _showErrorMsg, _throwError))
+            {
+                spDocumentLibraries = spProxy.GetDocumentLibraries();
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errMsg, _throwError);
+            }
+        }
+
+        return spDocumentLibraries;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getDocumentLibraryByUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets SharePoint document library by provided relative url.
+    /// </summary>
+    /// <param name = "_spRelativeUrl">SharePoint relative url without hostname</param>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>SharePoint document library</returns>
+    public static DocSharePointDocumentLibrary getDocumentLibraryByUrl(
+        str _spRelativeUrl,
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        DocSharePointDocumentLibrary spDocumentLibrary = null;
+
+        if (!_showErrorMsg && _throwError)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX4:InvalidParameterCombination", identifierStr(_showErrorMsg), _showErrorMsg, identifierStr(_throwError), _throwError));
+        }
+        if (!_spRelativeUrl)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSet", identifierStr(_spRelativeUrl)), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        str spDocumentLibraryUrl = DocSharePointHelperV3::getDocumentLibraryUrl(_spRelativeUrl, _spSiteUrl);
+
+        str errMsg = strFmt("@DocentricAX4:SharePointGetDocumentLibraryError", spDocumentLibraryUrl, _spSiteUrl, _spCredentials.toString());
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, _showErrorMsg, _throwError))
+            {
+                spDocumentLibrary = spProxy.GetDocumentLibraryByUrl(spDocumentLibraryUrl);
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errMsg, _throwError);
+            }
+        }
+
+        return spDocumentLibrary;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getSharePointSiteByUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets SharePoint site by provided url.
+    /// </summary>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>SharePoint site</returns>
+    public static DocSharePointSite getSharePointSiteByUrl(
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        DocSharePointSite spSite = null;
+
+        if (!_showErrorMsg && _throwError)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX4:InvalidParameterCombination", identifierStr(_showErrorMsg), _showErrorMsg, identifierStr(_throwError), _throwError));
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        str errMsg = strFmt("@DocentricAX4:SharePointGetSharePointSiteError", _spSiteUrl, _spCredentials.toString());
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, _showErrorMsg, _throwError))
+            {
+                spSite = spProxy.GetSiteByUrl(_spSiteUrl);
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errMsg, _throwError);
+            }
+        }
+
+        return spSite;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>siteExists</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks if the SharePoint site by provided url exists.
+    /// </summary>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>True, if SharePoint site exists; otherwise false</returns>
+    public static boolean siteExists(
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        boolean spSiteExists = false;
+
+        DocSharePointSite spSite = DocSharePointHelperV3::getSharePointSiteByUrl(_spSiteUrl, _spCredentials, _showErrorMsg, _throwError);
+        spSiteExists = spSite != null;
+
+        return spSiteExists;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>findSharePointSites</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Searches for sites on SharePoint server.
+    /// </summary>
+    /// <param name = "_spSearchOptions">Site search options</param>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>An instance of DocSharePointSiteResult class</returns>
+    public static DocSharePointSiteResult findSharePointSites(
+        DocSharePointSiteSearchOptions _spSearchOptions,
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        DocSharePointSiteResult spSiteResult = null;
+
+        if (!_showErrorMsg && _throwError)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX4:InvalidParameterCombination", identifierStr(_showErrorMsg), _showErrorMsg, identifierStr(_throwError), _throwError));
+        }
+        if (!_spSearchOptions)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSet", identifierStr(_spSearchOptions)), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        str errMsg = strFmt("@DocentricAX4:SharePointGetSharePointSitesError", _spSiteUrl, _spCredentials.toString());
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, _showErrorMsg, _throwError))
+            {
+                spSiteResult = spProxy.FindSites(_spSearchOptions);
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errMsg, _throwError);
+            }
+        }
+
+        return spSiteResult;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getFolderItems</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets folder containing folders or files..
+    /// </summary>
+    /// <param name = "_spRelativeUrl">Relative path of a document library or folder</param>
+    /// <param name = "_spSearchOptions">Search options used to filter the resultsSearch options used to filter the results</param>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>An instance of DocSharePointFolderItemResult class</returns>
+    /// <remarks>
+    /// SharePoint supports only next page (endless scrolling of folder items).
+    /// If you need to fetch the next page, pass the _spSearchOptions from the result to the next method call.
+    /// </remarks>
+    public static DocSharePointFolderItemResult getFolderItems(
+        str _spRelativeUrl,
+        DocSharePointFolderSearchOptions _spSearchOptions,
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        DocSharePointFolderItemResult spFolderItemResult = null;
+
+        if (!_showErrorMsg && _throwError)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX4:InvalidParameterCombination", identifierStr(_showErrorMsg), _showErrorMsg, identifierStr(_throwError), _throwError));
+        }
+        if (!_spSearchOptions || !_spRelativeUrl)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParametersNotSet", strFmt('%1, %2', identifierStr(_spSearchOptions), identifierStr(_spRelativeUrl))), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        str errMsg = strFmt("@DocentricAX4:SharePointGetSharePointFolderItemsError", _spSiteUrl, _spRelativeUrl, _spCredentials.toString());
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, _showErrorMsg, _throwError))
+            {
+                // NOTE: RELEATED TO SEARCH USING KEYWORD QUERY (contains, startsWith, etc.)
+                // SharePoint's default keyword search does not support substring searches (i.e., searching for "ore" and finding "More").
+                // By default, it searches whole words and word stems but not arbitrary substrings.
+                // Example: Only prefix search, "ore*" finds "Oregon" but not "More".
+                // SUPPORT:
+                // Keyword Search is supported in both SharePoint On-Premises (2013, 2016, 2019, Subscription Edition) and
+                // SharePoint Online (Microsoft 365/Cloud). However, there are some differences in capabilities.
+
+                spFolderItemResult = spProxy.GetFolderItems(_spRelativeUrl, _spSearchOptions);
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errMsg, _throwError);
+            }
+        }
+
+        return spFolderItemResult;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getFolderByUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets SharePoint folder by provided folder path url.
+    /// </summary>
+    /// <param name = "_spFolderPath">SharePoint folder path</param>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>SharePoint folder</returns>
+    public static DocSharePointFolder getFolderByUrl(
+        str _spFolderPath,
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        DocSharePointFolder spFolder = null;
+
+        if (!_showErrorMsg && _throwError)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX4:InvalidParameterCombination", identifierStr(_showErrorMsg), _showErrorMsg, identifierStr(_throwError), _throwError));
+        }
+        if (!_spFolderPath)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSet", identifierStr(_spFolderPath)), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        str errMsg = strFmt("@DocentricAX4:SharePointGetFolderByUrlError", _spSiteUrl, _spFolderPath, _spCredentials.toString());
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, _showErrorMsg, _throwError))
+            {
+                spFolder = spProxy.GetFolder(_spFolderPath);
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errMsg, _throwError);
+            }
+        }
+
+        return spFolder;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>uploadToSharePoint</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Uploads file to SharePoint.
+    /// </summary>
+    /// <param name = "_stream">File content</param>
+    /// <param name = "_fileName">File name</param>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spFolderPath">SharePoint folder path</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_overwriteFile">Should the uploading file be overwritten</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <param name = "_createNonExistingFolders">Should the non-existing folders in the provided folder path be created</param>
+    /// <param name = "_spMetadataFieldMap">SharePoint metadata field map</param>
+    /// <param name = "_uploadFileAllowedWithoutMetadata">Is file allowed to be uploaded without metadata</param>
+    /// <returns>The uploaded file URL</returns>
+    public static str uploadToSharePoint(
+        System.IO.MemoryStream _stream,
+        str _fileName,
+        str _spSiteUrl,
+        str _spFolderPath,
+        DocSharePointCredentials _spCredentials,
+        boolean _overwriteFile = true,
+        boolean _throwError = true,
+        boolean _createNonExistingFolders = true,
+        Map _spMetadataFieldMap = null,
+        boolean _uploadFileAllowedWithoutMetadata = true)
+    {
+        str filePathUrl = '';
+
+        if (_stream == null || _fileName == '' || _spFolderPath == '')
+        {
+            DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParametersNotSet", strFmt('%1, %2, %3', identifierStr(_stream), identifierStr(_fileName), identifierStr(_spFolderPath))), true, funcName(), _throwError);
+            return '';
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            return '';
+        }
+
+        boolean errorThrown = false;
+        boolean updateFileMetadata = (_spMetadataFieldMap != null && _spMetadataFieldMap.elements() > 0);
+        str spDocumentLibraryUrl = DocSharePointHelperV3::getDocumentLibraryUrl(_spFolderPath, _spSiteUrl);
+
+        str fileErrMsg = strFmt("@DocentricAX4:SharePointUploadFileError", _filename, _spSiteUrl, _spFolderPath, _spCredentials.toString(), _overwriteFile, _createNonExistingFolders, updateFileMetadata);
+        str metadataErrMsg = strFmt("@DocentricAX4:SharePointUploadFileWithMetadataError", _filename, _spSiteUrl, _spFolderPath);
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, true, _throwError))
+            {
+                // Set file upload options
+                DocSharePointFileUploadOptions spFileUploadOptions = new DocSharePointFileUploadOptions();
+                spFileUploadOptions.OverwriteIfExists = _overwriteFile;
+                spFileUploadOptions.CreateNonExistingFolders = _createNonExistingFolders;
+                spFileUploadOptions.CleanUpWhenUploadFails = !_uploadFileAllowedWithoutMetadata;
+                spFileUploadOptions.Columns = null;
+
+                if (updateFileMetadata)
+                {
+                    // Prepare file metadata
+                    DocSharePointDocumentLibrary spDocumentLibrary = spProxy.GetDocumentLibraryByUrl(spDocumentLibraryUrl);
+                    spFileUploadOptions.Columns = DocSharePointHelperV3::setSharePointMetadataForUpload(spDocumentLibrary, _spMetadataFieldMap);
+                }
+
+                System.Exception ex;
+                DocSharePointFile spFile = null;
+                _stream.Position = 0;
+                try
+                {
+                    // Upload file with file upload options set
+                    spFile = spProxy.UploadFile(_spFolderPath, _fileName, _stream, spFileUploadOptions);
+
+                    filePathUrl = DocSharePointUrlHelper::GetFullUrl(_spSiteUrl, spFile.ServerRelativeUrl);
+                }
+                catch (ex)
+                {
+                    errorThrown = true;
+
+                    DocGlobalHelper::handleClrError(funcName(), _uploadFileAllowedWithoutMetadata ? '' : fileErrMsg, false);
+
+                    if (ex is DocSharePointUpdateMetadataException)  // Update of metadata fail
+                    {
+                        // Update of metadata can fail after the file was uploaded. The uploaded file is deleted
+                        // if the flag _uploadFileAllowedWithoutMetadata is false.
+
+                        // Check if the file was uploaded without metadata
+                        var spUpdateMetadataException = ex as DocSharePointUpdateMetadataException;
+                        spFile = spUpdateMetadataException.File;
+
+                        if (_uploadFileAllowedWithoutMetadata)
+                        {
+                            if (spFile != null)
+                            {
+                                filePathUrl = DocSharePointUrlHelper::GetFullUrl(_spSiteUrl, spFile.ServerRelativeUrl);
+
+                                DocGlobalHelper::handleWarning(metadataErrMsg, false, funcName(), false);
+                            }
+                        }
+                    }
+                    else if (ex is DocSharePointAggregateColumnValidationException) // The metadata validation fails
+                    {
+                        // The metadata validation is done before the file upload. If it fails the file is not uploaded.
+                        // The file has to be uploaded, if the flag _uploadFileAllowedWithoutMetadata is true.
+
+                        // Check if the file has to be uploaded
+                        if (_uploadFileAllowedWithoutMetadata)
+                        {
+                            try
+                            {
+                                // Upload the file without metadata
+                                spFileUploadOptions.Columns = null;
+                                spFile = spProxy.UploadFile(_spFolderPath, _fileName, _stream, spFileUploadOptions);
+
+                                filePathUrl = DocSharePointUrlHelper::GetFullUrl(_spSiteUrl, spFile.ServerRelativeUrl);
+
+                                DocGlobalHelper::handleWarning(metadataErrMsg, false, funcName(), false);
+                            }
+                            catch (Exception::CLRError)
+                            {
+                                DocGlobalHelper::handleClrError(funcName(), fileErrMsg, false);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            DocGlobalHelper::handleClrError(funcName(), fileErrMsg, _throwError);
+        }
+
+        if (errorThrown && _throwError)
+        {
+            throw Exception::Error;
+        }
+
+        return filePathUrl;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateSharePointFileMetadata</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates SharePoint file's metadata.
+    /// </summary>
+    /// <param name = "_spRelativeFilePath">Relative file path to be updated</param>
+    /// <param name = "_spMetadataFieldMap">SharePoint metadata field map</param>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <param name = "_uploadFileAllowedWithoutMetadata">Is file allowed to be uploaded without metadata</param>
+    /// <returns>The updated file URL</returns>
+    public static str updateSharePointFileMetadata(
+        str _spRelativeFilePath,
+        Map _spMetadataFieldMap,
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials,
+        boolean _throwError = true,
+        boolean _uploadFileAllowedWithoutMetadata = true)
+    {
+        str filePathUrl = '';
+
+        if (_spRelativeFilePath == '' || _spMetadataFieldMap == null)
+        {
+            DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParametersNotSet", strFmt('%1, %2', identifierStr(_spRelativeFilePath), identifierStr(_spMetadataFieldMap))), true, funcName(), _throwError);
+            return '';
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            return '';
+        }
+
+        boolean errorThrown = false;
+        str spDocumentLibraryUrl = DocSharePointHelperV3::getDocumentLibraryUrl(_spRelativeFilePath, _spSiteUrl);
+
+        str spFilePath = DocSharePointUrlHelper::GetFullUrl(_spSiteUrl, _spRelativeFilePath);
+        str spFileName = System.IO.Path::GetFileName(spFilePath);
+        str spFolder = strReplace(DocSharePointUrlHelper::GetResourceAbsolutePath(_spSiteUrl, _spRelativeFilePath), spFileName, '');
+        spFolder = strFind(spFolder, DocConstantFile::UrlDelimiter, 1, 1) == 1 ? strLRTrim(strPoke(spFolder, ' ', 1)) : spFolder;
+        spFolder = strFind(spFolder, DocConstantFile::UrlDelimiter, strLen(spFolder), -1) == strLen(spFolder) ? strLRTrim(strPoke(spFolder, ' ', strLen(spFolder))) : spFolder;
+
+        str errorMsg = strFmt("@DocentricAX4:SharePointUpdateMetadataError", spFileName, _spSiteUrl, spFolder, _spCredentials.toString());
+        if (!_uploadFileAllowedWithoutMetadata)
+        {
+            errorMsg += "@DocentricAX4:SharePointUpdateMetadataFileDeleteError";
+        }
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, true, _throwError))
+            {
+                DocSharePointColumnCollection spColumnCollection = null;
+                // Prepare file metadata
+                if (_spMetadataFieldMap != null && _spMetadataFieldMap.elements() > 0)
+                {
+                    DocSharePointDocumentLibrary spDocumentLibrary = spProxy.GetDocumentLibraryByUrl(spDocumentLibraryUrl);
+                    spColumnCollection = DocSharePointHelperV3::setSharePointMetadataForUpload(spDocumentLibrary, _spMetadataFieldMap);
+                }
+
+                try
+                {
+                    // Update file metadata
+                    DocSharePointFile spFile = spProxy.UpdateFileMetadata(_spRelativeFilePath, spColumnCollection);
+
+                    filePathUrl = spFile.ServerRelativeUrl;
+                }
+                catch (Exception::CLRError)
+                {
+                    errorThrown = true;
+
+                    DocGlobalHelper::handleClrError(funcName(), _uploadFileAllowedWithoutMetadata ? '' : errorMsg, false);
+
+                    if (!_uploadFileAllowedWithoutMetadata)
+                    {
+                        try
+                        {
+                            // Restore uploaded file to previous version or delete it if there is no version
+                            spProxy.RestoreFileToPreviousVersion(_spRelativeFilePath, null, true);
+                        }
+                        catch (Exception::CLRError)
+                        {
+                            DocGlobalHelper::handleClrError(funcName(), '', false);
+                        }
+                    }
+                    else
+                    {
+                        DocGlobalHelper::handleWarning(errorMsg, false, funcName(), false);
+                    }
+                }
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            DocGlobalHelper::handleClrError(funcName(), _uploadFileAllowedWithoutMetadata ? '' : errorMsg, _throwError);
+            if (_uploadFileAllowedWithoutMetadata)
+            {
+                DocGlobalHelper::handleWarning(errorMsg, false, funcName(), _throwError);
+            }
+        }
+
+        if (errorThrown && _throwError)
+        {
+            throw Exception::Error;
+        }
+
+        return filePathUrl;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setSharePointMetadataForUpload</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Sets the SharePoint metadata for upload.
+    /// </summary>
+    /// <param name = "_spDocumentLibrary">SharePoint document library</param>
+    /// <param name = "_spMetadataFieldMap">SharePoint metadata field map</param>
+    /// <returns>An instance of DocSharePointColumnCollection class</returns>
+    public static DocSharePointColumnCollection setSharePointMetadataForUpload(DocSharePointDocumentLibrary _spDocumentLibrary, Map _spMetadataFieldMap)
+    {
+        DocSharePointColumnCollection spColumnCollection = null;
+
+        if (_spDocumentLibrary == null || _spDocumentLibrary.UpdatableFields == null || _spDocumentLibrary.UpdatableFields.Count == 0)
+        {
+            return spColumnCollection;
+        }
+
+        if (_spMetadataFieldMap == null || _spMetadataFieldMap.elements() == 0)
+        {
+            return spColumnCollection;
+        }
+
+        DocSharePointFieldCollection spFieldCollection = _spDocumentLibrary.UpdatableFields;
+        spColumnCollection = new DocSharePointColumnCollection();
+        MapEnumerator spMetadataFieldMapEnumerator = _spMetadataFieldMap.getEnumerator();
+        while (spMetadataFieldMapEnumerator.moveNext())
+        {
+            DocSharePointMetadataField spMetadataField = spMetadataFieldMapEnumerator.currentValue();
+
+            DocSharePointField spField = spFieldCollection.GetByInternalName(spMetadataFieldMapEnumerator.currentKey());
+            if (spField != null)
+            {
+                DocSharePointColumn spColumn = new DocSharePointColumn(spField);
+                if (spColumn != null)
+                {
+                    spColumn.SetTextValue(spMetadataField.parmFieldValue(), spMetadataField.parmCultureInfo(), spMetadataField.parmDateTimeFormats());
+                    spColumnCollection.add(spColumn);
+                }
+            }
+            else
+            {
+                DocGlobalHelper::handleWarning(strFmt("@DocentricAX4:SharePointMetadataSetForUploadFieldNotExistsWarning", spMetadataField.parmFieldName(), _spDocumentLibrary.FullServerPath), false);
+            }
+        }
+
+        if (spColumnCollection.Count == 0)
+        {
+            spColumnCollection = null;
+        }
+
+        return spColumnCollection;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>fileExistsByUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks if the given file exists on SharePoint.
+    /// </summary>
+    /// <param name = "_spRelativeFilePath">Relative file path url</param>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>
+    /// Returns true if file exists on SharePoint. Returns false if file does not exist,
+    /// or if an error occurs and the _throwError parameter set to false.
+    /// </returns>
+    public static boolean fileExistsByUrl(
+        str _spRelativeFilePath,
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        boolean fileExists = false;
+
+        if (!_showErrorMsg && _throwError)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX4:InvalidParameterCombination", identifierStr(_showErrorMsg), _showErrorMsg, identifierStr(_throwError), _throwError));
+        }
+        if (!_spRelativeFilePath)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSet", identifierStr(_spRelativeFilePath)), true, funcName(), _throwError);
+            }
+            return false;
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            }
+            return false;
+        }
+
+        str errMsg = strFmt("@DocentricAX4:SharePointFileExistsByUrlError", _spRelativeFilePath, _spSiteUrl, _spCredentials.toString());
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, _showErrorMsg, _throwError))
+            {
+                fileExists = spProxy.FileExists(_spRelativeFilePath);
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errMsg, _throwError);
+            }
+        }
+
+        return fileExists;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>deleteFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Deletes a file from SharePoint.
+    /// </summary>
+    /// <param name = "_spFilePath">SharePoint file path url</param>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>True if file was successfully deleted; otherwise false</returns>
+    public static boolean deleteFile(
+        str _spFilePath,
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        boolean fileDeleted = false;
+
+        if (!_showErrorMsg && _throwError)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX4:InvalidParameterCombination", identifierStr(_showErrorMsg), _showErrorMsg, identifierStr(_throwError), _throwError));
+        }
+        if (!_spFilePath)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSet", identifierStr(_spFilePath)), true, funcName(), _throwError);
+            }
+            return false;
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            }
+            return false;
+        }
+
+        str errMsg = strFmt("@DocentricAX4:SharePointDeleteFileError", _spFilePath, _spSiteUrl, _spCredentials.toString());
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, _showErrorMsg, _throwError))
+            {
+                spProxy.DeleteFile(_spFilePath);
+                fileDeleted = true;
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errMsg, _throwError);
+            }
+        }
+
+        return fileDeleted;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>folderPathExists</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks if the given folder path exists on SharePoint.
+    /// </summary>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spFolderPath">SharePoint folder path</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>
+    /// Returns true if the provided folder path exists on SharePoint.
+    /// Returns false if any of the folder specified in the given folder path does not exist,
+    /// or if an error occurs and the _throwError parameter set to false (otherwise the error is thrown).
+    /// </returns>
+    public static boolean folderPathExists(
+        str _spSiteUrl,
+        str _spFolderPath,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        boolean folderPathExists = false;
+
+        if (!_showErrorMsg && _throwError)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX4:InvalidParameterCombination", identifierStr(_showErrorMsg), _showErrorMsg, identifierStr(_throwError), _throwError));
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            }
+            return false;
+        }
+
+        str errMsg = strFmt("@DocentricAX4:SharePointFolderPathExistsError", _spFolderPath, _spCredentials.toString());
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, _showErrorMsg, _throwError))
+            {
+                folderPathExists = spProxy.FolderExists(_spFolderPath);
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errMsg, _throwError);
+            }
+        }
+
+        return folderPathExists;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>ensureFolder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Ensures full folder structure in SharePoint.
+    /// </summary>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spFolderPath">SharePoint folder path</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>
+    /// Returns a DocSharePointCreateFolderResult object if the provided folder was created on SharePoint.
+    /// Returns null if any of the folder specified in the given folder path does not exist,
+    /// or if an error occurs and the _throwError parameter set to false (otherwise the error is thrown).
+    /// </returns>
+    public static DocSharePointCreateFolderResult ensureFolder(
+        str _spSiteUrl,
+        str _spFolderPath,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        DocSharePointCreateFolderResult spCreateFolderResult = null;
+
+        if (!_showErrorMsg && _throwError)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX4:InvalidParameterCombination", identifierStr(_showErrorMsg), _showErrorMsg, identifierStr(_throwError), _throwError));
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        str errMsg = strFmt("@DocentricAX4:SharePointCreateFolderError", _spFolderPath, _spCredentials.toString());
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, _showErrorMsg, _throwError))
+            {
+                spCreateFolderResult = spProxy.CreateFolder(_spFolderPath);
+            }
+        }
+        catch(Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errMsg, _throwError);
+            }
+        }
+
+        return spCreateFolderResult;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createFolder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates a folder in the given folder path on SharePoint.
+    /// </summary>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spFolderPath">SharePoint folder path</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>
+    /// Returns true if the provided folder was created on SharePoint.
+    /// Returns false if any of the folder specified in the given folder path does not exist,
+    /// or if an error occurs and the _throwError parameter set to false (otherwise the error is thrown).
+    /// </returns>
+    public static boolean createFolder(
+        str _spSiteUrl,
+        str _spFolderPath,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        boolean folderWasCreated = false;
+
+        DocSharePointCreateFolderResult spCreateFolderResult = DocSharePointHelperV3::ensureFolder(_spSiteUrl, _spFolderPath, _spCredentials, _showErrorMsg, _throwError);
+        folderWasCreated = spCreateFolderResult != null;
+
+        return folderWasCreated;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getFileInfoByUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the SharePoint File object with file info.
+    /// </summary>
+    /// <param name = "_spFilePath">SharePoint file path url</param>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>File info. Returns null if file does not exist, or if an error occurs and the _throwError parameter set to false.</returns>
+    public static DocSharePointFile getFileInfoByUrl(
+        str _spFilePath,
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        DocSharePointFile spFile = null;
+
+        if (!_showErrorMsg && _throwError)
+        {
+            DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX4:InvalidParameterCombination", identifierStr(_showErrorMsg), _showErrorMsg, identifierStr(_throwError), _throwError));
+        }
+        if (!_spFilePath)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSet", identifierStr(_spFilePath)), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), _throwError);
+            }
+            return null;
+        }
+
+        str errMsg = strFmt("@DocentricAX4:SharePointGetFileInfoByUrlError", _spFilePath, _spCredentials.toString());
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, _showErrorMsg, _throwError))
+            {
+                spFile = spProxy.GetFile(_spFilePath);
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            if (_showErrorMsg)
+            {
+                DocGlobalHelper::handleClrError(funcName(), errMsg, _throwError);
+            }
+        }
+
+        return spFile;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getFileInfoByName</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the SharePoint File object with file info.
+    /// </summary>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spFolderPath">SharePoint folder path</param>
+    /// <param name = "_fileName">File name</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>File info. Returns null if file does not exist, or if an error occurs and the _throwError parameter set to false.</returns>
+    public static DocSharePointFile getFileInfoByName(
+        str _spSiteUrl,
+        str _spFolderPath,
+        str _fileName,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        DocSharePointFile spFile = null;
+
+        if (strEndsWith(_spFolderPath, DocConstantFile::UrlDelimiter))
+        {
+            _spFolderPath = subStr(_spFolderPath, 1, strLen(_spFolderPath) - 1);
+        }
+        str spFilePath = _spFolderPath + DocConstantFile::UrlDelimiter + _fileName;
+
+        spFile = DocSharePointHelperV3::getFileInfoByUrl(spFilePath, _spSiteUrl, _spCredentials, _showErrorMsg, _throwError);
+
+        return spFile;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>fileExistsByName</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks if the given file exists on SharePoint.
+    /// </summary>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spFolderPath">SharePoint folder path</param>
+    /// <param name = "_fileName">File name</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <param name = "_showErrorMsg">Should error message be shown if an error occur</param>
+    /// <param name = "_throwError">If error occurs, throw an exception</param>
+    /// <returns>
+    /// Returns true if file exists on SharePoint. Returns false if file does not exist,
+    /// or if an error occurs and the _throwError parameter set to false.
+    /// </returns>
+    public static boolean fileExistsByName(
+        str _spSiteUrl,
+        str _spFolderPath,
+        str _fileName,
+        DocSharePointCredentials _spCredentials,
+        boolean _showErrorMsg = true,
+        boolean _throwError = true)
+    {
+        boolean fileExists = false;
+
+        DocSharePointFile spFile = DocSharePointHelperV3::getFileInfoByName(_spSiteUrl, _spFolderPath, _fileName, _spCredentials, _showErrorMsg, _throwError);
+        fileExists = spFile != null;
+        
+        return fileExists;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getFileContentByUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Retrieves a file content from SharePoint.
+    /// </summary>
+    /// <param name = "_spFilePath">SharePoint file path url</param>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <returns>File content. Returns null if file does not exist.</returns>
+    public static System.IO.Stream getFileContentByUrl(
+        str _spFilePath,
+        str _spSiteUrl,
+        DocSharePointCredentials _spCredentials)
+    {
+        System.IO.Stream fileContent = null;
+
+        if (_spFilePath == '')
+        {
+            DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSet", identifierStr(_spFilePath)), true, funcName(), true);
+            return null;
+        }
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            DocGlobalHelper::handleError(strFmt("@DocentricAX4:ParameterNotSetOrInvalid", identifierStr(_spSiteUrl)), true, funcName(), true);
+            return null;
+        }
+
+        str errMsg = strFmt("@DocentricAX4:SharePointGetFileContrentByUrlError", _spFilePath, _spCredentials.toString());
+
+        try
+        {
+            using (DocSharePointProxy spProxy = DocSharePointHelperV3::createSharePointProxy(spSiteUri.AbsoluteUri, _spCredentials, true, true))
+            {
+                fileContent = new System.IO.MemoryStream();
+                spProxy.DownloadFile(_spFilePath, fileContent);
+                if (fileContent != null)
+                {
+                    fileContent.Position = 0;
+                }
+            }
+        }
+        catch (Exception::CLRError)
+        {
+            if (fileContent != null)
+            {
+                fileContent.Dispose();
+            }
+            DocGlobalHelper::handleClrException(funcName(), errMsg);
+        }
+
+        return fileContent;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getFileContentByName</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Retrieves a file content from SharePoint.
+    /// </summary>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <param name = "_spFolderPath">SharePoint folder path</param>
+    /// <param name = "_fileName">File name</param>
+    /// <param name = "_spCredentials">An instance of the DocSharePointCredentials class</param>
+    /// <returns>File content. Returns null if the file does not exist.</returns>
+    public static System.IO.Stream getFileContentByName(
+        str _spSiteUrl,
+        str _spFolderPath,
+        str _fileName,
+        DocSharePointCredentials _spCredentials)
+    {
+        System.IO.Stream fileContent = null;
+
+        if (strEndsWith(_spFolderPath, DocConstantFile::UrlDelimiter))
+        {
+            _spFolderPath = subStr(_spFolderPath, 1, strLen(_spFolderPath) - 1);
+        }
+        str spFilePath = _spFolderPath + DocConstantFile::UrlDelimiter + _fileName;
+
+        fileContent = DocSharePointHelperV3::getFileContentByUrl(spFilePath, _spSiteUrl, _spCredentials);
+
+        return fileContent;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getSharePointHostNameFromUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets SharePoint hostname from provided SharePoint site url.
+    /// </summary>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <returns>SharePoint hostname</returns>
+    public static str getSharePointHostNameFromUrl(str _spSiteUrl)
+    {
+        str hostName = '';
+
+        System.Uri spSiteUri;
+        if (System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            hostName = spSiteUri.Host;
+        }
+        
+        return hostName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getSharePointSiteNameFromUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets SharePoint site name from provided SharePoint site url.
+    /// </summary>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <returns>SharePoint site name</returns>
+    public static str getSharePointSiteNameFromUrl(str _spSiteUrl)
+    {
+        int length = strLen(_spSiteUrl);
+        int lastPos = length - 1;
+
+        int targetPos = strFind(_spSiteUrl, DocConstantFile::UrlDelimiter, lastPos, -lastPos);
+        str spSiteName = subStr(_spSiteUrl, targetPos + 1, length);
+
+        if (strEndsWith(spSiteName, DocConstantFile::UrlDelimiter))
+        {
+            spSiteName = subStr(spSiteName, 1, strLen(spSiteName) - 1);
+        }
+
+        return spSiteName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isValidSharePointFolderPath</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks if the given SharePoint folder path is valid.
+    /// </summary>
+    /// <param name="_spFolderPath">SharePoint folder path.</param>
+    /// <returns>True if the given SharePoint folder path is valid.</returns>
+    public static boolean isValidSharePointFolderPath(str _spFolderPath)
+    {
+        str regex = '[a-zA-Z0-9]+';
+
+        if (_spFolderPath == '')
+        {
+            return true;
+        }
+
+        // SharePoint folder path doesn't start with '/'
+        if (strStartsWith(_spFolderPath, DocConstantFile::SharePointFolderPathDelimiter))
+        {
+            return false;
+        }
+    
+        // Check if the file path contains invalid path characters.
+        System.Char[] invalidCharactersArray = System.IO.Path::GetInvalidPathChars();
+    
+        str folderPath = System.Text.RegularExpressions.Regex::Replace(_spFolderPath, regex, '');
+        int lenOfFilePath = strlen(folderPath);
+    
+        System.String strInvalidChars = new System.String(invalidCharactersArray);
+        // Adding additional invalid characters
+        strInvalidChars = strInvalidChars + '#%*:?';
+
+        int indexOfArray = 1;
+        while (indexOfArray <= lenOfFilePath)
+        {
+            System.String filePathChar = substr(folderPath, indexOfArray, 1);
+            if (filePathChar == DocConstantFile::SharePointFolderPathDelimiter)
+            {
+                indexOfArray++;
+                continue;
+            }
+
+            if (strInvalidChars.Contains(filePathChar))
+            {
+                return false;
+            }
+
+            indexOfArray++;
+        }
+
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getDocumentLibraryUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the SharePoint document library url from provided
+    /// SharePoint relative folder path url and SharePoint site url.
+    /// </summary>
+    /// <param name = "_spFolderRelativeUrl">SharePoint relative folder path url</param>
+    /// <param name = "_spSiteUrl">SharePoint site url</param>
+    /// <returns>SharePoint document library url</returns>
+    public static str getDocumentLibraryUrl(str _spFolderRelativeUrl, str _spSiteUrl)
+    {
+        str spDocumentLibraryUrl = '';
+
+        System.Uri spSiteUri;
+        if (!_spSiteUrl || !System.Uri::TryCreate(_spSiteUrl, System.UriKind::Absolute, byref spSiteUri))
+        {
+            return spDocumentLibraryUrl;
+        }
+
+        // Get SharePoint folder path url
+        System.String spFolderUrl = DocSharePointUrlHelper::GetFullUrl(spSiteUri.AbsoluteUri, _spFolderRelativeUrl);
+
+        // Fill delimiters
+        System.String[] delimiters = new System.String[2]();
+        delimiters.Set(0, DocConstantFile::SharePointFolderPathDelimiter);
+        delimiters.Set(1, '\\');
+  
+        // Remove SharePoint site url from folder path url and split the remain folder path url
+        System.String[] spFolderUrlArray = spFolderUrl.Replace(spSiteUri.AbsoluteUri, '').Split(delimiters, System.StringSplitOptions::RemoveEmptyEntries);
+        if (spFolderUrlArray.Length > 0)
+        {
+            // Get the first element which represents the document library url
+            spDocumentLibraryUrl = spFolderUrlArray.Get(0);
+        }
+
+        return spDocumentLibraryUrl;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getSharePointFolderPath</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the SharePoint folder path with removed trailing and leading spaces
+    /// and the path name components separated with the '/' character.
+    /// </summary>
+    /// <param name = "_sharePointFolderPath">SharePoint folder path</param>
+    /// <returns>SharePoint folder path</returns>
+    public static System.String getSharePointFolderPath(System.String _sharePointFolderPath)
+    {
+        if (System.String::IsNullOrEmpty(_sharePointFolderPath) == false)
+        {
+            // Checking and replacing path with / and removing trailing and leading spaces
+            var pathPartElements = _sharePointFolderPath.Split(DocConstantFile::SharePointFolderPathDelimiter, '\\');
+            
+            _sharePointFolderPath = '';
+            for (int i = 0; i < pathPartElements.Length; i++)
+            {
+                System.String pathPartElement = pathPartElements.GetValue(i);
+                // if item is empty string we skip it
+                if (System.String::IsNullOrWhiteSpace(pathPartElement) == false)
+                {
+                    _sharePointFolderPath = _sharePointFolderPath + pathPartElement.Trim() + DocConstantFile::SharePointFolderPathDelimiter;
+                }
+            }
+            _sharePointFolderPath = _sharePointFolderPath.Trim(DocConstantFile::SharePointFolderPathDelimiter);
+        }
+        return _sharePointFolderPath;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Retrieve SharePoint JWT access token.
+    /// </summary>
+    /// <param name = "_args">An instance of the Args class</param>
+    public static void main(Args _args)
+    {
+        // Query string parameters:
+        // InstallationId: The Docentric AX installation id. Must be provided otherwise the access token is not returned.
+        // SiteUrl: The SharePoint site URL you want access token for.
+        // ExternalUserId: The external user id you want access token for. If it's different from the current user id, user impersonation is used.
+        // FolderPath: The SharePoint relative folder path (e.g., Documents/Sample folder) where you want to test the connection. If not provided, connection test is not executed.
+        // SetOverrideToApplicationAuthOnly: If true, the application authentication is enabled. If not provided, the standard flow is used.
+
+        // Sanitize the input query string parameter - remove leading and trailing spaces
+        str SanitizeQueryStringParameter(str _parameterValue)
+        {
+            if (System.String::IsNullOrWhiteSpace(_parameterValue))
+            {
+                return '';
+            }
+            return strLRTrim(_parameterValue);
+        }
+
+        str requestedInstallationId = SanitizeQueryStringParameter(DocGlobalHelper::getClientURLQueryValue('InstallationId'));
+        str actualInstallationId = DocInstallation::getInstallationId();
+
+        // If the Docentric AX installation id is not provided in the URL query string, we do nothing.
+        // This is a security measure to prevent unauthorized access to the SharePoint site.
+        // You need to provide something you know to be able to get the access token.
+        if (requestedInstallationId != actualInstallationId)
+        {
+            return;
+        }
+
+        str sharePointSiteUrl = SanitizeQueryStringParameter(DocGlobalHelper::getClientURLQueryValue('SiteUrl'));
+        str externalUserId = SanitizeQueryStringParameter(DocGlobalHelper::getClientURLQueryValue('ExternalUserId'));
+        str folderPath = SanitizeQueryStringParameter(DocGlobalHelper::getClientURLQueryValue('FolderPath'));
+        str setOverrideToApplicationAuthOnly = SanitizeQueryStringParameter(DocGlobalHelper::getClientURLQueryValue('SetOverrideToApplicationAuthOnly'));
+
+        if (System.String::IsNullOrWhiteSpace(sharePointSiteUrl))
+        {
+            sharePointSiteUrl = strFmt('https://%1', strLRTrim(DocSharePointHelperV3::getDefaultServer()));
+        }
+
+        if (System.String::IsNullOrWhiteSpace(externalUserId))
+        {
+            externalUserId = DocGlobalHelper::getCurrentUserExternalId();
+        }
+
+        // Get the SharePoint site host and site name
+        str sharePointSiteHost = DocSharePointHelperV3::getSharePointHostNameFromUrl(sharePointSiteUrl);
+        str sharePointSiteName = DocSharePointHelperV3::getSharePointSiteNameFromUrl(sharePointSiteUrl);
+
+        // Show all the provided parameters
+        System.Text.StringBuilder providedParameters = new System.Text.StringBuilder();
+
+        // Show the parameters to the user
+        providedParameters.AppendLine('*** Query string parameters ***');
+        providedParameters.AppendLine(strFmt('InstallationId = %1', requestedInstallationId));
+        providedParameters.AppendLine(strFmt('SiteUrl = %1', sharePointSiteUrl));
+        providedParameters.AppendLine(strFmt('FolderPath = %1', folderPath));
+        providedParameters.AppendLine(strFmt('ExternalUserId = %1', externalUserId));
+        providedParameters.AppendLine(strFmt('SetOverrideToApplicationAuthOnly = %1', setOverrideToApplicationAuthOnly));
+        providedParameters.AppendLine('*** Internally resolved parameters ***');
+        providedParameters.AppendLine(strFmt('SiteHost = %1', sharePointSiteHost));
+        providedParameters.AppendLine(strFmt('SiteName = %1', sharePointSiteName));
+        DocGlobalHelper::handleInfo(providedParameters.ToString());
+
+        // We can set the override to SharePoint application authentication only, if its requested
+        // NOTE: This should only be done on OneBox environments
+        if (setOverrideToApplicationAuthOnly != '')
+        {
+            boolean shouldSetOverrideToApplicationAuthOnly = false;
+            boolean enableOverrideToApplicationAuthOnly = false;
+
+            if (setOverrideToApplicationAuthOnly == 'true' || setOverrideToApplicationAuthOnly == '1')
+            {
+                shouldSetOverrideToApplicationAuthOnly = true;
+                enableOverrideToApplicationAuthOnly = true;
+            }
+            else if (setOverrideToApplicationAuthOnly == 'false' || setOverrideToApplicationAuthOnly == '0')
+            {
+                shouldSetOverrideToApplicationAuthOnly = true;
+                enableOverrideToApplicationAuthOnly = false;
+            }
+
+            if (shouldSetOverrideToApplicationAuthOnly)
+            {
+                const str flightName = 'DocuSharePointOverrideToAppOnlyAuth';
+
+                // Find the related SysFlighting record
+                SysFlighting sysFlighting;
+                select firstonly sysFlighting
+                where sysFlighting.FlightName  == flightName;
+
+                ttsbegin;
+                // If the record exists we need to delete it first
+                if (sysFlighting.RecId != 0)
+                {
+                    delete_from SysFlighting where SysFlighting.FlightName == flightName;
+                }
+
+                // Create a new SysFlighting record
+                sysFlighting.FlightName = flightName;
+                sysFlighting.Enabled = enableOverrideToApplicationAuthOnly ? NoYes::Yes : NoYes::No;
+                sysFlighting.insert();
+
+                ttscommit;
+
+                appl.flushFlightingCache();
+
+                // Show the result to the user
+                DocGlobalHelper::handleInfo(strFmt('Flighting option "DocuSharePointOverrideToAppOnlyAuth" is set to "%1".', enableOverrideToApplicationAuthOnly));
+            }
+        }
+
+        // The installationId must be provided in the URL query string to get back the access token.
+        // Returns the token from StaticTokenAuthenticator or in the legacy mode from 10.0.39 and below.
+        str accessToken = DocSharePointHelperV3::getAccessToken(sharePointSiteHost, sharePointSiteName, externalUserId);
+        DocGlobalHelper::handleInfo(strFmt('SharePoint JWT access token (Type:standardFlow) = %1', accessToken));
+        // Now let's try to test the connection with the access token
+        DocSharePointHelperV3::testConnectionWithAccessToken(sharePointSiteUrl, folderPath, accessToken, 'Type:standardFlow');
+
+        // This is not to test the new authentication
+        SysDictClass officeSharePointDictClass = new SysDictClass(classNum(OfficeSharePoint));        
+        if (officeSharePointDictClass && officeSharePointDictClass.hasStaticMethod(identifierStr(GetAuthenticator)))
+        {
+            // Get the authenticator
+            var authenticator = officeSharePointDictClass.callStatic(identifierStr(GetAuthenticator), sharePointSiteHost);
+
+            if (authenticator == null)
+            {
+                DocGlobalHelper::handleError(strFmt('Authenticator is not available for the SharePoint site host = %1', sharePointSiteHost), false, funcName(), false);
+                return;
+            }
+
+            // Get the authenticator type id
+            str authenticatorId = UL.ReflectionHelper::GetProperty(authenticator, identifierStr(AuthenticatorId), false);
+            DocGlobalHelper::handleInfo(strFmt('AuthenticatorId = %1', authenticatorId));
+
+            // We have the new authentication
+            if (!(authenticatorId == '' || authenticatorId == identifierStr(LegacyTokenAuthenticator) || authenticatorId == identifierStr(EmptyAuthenticator)))
+            {
+                // AuthenticatorType: OnBehalfOfAuthenticator
+                // When the session is not running on batch and does not have an interaction service, then it is a service session
+                try
+                {
+                    accessToken = DocSharePointHelperV3::getOnBehalfOfAccessToken(sharePointSiteHost);
+                    DocGlobalHelper::handleInfo(strFmt('SharePoint JWT access token (Type:OnBehalfOfAccess) = %1', accessToken));
+
+                    // Now let's try to test the connection with the access token
+                    DocSharePointHelperV3::testConnectionWithAccessToken(sharePointSiteUrl, folderPath, accessToken, 'Type:OnBehalfOfAccess');
+                }
+                catch (Exception::CLRError)
+                {
+                    DocGlobalHelper::handleClrError(funcName(), 'Getting OnBehalfOfAccess token failed.', false);
+                }
+
+                // AuthenticatorType: AppTokenAuthenticator
+                // When the session is running on batch or in any other non-interactive session
+                // NOTE:
+                // You need to allow D365FO application to access the SharePoint site.
+                // Learn more here: https://learn.microsoft.com/en-us/dynamics365/fin-ops-core/dev-itpro/organization-administration/configure-document-management#one-time-registration-process
+                try
+                {
+                    accessToken = DocSharePointHelperV3::getApplicationAccessToken(sharePointSiteHost);
+                    DocGlobalHelper::handleInfo(strFmt('SharePoint JWT access token (Type:D365FO Application) = %1', accessToken));
+
+                    // Now let's try to test the connection with the access token
+                    DocSharePointHelperV3::testConnectionWithAccessToken(sharePointSiteUrl, folderPath, accessToken, 'Type:D365FO Application');
+                }
+                catch (Exception::CLRError)
+                {
+                    DocGlobalHelper::handleClrError(funcName(), 'Getting D365FO application token failed.', false);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>testConnectionWithAccessToken</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tests the connection with the provided access token.
+    /// </summary>
+    /// <param name = "_siteUrl">The SharePoint site url.</param>
+    /// <param name = "_folderPath">The SharePoint folder path.</param>
+    /// <param name = "_accessToken">The access token.</param>
+    /// <param name = "_accessTokenType">The access token type.</param>
+    private static void testConnectionWithAccessToken(str _siteUrl, str _folderPath, str _accessToken, str _accessTokenType)
+    {
+        // If the access token is not provided, we show the error as it's required
+        if (_accessToken == '')
+        {
+            DocGlobalHelper::handleError(strFmt('Access token is not provided for token type = %1', _accessTokenType), false, funcName(), false);
+            return;
+        }
+
+        // If the folder path is not provided, we skip the test
+        if (_folderPath == '')
+        {
+            DocGlobalHelper::handleWarning(strFmt('Skipping connection test for token type = %1. The SharePoint folder in document library is not provided via parameters.', _accessTokenType), false, funcName(), false);
+            return;
+        }
+
+        // Creating the access token credentials
+        DocSharePointCredentials credentials = DocSharePointCredentials::constructForSPAuthTypeIntegratedWithAccessToken(_accessToken);
+
+        // Testing the connection
+        if (DocSharePointHelperV3::testConnection(_folderPath, _siteUrl, credentials, true, false))
+        {
+            DocGlobalHelper::handleInfo(strFmt('Connection test for token type = %1 was successful.', _accessTokenType));
+        }
+        else
+        {
+            DocGlobalHelper::handleError(strFmt('Connection test for token type = %1 failed.', _accessTokenType), false, funcName(), false);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getOnBehalfOfAccessToken</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Returns the SharePoint OnBehalfOf access token.
+    /// </summary>
+    /// <param name = "_sharePointSiteHost">The SharePoint site host you want access token for.</param>
+    /// <returns>The SharePoint OnBehalfOf access token.</returns>
+    private static str getOnBehalfOfAccessToken(str _sharePointSiteHost)
+    {
+        System.Object[] params;
+        System.Type[] types;
+
+        params = new System.Object[1]();
+        params.Set(0, _sharePointSiteHost);
+
+        types = new System.Type[1]();
+        types.Set(0, params.Get(0).GetType());
+
+        var authenticator = UL.ReflectionHelper::InvokeStaticMethod(SharePointAuthenticatorFactoryTypeName, identifierStr(CreateInteractiveFromCurrentSession), params, types);
+                        
+        // We need to check again if the authenticator is available and if the authentication is available
+        if (authenticator != null && UL.ReflectionHelper::GetProperty(authenticator, identifierStr(AuthenticationAvailable), false))
+        {
+            // Just read the access token from the authenticator method AquireAccessToken
+            return UL.ReflectionHelper::InvokeInstanceMethod(authenticator, identifierStr(AcquireAccessToken));
+        }
+
+        return '';
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getApplicationAccessToken</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Returns the SharePoint D365FO Application access token.
+    /// </summary>
+    /// <param name = "_sharePointSiteHost">The SharePoint site host you want access token for.</param>
+    /// <returns>The SharePoint D365FO Application access token.</returns>
+    private static str getApplicationAccessToken(str _sharePointSiteHost)
+    {
+        System.Object[] params;
+        System.Type[] types;
+
+        params = new System.Object[1]();
+        params.Set(0, _sharePointSiteHost);
+
+        types = new System.Type[1]();
+        types.Set(0, params.Get(0).GetType());
+
+        var authenticator = UL.ReflectionHelper::InvokeStaticMethod(SharePointAuthenticatorFactoryTypeName, identifierStr(CreateNonInteractive), params, types);
+
+        // We need to check again if the authenticator is available and if the authentication is available
+        if (authenticator != null && UL.ReflectionHelper::GetProperty(authenticator, identifierStr(AuthenticationAvailable), false))
+        {
+            HttpExecutor executor = new HttpExecutor();
+            if (executor != null)
+            {
+                // We need to create a dummy request to get the access token from the authenticator
+                // Authenticator sets the access token to the request headers (e.g., Authorization header)
+                // NOTE: The URI created here is not used and it's just a dummy one to create the request
+                IHttpExecutorRequest request = executor.CreateRequest(new System.Uri('https://dummy.com'));
+                            if (request != null)
+                {
+                    params = new System.Object[1]();
+                    params.Set(0, request);
+
+                    types = new System.Type[1]();
+                    types.Set(0, params.Get(0).GetType());
+
+                    // Request the access token
+                    UL.ReflectionHelper::InvokeInstanceMethod(authenticator, identifierStr(AddAuthentication), params, types);
+                    // Read it from the request headers
+                    str authorization = request.Headers.Get('Authorization');
+                    // Remove the 'Bearer ' prefix
+                    return strDel(authorization, 1, strLen('Bearer '));
+                }
+            }
+        }
+
+        return '';
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

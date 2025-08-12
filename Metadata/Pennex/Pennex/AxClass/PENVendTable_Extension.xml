@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENVendTable_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for the <t>VendTable</t> table.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 51696: Duplicate Invoices dated 12/09/2024
+/// </remarks>
+[ExtensionOf(tableStr(VendTable))]
+final class PENVendTable_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>checkInvoice</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validates the invoice ensuring no duplicate invoices exists across legal entities.
+    /// </summary>
+    /// <param name = "_invoiceId">_invoiceId</param>
+    /// <param name = "_transDate">_transDate</param>
+    /// <param name = "_silentMode">_silentMode</param>
+    /// <returns>true/false</returns>
+    boolean checkInvoice(InvoiceId          _invoiceId,
+                         TransDate          _transDate,
+                         boolean            _silentMode)
+    {
+        ReuseVoucher                reuseVoucher;
+        SysDataSharingPolicy        policy;
+        SysDataSharingOrganization  organization;
+        SysDataSharingRule          rule;
+
+        boolean ret = next checkInvoice(_invoiceId, _transDate, _silentMode);
+
+        reuseVoucher = VendParameters::find().CheckInvoice;
+
+        if (ret)
+        {
+            switch (reuseVoucher)
+            {
+                case ReuseVoucher::NoDuplicate :
+                    
+                    while select crosscompany RecId from policy
+                        join RecId, DataSharingCompany from organization
+                            where organization.DataSharingPolicy == policy.RecId
+                                join RecId from rule
+                            where rule.DataSharingPolicy == policy.RecId
+                               && rule.SharedTableName == tableId2Name(this.TableId)
+                    {
+                        changecompany (organization.DataSharingCompany)
+                        {
+                            VendInvoiceJour vendInvoiceJour;
+
+                            select maxof(InvoiceDate), sum(InvoiceAmount) from vendInvoiceJour
+                                where vendInvoiceJour.InvoiceAccount == this.AccountNum
+                                && vendInvoiceJour.InvoiceId == _invoiceId
+                                && vendInvoiceJour.DataAreaId == organization.DataSharingCompany;
+
+                            if (vendInvoiceJour.InvoiceAmount != 0)
+                            {
+                                ret = checkFailed(strFmt("@PEN:ValidateInvoiceNum", _invoiceId, date2StrUsr(vendInvoiceJour.InvoiceDate, DateFlags::FormatAll), organization.DataSharingCompany));
+                            }
+                        }
+                    }
+                    break;
+            }
+        }
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,346 @@
+﻿(: Module-AR :)
+(: Function-Invoice :)
+(: SubFunction-FTInvoice :)
+(: DocClass-X12_810_4030Class :)
+(: DataEngine-Default :)
+declare namespace c = "http://www.w3.org/2001/XMLSchema";
+declare namespace d = "http://www.w3.org/2001/XMLSchema-instance";
+declare namespace s = "http://tempuri.org/SettingsLayout.xsd";
+declare namespace g = "http://tempuri.org/SystemGlobalsLayout.xsd";
+(: declare variable $crossreferences external; :)
+(: declare variable $originaldocs external; :)
+
+declare function local:repeat-string 
+  ( $stringToRepeat as xs:string? ,
+    $count as xs:integer )  as xs:string {
+       
+   string-join((for $i in 1 to $count return $stringToRepeat),
+                        '')
+ } ;
+
+
+declare function local:pad-integer-to-length 
+  ( $integerToPad as xs:anyAtomicType? ,
+    $length as xs:integer )  as xs:string {
+       
+   if ($length < string-length(string($integerToPad)))
+   then error(xs:QName('local:Integer_Longer_Than_Length'))
+   else concat
+         (local:repeat-string(
+            '0',$length - string-length(string($integerToPad))),
+          string($integerToPad))
+ } ;
+
+declare function local:fnDateToEDIString($inDate as xs:date) as xs:string
+{
+  let $yr := local:pad-integer-to-length(fn:year-from-date($inDate),4)
+  let $mn := local:pad-integer-to-length(fn:month-from-date($inDate),2)
+  let $dy := local:pad-integer-to-length(fn:day-from-date($inDate),2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+declare function local:fnAXDateStrToEDIString($inDate as xs:string) as xs:string
+{
+  let $yr := fn:substring($inDate, 1, 4)
+  let $mn := fn:substring($inDate, 6, 2)
+  let $dy := fn:substring($inDate, 9, 2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+
+declare function local:fnElemsForCtt($inElem as element()*) as element()*
+{
+for $CustTran in $inElem
+return 
+<LineQtys>
+	{
+	if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/UMConversionRatio and xs:decimal($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/UMConversionRatio) gt 0.) then
+	<LineQty>
+		{
+		fn:round(xs:decimal($CustTran/Qty) div xs:decimal($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/UMConversionRatio) * 100.0) div 100.0
+		}
+	</LineQty>
+	else
+	(
+	<LineQty>
+		{
+		$CustTran/Qty/text()
+		}
+	</LineQty>
+	)
+	}
+</LineQtys>
+
+};
+
+declare function local:fnElemsForIssNet($inElem as element()*, $rootElem as element()*) as element()*
+{
+for $CustTran in $inElem
+return 
+<LineData>
+	<LineNetWeight>
+		{
+		xs:decimal($CustTran/Qty) * xs:decimal($rootElem/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/NetWeight)
+		}
+	</LineNetWeight>
+</LineData>
+
+};
+
+declare function local:fnElemsForIssTara($inElem as element()*, $rootElem as element()*) as element()*
+{
+for $CustTran in $inElem
+return 
+<LineData>
+	<LineTaraWeight>
+		{
+		xs:decimal($CustTran/Qty) * xs:decimal($rootElem/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/TaraWeight)
+		}
+	</LineTaraWeight>
+</LineData>
+
+};
+
+declare function local:fnElemsForIssGross($inElem as element()*, $rootElem as element()*) as element()*
+{
+for $CustTran in $inElem
+return 
+<LineData>
+	<LineGrossWeight>
+		{
+		xs:decimal($CustTran/Qty) * xs:decimal($rootElem/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/GrossWeight)
+		}
+	</LineGrossWeight>
+</LineData>
+
+};
+
+declare function local:fnElemsForIssXRef($inElem as element()*, $rootElem as element()*) as element()*
+{
+for $CustTran in $inElem
+return 
+<LineData>
+	<LineXRefWeight>
+		{
+		xs:decimal($CustTran/Qty) * xs:decimal($rootElem/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/XRefWeight)
+		}
+	</LineXRefWeight>
+</LineData>
+
+};
+
+
+for $CustInvoiceJour in OutDoc/CustInvoiceTableHeader
+return 
+<X12_810_4030Class>
+<TS_810>
+	<HDR>
+		<ClientCode>
+			{
+			/OutDoc/CustomerXRef/s:ProfileID/text()
+			}
+		</ClientCode>
+		<OrigEDIDocClass>X</OrigEDIDocClass>
+
+		<EDIDocVersion>004030</EDIDocVersion>
+
+		<EDIDocType>810</EDIDocType>
+
+		<ProductionFlag>P</ProductionFlag>
+
+		<ComponentElementSeparater>&gt;</ComponentElementSeparater>
+
+		<ElementSeparater>*</ElementSeparater>
+
+		<LineSeparater>~</LineSeparater>
+
+	</HDR>
+	<BIG>
+	{
+		<Date>
+			{
+			substring(local:fnAXDateStrToEDIString($CustInvoiceJour/InvoiceDate),1,8)
+			}
+		</Date>
+	}
+		<InvoiceNumber>
+			{
+			$CustInvoiceJour/InvoiceId/text()
+			}
+		</InvoiceNumber>
+	</BIG>
+	<REF>
+		<RefIdnQual>IA</RefIdnQual>
+		<RefIdn>
+			{if (/OutDoc/CustomerXRef/s:OutboundSettings[1]/s:InvoiceSettings[1]/s:VendorNumber) then
+				/OutDoc/CustomerXRef/s:OutboundSettings[1]/s:InvoiceSettings[1]/s:VendorNumber/text()
+			else (xs:string("UNKNOWN"))
+			}
+		</RefIdn>
+	</REF>
+	<BaseN1Grp>
+	<N1>
+		<EntityIdrCd>SF</EntityIdrCd>
+		<Name>OUR COMPANY</Name>
+	</N1>
+	</BaseN1Grp>
+	<ITD>
+		<TermsTypCd>08</TermsTypCd>
+		<TermsBasisDateCode>3</TermsBasisDateCode>
+		{
+		 if (/OutDoc/CashDiscAndDates/CashDiscData/DiscPct) then
+		  <TermsDiscPrct>
+			{
+			 /OutDoc/CashDiscAndDates/CashDiscData/DiscPct/text()
+			}
+		  </TermsDiscPrct>
+		  else()
+		}
+		{
+
+			if ($CustInvoiceJour/CashDiscDate) then
+			<TermsDiscDueDate>
+			{
+				substring(local:fnAXDateStrToEDIString($CustInvoiceJour/CashDiscDate),1,8)
+			}
+			</TermsDiscDueDate>
+			else ()
+		}
+		{
+			 if (/OutDoc/CashDiscAndDates/CashDiscData/DiscDays) then
+			  <TermsDiscDaysDue>
+			{
+				/OutDoc/CashDiscAndDates/CashDiscData/DiscDays/text()
+			}
+			  </TermsDiscDaysDue>
+			 else ()
+		}
+		{
+			if ($CustInvoiceJour/DueDate) then
+			<TermsNetDueDate>
+			{
+				substring(local:fnAXDateStrToEDIString($CustInvoiceJour/DueDate),1,8) 
+			}
+			</TermsNetDueDate>
+			else()
+			
+		}
+		{
+			if ($CustInvoiceJour/DueDate) then
+			<TermsNetDays>
+			{
+				fn:days-from-duration(xs:dayTimeDuration(xs:dateTime($CustInvoiceJour/DueDate) - xs:dateTime($CustInvoiceJour/InvoiceDate))) 
+			}
+			</TermsNetDays>
+			else ()
+		}
+		{
+			if (/OutDoc/CashDiscAndDates/CashDiscData/DiscDescr) then
+			<Descr>
+			{
+			/OutDoc/CashDiscAndDates/CashDiscData/DiscDescr/text()
+			}
+			</Descr>
+			else()
+		}
+	</ITD>
+	<DTM>
+		<DateTimeQual>011</DateTimeQual>
+		{
+		 if ($CustInvoiceJour/InvoiceDate) then
+		  <Date>
+			{
+			substring(local:fnAXDateStrToEDIString($CustInvoiceJour/InvoiceDate),1,8) 
+			}
+		  </Date>
+		 else ()
+		}
+	</DTM>
+	{
+	for $CustTran at $LineCount in $CustInvoiceJour/CustInvoiceTrans
+	return 
+	<BaseIT1Grp>
+		<IT1>
+			<AsgndIdn>
+				{
+				xs:decimal($CustTran/LineNumber) cast as xs:int
+				}
+			</AsgndIdn>
+			<QntyInvoiced>
+				{
+				$CustTran/Quantity/text()
+				}
+			</QntyInvoiced>
+			{ if ($CustTran/UnitPrice) then
+			<UnitPrc>
+				{
+				$CustTran/UnitPrice/text()
+				}
+			</UnitPrc>
+			else(
+			<UnitPrc>0</UnitPrc>
+			)
+			}
+			{
+			if (/OutDoc/CustomerXRef/s:OutboundSettings[1]/s:QualifierSettings/s:ExternalItemQualifier) then
+			<ProdSrvcIdQual>
+			{
+				/OutDoc/CustomerXRef/s:OutboundSettings[1]/s:QualifierSettings/s:ExternalItemQualifier/text()
+			}
+			</ProdSrvcIdQual>
+			else ()
+			}
+			{
+			if (/OutDoc/CustomerXRef/s:OutboundSettings[1]/s:QualifierSettings/s:ExternalItemQualifier) then
+			<ProdSrvcId>
+				{
+				$CustTran/ItemId/text()
+				}
+			</ProdSrvcId>
+			else ()
+			}
+		</IT1>
+		<BaseIT1GrpPIDGrp>
+		<PID>
+			<ItmDescrTyp>F</ItmDescrTyp>
+			{
+			 if ($CustTran/Description) then
+			<Descr>
+				{
+				$CustTran/Description/text()
+				}
+			</Descr>
+			else()
+			}
+		</PID>
+		</BaseIT1GrpPIDGrp>
+	</BaseIT1Grp>
+	}
+	<TDS>
+		{
+		if ($CustInvoiceJour/InvoiceAmount) then
+		<Amnt>
+			{
+			$CustInvoiceJour/InvoiceAmount/text()
+			}
+		</Amnt>
+		else ()
+		}
+	</TDS>
+	<BaseISSGrp>
+	<ISS>
+		<NumOfUnitsShpd>
+		{sum($CustInvoiceJour/CustInvoiceTrans/Quantity)}
+		</NumOfUnitsShpd>
+		<UorBforM>EA</UorBforM>
+	</ISS>
+	</BaseISSGrp>
+	<CTT>
+		<NumberOfLineItems>
+		{count($CustInvoiceJour/CustInvoiceTrans)}
+		</NumberOfLineItems>
+	</CTT>
+</TS_810>
+</X12_810_4030Class>

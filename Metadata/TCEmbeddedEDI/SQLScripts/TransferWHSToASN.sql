@@ -1,0 +1,232 @@
+USE [msdb]
+GO
+
+/****** Object:  Job [Accellos_Create_ASN]    Script Date: 1/23/2015 1:44:10 PM ******/
+BEGIN TRANSACTION
+DECLARE @ReturnCode INT
+SELECT @ReturnCode = 0
+/****** Object:  JobCategory [Data Collector]    Script Date: 1/23/2015 1:44:10 PM ******/
+IF NOT EXISTS (SELECT name FROM msdb.dbo.syscategories WHERE name=N'Data Collector' AND category_class=1)
+BEGIN
+EXEC @ReturnCode = msdb.dbo.sp_add_category @class=N'JOB', @type=N'LOCAL', @name=N'Data Collector'
+IF (@@ERROR <> 0 OR @ReturnCode <> 0) GOTO QuitWithRollback
+
+END
+
+DECLARE @jobId BINARY(16)
+EXEC @ReturnCode =  msdb.dbo.sp_add_job @job_name=N'Accellos_Create_ASN', 
+		@enabled=1, 
+		@notify_level_eventlog=0, 
+		@notify_level_email=0, 
+		@notify_level_netsend=0, 
+		@notify_level_page=0, 
+		@delete_level=0, 
+		@description=N'This job creates ASN from shipments that have been Shipped Confirmed in AX 2012 R3 CU8.', 
+		@category_name=N'Data Collector', 
+		@owner_login_name=N'axdbadmin', @job_id = @jobId OUTPUT
+IF (@@ERROR <> 0 OR @ReturnCode <> 0) GOTO QuitWithRollback
+/****** Object:  Step [Select and Insert Data Into TCASNTable and TCASNLine]    Script Date: 1/23/2015 1:44:10 PM ******/
+EXEC @ReturnCode = msdb.dbo.sp_add_jobstep @job_id=@jobId, @step_name=N'Select and Insert Data Into TCASNTable and TCASNLine', 
+		@step_id=1, 
+		@cmdexec_success_code=0, 
+		@on_success_action=3, 
+		@on_success_step_id=0, 
+		@on_fail_action=2, 
+		@on_fail_step_id=0, 
+		@retry_attempts=0, 
+		@retry_interval=0, 
+		@os_run_priority=0, @subsystem=N'TSQL', 
+		@command=N'USE [AxDB]
+GO
+
+INSERT INTO [dbo].[TCASNTABLE]
+           ([SHIPMENTNO]
+           ,[SHIPDATE]
+           ,[SHIPDATETZID]
+           ,[SHIPTO]
+           ,[VENDORNO]
+           ,[CARRIERCODE]
+           ,[CARRIERBL]
+           ,[ROUTINGNUMBER]
+           ,[TRACKINGNUMBER]
+           ,[CUSTOMERACCOUNT]
+           ,[CUSTOMERNAME]
+           ,[DELIVERYMODE]
+           ,[PAYMENTMETHOD]
+           ,[TRAILERNUMBER]
+           ,[NBBOX]
+           ,[NBTRUCKS]
+           ,[PALLETCOUNT]
+           ,[SALESORDERCOUNT]
+           ,[STATUS]
+           ,[PARTNERCODE]
+           ,[TOTALWEIGHT]
+           ,[INVENTTRANSFERID]
+           ,[ASNSTATUS]
+           ,[ASNID]
+           ,[CREATEDDATETIME]
+           ,[CREATEDBY]
+           ,[DATAAREAID]
+           ,[RECVERSION]
+           ,[PARTITION]
+           ,[RECID])
+SELECT DISTINCT SHIPMENT.SHIPMENTID, SHIPCONFIRMUTCDATETIME, '''', /*TCEXTENDEDSALESTABLE.SHIPTOID*/'''','''', SCAC, BILLOFLADINGID,
+PRONUM,'''', ACCOUNTNUM, '''', MODECODE, ''PP'', '''','''' ,/*count(WHSCONTAINERTABLE.CONTAINERID),*/
+''1'',''1'',/*count(distinct WHSWORKLINE.ORDERNUM),*/'''',''6'',TCEXTENDEDSALESTABLE.PROFILEID,
+/*sum(WHSCONTAINERTABLE.WEIGHT)*/''0'','''','''',SHIPMENT.SHIPMENTID, SHIPMENT.MODIFIEDDATETIME, SHIPMENT.MODIFIEDBY, SHIPMENT.DATAAREAID, '''', '''', SHIPMENT.RECID FROM WHSSHIPMENTTABLE AS SHIPMENT
+JOIN WHSCONTAINERTABLE ON SHIPMENT.SHIPMENTID = WHSCONTAINERTABLE.SHIPMENTID
+JOIN WHSCONTAINERLINE ON WHSCONTAINERTABLE.CONTAINERID = WHSCONTAINERLINE.CONTAINERID
+JOIN WHSLOADLINE ON WHSCONTAINERLINE.LOADLINE = WHSLOADLINE.RECID 
+JOIN WHSWORKLINE ON WHSLOADLINE.RECID = WHSWORKLINE.LOADLINEREFRECID 
+JOIN SALESTABLE ON WHSWORKLINE.ORDERNUM = SALESTABLE.SALESID
+JOIN TCEXTENDEDSALESTABLE ON SALESTABLE.RECID = TCEXTENDEDSALESTABLE.REFRECID 
+WHERE NOT EXISTS (SELECT SHIPMENTNUMBER FROM TCSHP_SHIPMENT WHERE TCSHP_SHIPMENT.SHIPMENTNUMBER = SHIPMENT.SHIPMENTID )
+AND SHIPMENT.SHIPCONFIRMUTCDATETIME > 0
+GROUP BY
+SHIPMENT.SHIPMENTID, WHSCONTAINERTABLE.CONTAINERID, SHIPCONFIRMUTCDATETIME, TCEXTENDEDSALESTABLE.SHIPTOID, SCAC, BILLOFLADINGID,
+PRONUM,ACCOUNTNUM, MODECODE, 
+WHSCONTAINERTABLE.WEIGHT, SHIPMENT.MODIFIEDDATETIME, SHIPMENT.MODIFIEDBY, SHIPMENT.DATAAREAID, TCEXTENDEDSALESTABLE.PROFILEID,
+SHIPMENT.RECID
+GO
+
+
+
+
+USE [AxDB]
+GO
+
+INSERT INTO [dbo].[TCASNLINE]
+           ([SHIPMENTNUMber]
+           ,[SONO]
+           ,[BOX]
+           ,[STORE]
+           ,[PONUMBER]
+           ,[PODATE]
+           ,[PODATETZID]
+           ,[PARTNERITEM]
+           ,[ITEM]
+           ,[UPC]
+           ,[QTY]
+           ,[POQTY]
+           ,[INVENTDIMID]
+           ,[MH10LABEL]
+           ,[SSCCCODE]
+           ,[CHECKDIGIT]
+           ,[PARTNERCODE]
+           ,[ISLABELPRINTED]
+           ,[INVENTTRANSID]
+           ,[ASNID]
+           ,[COLOR]
+           ,[PNGNAME]
+           ,[DATAAREAID]
+           ,[RECVERSION]
+           ,[PARTITION]
+           ,[RECID])
+SELECT DISTINCT CONTAINER.SHIPMENTID, WHSWORKLINE.ORDERNUM, CONTAINER.CONTAINERNUM, 
+TCEXTENDEDSALESTABLE.SHIPTOID, SALESTABLE.PURCHORDERFORMNUM,
+SALESTABLE.CREATEDDATETIME, '''', SALESLINE.EXTERNALITEMID, 
+WHSCONTAINERLINE.ITEMID, SALESLINE.BARCODE, WHSCONTAINERLINE.QTY, SALESLINE.SALESQTY,
+WHSCONTAINERLINE.INVENTDIMID, '''', CONTAINER.CONTAINERID,'''', TCEXTENDEDSALESTABLE.PROFILEID, ''1'', 
+SALESLINE.INVENTTRANSID, CONTAINER.SHIPMENTID, '''', '''', CONTAINER.DATAAREAID, '''', '''', WHSCONTAINERLINE.RECID
+FROM WHSCONTAINERTABLE AS CONTAINER
+JOIN WHSCONTAINERLINE ON CONTAINER.CONTAINERID = WHSCONTAINERLINE.CONTAINERID
+JOIN WHSLOADLINE ON WHSCONTAINERLINE.LOADLINE = WHSLOADLINE.RECID
+JOIN WHSSHIPMENTTABLE ON CONTAINER.SHIPMENTID = WHSSHIPMENTTABLE.SHIPMENTID
+JOIN WHSWORKLINE ON WHSWORKLINE.LOADLINEREFRECID = WHSLOADLINE.RECID
+JOIN SALESTABLE ON WHSWORKLINE.ORDERNUM = SALESTABLE.SALESID
+JOIN SALESLINE ON WHSCONTAINERLINE.ITEMID = SALESLINE.ITEMID 
+		AND SALESTABLE.SALESID = SALESLINE.SALESID 
+		and WHSLOADLINE.OrderNum = Salesline.SalesId 
+		and WHSLOADLINE.INVENTTRANSID = SALESLINE.INVENTTRANSID
+JOIN TCEXTENDEDSALESTABLE ON SALESTABLE.RECID = TCEXTENDEDSALESTABLE.REFRECID
+WHERE NOT EXISTS (SELECT SHIPMENTNUMBER FROM TCSHP_SHIPMENT WHERE TCSHP_SHIPMENT.SHIPMENTNUMBER = WHSSHIPMENTTABLE.SHIPMENTID)
+AND WHSSHIPMENTTABLE.SHIPCONFIRMUTCDATETIME > 0
+GO
+', 
+		@database_name=N'AxDB', 
+		@flags=0
+IF (@@ERROR <> 0 OR @ReturnCode <> 0) GOTO QuitWithRollback
+/****** Object:  Step [Update Roll Up Fields in TCASNTable]    Script Date: 1/23/2015 1:44:10 PM ******/
+EXEC @ReturnCode = msdb.dbo.sp_add_jobstep @job_id=@jobId, @step_name=N'Update Roll Up Fields in TCASNTable', 
+		@step_id=2, 
+		@cmdexec_success_code=0, 
+		@on_success_action=3, 
+		@on_success_step_id=0, 
+		@on_fail_action=2, 
+		@on_fail_step_id=0, 
+		@retry_attempts=0, 
+		@retry_interval=0, 
+		@os_run_priority=0, @subsystem=N'TSQL', 
+		@command=N'UPDATE TCASNTABLE SET TCASNTABLE.TOTALWEIGHT = ROLLUPSET.SUMWEIGHT, TCASNTABLE.NBBOX = ROLLUPSET.CONTAINERCOUNT
+FROM TCASNTABLE JOIN (SELECT DISTINCT SHIPMENTNO, sum(WEIGHT)as SUMWEIGHT, count(CONTAINERID) as CONTAINERCOUNT FROM WHSCONTAINERTABLE JOIN TCASNTABLE ON TCASNTABLE.SHIPMENTNO = WHSCONTAINERTABLE.SHIPMENTID GROUP BY TCASNTABLE.SHIPMENTNO) AS ROLLUPSET
+ON TCASNTABLE.SHIPMENTNO = ROLLUPSET.SHIPMENTNO
+
+UPDATE TCASNTABLE SET TCASNTABLE.SHIPTO = FIRSTORDER.SHIPTO FROM TCASNTABLE JOIN (SELECT TCASNTABLE.SHIPMENTNO AS SHIPNUM, TCEXTENDEDSALESTABLE.SHIPTOID AS SHIPTO FROM TCASNTABLE
+JOIN TCASNLINE ON TCASNTABLE.SHIPMENTNO = TCASNLINE.SHIPMENTNUMber
+JOIN SALESTABLE ON TCASNLINE.SONO = SALESTABLE.SALESID
+JOIN TCEXTENDEDSALESTABLE ON SALESTABLE.RECID = TCEXTENDEDSALESTABLE.REFRECID) AS FIRSTORDER ON TCASNTABLE.SHIPMENTNO = FIRSTORDER.SHIPNUM
+
+UPDATE TCASNTABLE SET TCASNTABLE.ROUTINGNUMBER = ROLLUPSET.MASTERTRACKINGNUM
+FROM TCASNTABLE JOIN (SELECT DISTINCT SHIPMENTNO, MASTERTRACKINGNUM FROM WHSCONTAINERTABLE JOIN TCASNTABLE ON TCASNTABLE.SHIPMENTNO = WHSCONTAINERTABLE.SHIPMENTID GROUP BY TCASNTABLE.SHIPMENTNO, WHSCONTAINERTABLE.MASTERTRACKINGNUM) AS ROLLUPSET
+ON TCASNTABLE.SHIPMENTNO = ROLLUPSET.SHIPMENTNO WHERE TCASNTABLE.ROUTINGNUMBER = ''''', 
+		@database_name=N'AxDB', 
+		@flags=0
+IF (@@ERROR <> 0 OR @ReturnCode <> 0) GOTO QuitWithRollback
+/****** Object:  Step [Call Stored Proc To Create ASNs]    Script Date: 1/23/2015 1:44:10 PM ******/
+EXEC @ReturnCode = msdb.dbo.sp_add_jobstep @job_id=@jobId, @step_name=N'Call Stored Proc To Create ASNs', 
+		@step_id=3, 
+		@cmdexec_success_code=0, 
+		@on_success_action=3, 
+		@on_success_step_id=0, 
+		@on_fail_action=2, 
+		@on_fail_step_id=0, 
+		@retry_attempts=0, 
+		@retry_interval=0, 
+		@os_run_priority=0, @subsystem=N'TSQL', 
+		@command=N'DECLARE @ShipmentID NVARCHAR(100)
+DECLARE @DataAreaID NVARCHAR(20)
+
+DECLARE SHIPMENT_CURSOR CURSOR 
+FOR SELECT SHIPMENTNO, DATAAREAID FROM TCASNTABLE
+
+OPEN SHIPMENT_CURSOR 
+FETCH NEXT FROM SHIPMENT_CURSOR 
+INTO @ShipmentID, @DataAreaID
+WHILE @@FETCH_STATUS = 0
+BEGIN
+	EXEC Accellos_Create_Shipment @ShipmentID,@DataAreaID
+	FETCH NEXT FROM SHIPMENT_CURSOR 
+	INTO @ShipmentID, @DataAreaID
+END
+CLOSE SHIPMENT_CURSOR
+DEALLOCATE SHIPMENT_CURSOR', 
+		@database_name=N'AxDB', 
+		@flags=0
+IF (@@ERROR <> 0 OR @ReturnCode <> 0) GOTO QuitWithRollback
+/****** Object:  Step [Delete TCASNTable and TCASNLine Temp Records]    Script Date: 1/23/2015 1:44:10 PM ******/
+EXEC @ReturnCode = msdb.dbo.sp_add_jobstep @job_id=@jobId, @step_name=N'Delete TCASNTable and TCASNLine Temp Records', 
+		@step_id=4, 
+		@cmdexec_success_code=0, 
+		@on_success_action=1, 
+		@on_success_step_id=0, 
+		@on_fail_action=2, 
+		@on_fail_step_id=0, 
+		@retry_attempts=0, 
+		@retry_interval=0, 
+		@os_run_priority=0, @subsystem=N'TSQL', 
+		@command=N'DELETE FROM TCASNTABLE
+DELETE FROM TCASNLINE', 
+		@database_name=N'AxDB', 
+		@flags=0
+IF (@@ERROR <> 0 OR @ReturnCode <> 0) GOTO QuitWithRollback
+EXEC @ReturnCode = msdb.dbo.sp_update_job @job_id = @jobId, @start_step_id = 1
+IF (@@ERROR <> 0 OR @ReturnCode <> 0) GOTO QuitWithRollback
+EXEC @ReturnCode = msdb.dbo.sp_add_jobserver @job_id = @jobId, @server_name = N'(local)'
+IF (@@ERROR <> 0 OR @ReturnCode <> 0) GOTO QuitWithRollback
+COMMIT TRANSACTION
+GOTO EndSave
+QuitWithRollback:
+    IF (@@TRANCOUNT > 0) ROLLBACK TRANSACTION
+EndSave:
+
+GO

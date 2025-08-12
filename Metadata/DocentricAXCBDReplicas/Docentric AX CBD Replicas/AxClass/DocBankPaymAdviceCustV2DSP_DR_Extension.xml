@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocBankPaymAdviceCustV2DSP_DR_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of <c>DocBankPaymAdviceCustV2DSP</c> class.
+/// </summary>
+[ExtensionOf(classStr(DocBankPaymAdviceCustV2DSP))]
+final class DocBankPaymAdviceCustV2DSP_DR_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Replaces all standard placeholders if any is presented.
+    /// </summary>
+    /// <param name = "_reportRunContext">Report run context</param>
+    /// <param name = "_replaceStandardPlaceholders">Should be standard placeholders replaced</param>
+    /// <returns>DocPlaceholderManager instance to enable replacing
+    /// of custom placeholders if the method is overridden</returns>
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders)
+    {
+        if (_reportRunContext.isCbdDataSourceGenMode())
+        {
+            BankPaymAdviceCustV2Tmp bankPaymAdviceCustV2Tmp = this.getReportDataTableContext(tableStr(BankPaymAdviceCustV2Tmp));
+
+            // Copying the header record to buffer
+            buf2Buf(bankPaymAdviceCustV2Tmp, headerTableBuffer);
+            headerTableBuffer.RecId = bankPaymAdviceCustV2Tmp.RecId;
+
+            // Store custom placeholders' values.
+            placeholder_custName = headerTableBuffer.CustName;
+            placeholder_paymAdviceDate = headerTableBuffer.PaymAdviceDate;
+            placeholder_paymRef = headerTableBuffer.PaymentReference;
+            placeholder_paymRefName = headerTableBuffer.PaymRefLabel;
+        }
+
+        DocPlaceholderManager placeholderManager = next overrideReportRunSettings(_reportRunContext, _replaceStandardPlaceholders);
+
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

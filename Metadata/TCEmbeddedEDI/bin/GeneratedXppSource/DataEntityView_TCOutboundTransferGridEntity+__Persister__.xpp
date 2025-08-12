@@ -1,0 +1,528 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.TCOutboundTransferGrid_ID(1)
+    #define.AppServer_ID(2)
+    
+    // Data source buffers
+    TCOutboundTransferGrid m_TCOutboundTransferGrid;
+    TCAppServerList m_AppServer;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('TCOutboundTransferGrid'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('AppServer'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(TCAppServerList _appServer, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_appServer.isFieldSet(fieldnum(TCAppServerList,Name)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _appServer) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, TCOutboundTransferGrid _tCOutboundTransferGrid)
+    {
+        TCAppServerList appServer_ = _entityCtx.getRuntimeContextByName('AppServer').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('AppServer').conflictDetectionInvoked() || appServer_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_tCOutboundTransferGrid.AppServerId != appServer_.RecId)
+            {
+                _tCOutboundTransferGrid.AppServerId = appServer_.RecId;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('TCOutboundTransferGrid').getDatabaseOperation();
+        TCOutboundTransferGridEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(TCOutboundTransferGridEntity, AppServerId)))
+        {
+            if(!this.validateDataSourceFieldInCompanyContext(_entityCtx.getRuntimeContextByName('TCOutboundTransferGrid'), _entityCtx.getRuntimeContextByName('AppServer'), dataSourceDBOperation, 'TCOutboundTransferGrid.AppServerId', _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, AppServerId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [TCOutboundTransferGrid].
+            {
+                // handle datasources which are part of extensions and need to be saved before [AppServer]
+                if(!this.preSaveDataSource(_entityCtx, 'AppServer'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('AppServer');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    TCAppServerList resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        TCAppServerList appServer_ = _dataSourceCtx.getBuffer();
+                        if((appServer_.AppServerGUID) || (appServer_.Name))
+                        {
+                            container dataSourceKeys = ["AppServerGUID", "Name"];
+                            container resolvedRecordValues = [resolvedRecord.AppServerGUID, resolvedRecord.Name];
+                            container dataSourceConflictingValues = [appServer_.AppServerGUID, appServer_.Name];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [AppServer].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [TCOutboundTransferGrid]
+            if(!this.preSaveDataSource(_entityCtx, 'TCOutboundTransferGrid'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCOutboundTransferGrid');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [TCOutboundTransferGrid].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [TCOutboundTransferGrid]
+            if(!this.preSaveDataSource(_entityCtx, 'TCOutboundTransferGrid'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCOutboundTransferGrid');
+            // deletes data source [TCOutboundTransferGrid].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [TCOutboundTransferGrid].
+            {
+                // handle datasources which are part of extensions and need to be saved before [AppServer]
+                if(!this.preSaveDataSource(_entityCtx, 'AppServer'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('AppServer');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [AppServer].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCOutboundTransferGrid _tCOutboundTransferGrid, TCOutboundTransferGridEntity _tCOutboundTransferGridEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, AppServerId), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, AppServerId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, SystemID), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, SystemID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, CompanyID), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, CompanyID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, CustomerID), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, CustomerID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, XRefLevel), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, XRefLevel), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, DocumentNamespace), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, DocumentNamespace), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, OutputFolder), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, OutputFolder), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, FileSpec), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, FileSpec), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, MailboxID), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, MailboxID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, TCModule), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, TCModule), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _tCOutboundTransferGrid, _tCOutboundTransferGridEntity);
+        _tCOutboundTransferGrid.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _appServer, TCOutboundTransferGridEntity _tCOutboundTransferGridEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, AppServer_Name), _appServer, fieldnum(TCAppServerList, Name), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _appServer, _tCOutboundTransferGridEntity);
+        _appServer.trackFieldExternallySet(false);
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCOutboundTransferGrid_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #AppServer_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCOutboundTransferGrid _tCOutboundTransferGrid, TCOutboundTransferGridEntity _tCOutboundTransferGridEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, AppServerId), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, AppServerId), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, SystemID), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, SystemID), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, CompanyID), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, CompanyID), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, CustomerID), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, CustomerID), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, XRefLevel), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, XRefLevel), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, DocumentNamespace), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, DocumentNamespace), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, OutputFolder), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, OutputFolder), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, FileSpec), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, FileSpec), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, MailboxID), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, MailboxID), false);
+        this.mapDataSourceFieldToEntityField(_tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, TCModule), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, TCModule), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _tCOutboundTransferGrid, _tCOutboundTransferGridEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCOutboundTransferGridEntity.fromViewDataSource(_dataSourceCtx.id(), _tCOutboundTransferGrid);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _appServer, TCOutboundTransferGridEntity _tCOutboundTransferGridEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_appServer, fieldnum(TCAppServerList, Name), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, AppServer_Name), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _appServer, _tCOutboundTransferGridEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCOutboundTransferGridEntity.fromViewDataSource(_dataSourceCtx.id(), _appServer);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCOutboundTransferGrid_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #AppServer_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCOutboundTransferGrid_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #AppServer_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(TCOutboundTransferGridEntity _tCOutboundTransferGridEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCOutboundTransferGridEntity.isFieldSet(fieldnum(TCOutboundTransferGridEntity, AppServerId)))
+        {
+            return true;
+        }
+        if(_tCOutboundTransferGridEntity.isFieldSet(fieldnum(TCOutboundTransferGridEntity, SystemID)))
+        {
+            return true;
+        }
+        if(_tCOutboundTransferGridEntity.isFieldSet(fieldnum(TCOutboundTransferGridEntity, CompanyID)))
+        {
+            return true;
+        }
+        if(_tCOutboundTransferGridEntity.isFieldSet(fieldnum(TCOutboundTransferGridEntity, CustomerID)))
+        {
+            return true;
+        }
+        if(_tCOutboundTransferGridEntity.isFieldSet(fieldnum(TCOutboundTransferGridEntity, XRefLevel)))
+        {
+            return true;
+        }
+        if(_tCOutboundTransferGridEntity.isFieldSet(fieldnum(TCOutboundTransferGridEntity, DocumentNamespace)))
+        {
+            return true;
+        }
+        if(_tCOutboundTransferGridEntity.isFieldSet(fieldnum(TCOutboundTransferGridEntity, OutputFolder)))
+        {
+            return true;
+        }
+        if(_tCOutboundTransferGridEntity.isFieldSet(fieldnum(TCOutboundTransferGridEntity, FileSpec)))
+        {
+            return true;
+        }
+        if(_tCOutboundTransferGridEntity.isFieldSet(fieldnum(TCOutboundTransferGridEntity, MailboxID)))
+        {
+            return true;
+        }
+        if(_tCOutboundTransferGridEntity.isFieldSet(fieldnum(TCOutboundTransferGridEntity, TCModule)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCOutboundTransferGridEntity, 'TCOutboundTransferGrid', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(TCOutboundTransferGridEntity _tCOutboundTransferGridEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCOutboundTransferGridEntity.isFieldSet(fieldnum(TCOutboundTransferGridEntity, AppServer_Name)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCOutboundTransferGridEntity, 'AppServer', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCOutboundTransferGrid_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #AppServer_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, TCOutboundTransferGridEntity _tCOutboundTransferGridEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCOutboundTransferGrid _tCOutboundTransferGrid)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, SystemID), 'TCOutboundTransferGridEntity.SystemID', _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, SystemID), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, CompanyID), 'TCOutboundTransferGridEntity.CompanyID', _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, CompanyID), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, CustomerID), 'TCOutboundTransferGridEntity.CustomerID', _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, CustomerID), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, XRefLevel), 'TCOutboundTransferGridEntity.XRefLevel', _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, XRefLevel), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, DocumentNamespace), 'TCOutboundTransferGridEntity.DocumentNamespace', _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, DocumentNamespace), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, OutputFolder), 'TCOutboundTransferGridEntity.OutputFolder', _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, OutputFolder), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, FileSpec), 'TCOutboundTransferGridEntity.FileSpec', _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, FileSpec), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, MailboxID), 'TCOutboundTransferGridEntity.MailboxID', _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, MailboxID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _tCOutboundTransferGridEntity, fieldnum(TCOutboundTransferGridEntity, TCModule), 'TCOutboundTransferGridEntity.TCModule', _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, TCModule), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _tCOutboundTransferGridEntity, _dataSourceCtx, _tCOutboundTransferGrid) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCOutboundTransferGrid_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCOutboundTransferGrid _tCOutboundTransferGrid, TCOutboundTransferGrid _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, AppServerId), _matchingRecord, fieldnum(TCOutboundTransferGrid, AppServerId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, SystemID), _matchingRecord, fieldnum(TCOutboundTransferGrid, SystemID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, CompanyID), _matchingRecord, fieldnum(TCOutboundTransferGrid, CompanyID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, CustomerID), _matchingRecord, fieldnum(TCOutboundTransferGrid, CustomerID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, XRefLevel), _matchingRecord, fieldnum(TCOutboundTransferGrid, XRefLevel), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, DocumentNamespace), _matchingRecord, fieldnum(TCOutboundTransferGrid, DocumentNamespace), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, OutputFolder), _matchingRecord, fieldnum(TCOutboundTransferGrid, OutputFolder), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, FileSpec), _matchingRecord, fieldnum(TCOutboundTransferGrid, FileSpec), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, MailboxID), _matchingRecord, fieldnum(TCOutboundTransferGrid, MailboxID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCOutboundTransferGrid, fieldnum(TCOutboundTransferGrid, TCModule), _matchingRecord, fieldnum(TCOutboundTransferGrid, TCModule), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCOutboundTransferGridEntity), _tCOutboundTransferGrid, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _appServer, TCAppServerList _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _appServer, fieldnum(TCAppServerList, Name), _matchingRecord, fieldnum(TCAppServerList, Name), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCOutboundTransferGridEntity), _appServer, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCOutboundTransferGrid_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #AppServer_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #AppServer_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS2(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'TCOutboundTransferGrid', m_TCOutboundTransferGrid, this.getDataSourceId('TCOutboundTransferGrid'), this.getDataSourceRuntimeId('TCOutboundTransferGrid'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'AppServer', m_AppServer, this.getDataSourceId('AppServer'), this.getDataSourceRuntimeId('AppServer'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS2(TCAppServerList _originalRecord, TCAppServerList _updatedRecord)
+    {
+        if (_originalRecord.Name != _updatedRecord.Name)
+        {
+            return true;
+        }
+        return false;
+    }
+    private TCOutboundTransferGrid LookForUniqueKeyMatch_DS1(TCOutboundTransferGridEntity _tCOutboundTransferGridEntity, TCOutboundTransferGrid _tCOutboundTransferGrid)
+    {
+        TCOutboundTransferGrid tCOutboundTransferGrid_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                tCOutboundTransferGrid_
+        where
+            tCOutboundTransferGrid_.DocumentNamespace == _tCOutboundTransferGrid.DocumentNamespace && tCOutboundTransferGrid_.CustomerID == _tCOutboundTransferGrid.CustomerID && tCOutboundTransferGrid_.TCModule == _tCOutboundTransferGrid.TCModule && tCOutboundTransferGrid_.CompanyID == _tCOutboundTransferGrid.CompanyID && tCOutboundTransferGrid_.XRefLevel == _tCOutboundTransferGrid.XRefLevel && tCOutboundTransferGrid_.AppServerId == _tCOutboundTransferGrid.AppServerId && tCOutboundTransferGrid_.SystemID == _tCOutboundTransferGrid.SystemID
+        ;
+        
+        if (tCOutboundTransferGrid_)
+        {
+            return tCOutboundTransferGrid_;
+        }
+        
+        select
+            forUpdate
+            firstOnly
+                tCOutboundTransferGrid_
+        where
+            tCOutboundTransferGrid_.MailboxID == _tCOutboundTransferGrid.MailboxID && tCOutboundTransferGrid_.AppServerId == _tCOutboundTransferGrid.AppServerId
+        ;
+        
+        if (tCOutboundTransferGrid_)
+        {
+            return tCOutboundTransferGrid_;
+        }
+        
+        select
+            forUpdate
+            firstOnly
+                tCOutboundTransferGrid_
+        where
+            tCOutboundTransferGrid_.DocumentNamespace == _tCOutboundTransferGrid.DocumentNamespace && tCOutboundTransferGrid_.CustomerID == _tCOutboundTransferGrid.CustomerID && tCOutboundTransferGrid_.TCModule == _tCOutboundTransferGrid.TCModule && tCOutboundTransferGrid_.CompanyID == _tCOutboundTransferGrid.CompanyID && tCOutboundTransferGrid_.AppServerId == _tCOutboundTransferGrid.AppServerId && tCOutboundTransferGrid_.SystemID == _tCOutboundTransferGrid.SystemID
+        ;
+        
+        if (tCOutboundTransferGrid_)
+        {
+            return tCOutboundTransferGrid_;
+        }
+        
+        select
+            forUpdate
+            firstOnly
+                tCOutboundTransferGrid_
+        where
+            tCOutboundTransferGrid_.SystemID == _tCOutboundTransferGrid.SystemID && tCOutboundTransferGrid_.AppServerId == _tCOutboundTransferGrid.AppServerId && tCOutboundTransferGrid_.CompanyID == _tCOutboundTransferGrid.CompanyID && tCOutboundTransferGrid_.TCModule == _tCOutboundTransferGrid.TCModule && tCOutboundTransferGrid_.CustomerID == _tCOutboundTransferGrid.CustomerID && tCOutboundTransferGrid_.DocumentNamespace == _tCOutboundTransferGrid.DocumentNamespace
+        ;
+        
+        if (tCOutboundTransferGrid_)
+        {
+            return tCOutboundTransferGrid_;
+        }
+        
+        return tCOutboundTransferGrid_;
+    }
+    private TCAppServerList LookForUniqueKeyMatch_DS2(TCOutboundTransferGridEntity _tCOutboundTransferGridEntity, TCAppServerList _appServer)
+    {
+        TCAppServerList tCAppServerList_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        tCAppServerList_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                Name, RecId
+            from
+                tCAppServerList_
+        where
+            tCAppServerList_.Name == _appServer.Name
+        ;
+        
+        if (tCAppServerList_)
+        {
+            return tCAppServerList_;
+        }
+        
+        return tCAppServerList_;
+    }
+
+}
+

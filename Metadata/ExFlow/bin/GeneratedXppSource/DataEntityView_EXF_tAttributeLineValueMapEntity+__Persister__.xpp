@@ -1,0 +1,479 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.EXF_tAttributeLineValueMap_ID(1)
+    #define.EXF_tColumn_ID(2)
+    
+    // Data source buffers
+    EXF_tAttributeLineValueMap m_EXF_tAttributeLineValueMap;
+    EXF_tColumn m_EXF_tColumn;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('EXF_tAttributeLineValueMap'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('EXF_tColumn'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(EXF_tColumn _eXF_tColumn, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_eXF_tColumn.isFieldSet(fieldnum(EXF_tColumn,Code)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _eXF_tColumn) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, EXF_tAttributeLineValueMap _eXF_tAttributeLineValueMap)
+    {
+        EXF_tColumn eXF_tColumn_ = _entityCtx.getRuntimeContextByName('EXF_tColumn').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('EXF_tColumn').conflictDetectionInvoked() || eXF_tColumn_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_eXF_tAttributeLineValueMap.ColumnRecId != eXF_tColumn_.RecId)
+            {
+                _eXF_tAttributeLineValueMap.ColumnRecId = eXF_tColumn_.RecId;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('EXF_tAttributeLineValueMap').getDatabaseOperation();
+        EXF_tAttributeLineValueMapEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(EXF_tAttributeLineValueMapEntity, ColumnRecId)))
+        {
+            if(!this.validateDataSourceField(dataSourceDBOperation, 'EXF_tAttributeLineValueMap.ColumnRecId', _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, ColumnRecId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [EXF_tAttributeLineValueMap].
+            {
+                // handle datasources which are part of extensions and need to be saved before [EXF_tColumn]
+                if(!this.preSaveDataSource(_entityCtx, 'EXF_tColumn'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tColumn');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    EXF_tColumn resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        EXF_tColumn eXF_tColumn_ = _dataSourceCtx.getBuffer();
+                        if((eXF_tColumn_.Code))
+                        {
+                            container dataSourceKeys = ["Code"];
+                            container resolvedRecordValues = [resolvedRecord.Code];
+                            container dataSourceConflictingValues = [eXF_tColumn_.Code];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [EXF_tColumn].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [EXF_tAttributeLineValueMap]
+            if(!this.preSaveDataSource(_entityCtx, 'EXF_tAttributeLineValueMap'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tAttributeLineValueMap');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [EXF_tAttributeLineValueMap].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [EXF_tAttributeLineValueMap]
+            if(!this.preSaveDataSource(_entityCtx, 'EXF_tAttributeLineValueMap'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tAttributeLineValueMap');
+            // deletes data source [EXF_tAttributeLineValueMap].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [EXF_tAttributeLineValueMap].
+            {
+                // handle datasources which are part of extensions and need to be saved before [EXF_tColumn]
+                if(!this.preSaveDataSource(_entityCtx, 'EXF_tColumn'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tColumn');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [EXF_tColumn].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tAttributeLineValueMap _eXF_tAttributeLineValueMap, EXF_tAttributeLineValueMapEntity _eXF_tAttributeLineValueMapEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, VendAccountCode), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, VendAccountCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, VendAccountRelation), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, VendAccountRelation), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, ReferenceText), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, ReferenceText), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, AttributeKey), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, AttributeKey), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, ColumnRecId), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, ColumnRecId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, StringValueFrom), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, StringValueFrom), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, StringValueTo), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, StringValueTo), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, FromValueSetup), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, FromValueSetup), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _eXF_tAttributeLineValueMap, _eXF_tAttributeLineValueMapEntity);
+        _eXF_tAttributeLineValueMap.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tColumn _eXF_tColumn, EXF_tAttributeLineValueMapEntity _eXF_tAttributeLineValueMapEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, ColumnCode), _eXF_tColumn, fieldnum(EXF_tColumn, Code), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _eXF_tColumn, _eXF_tAttributeLineValueMapEntity);
+        _eXF_tColumn.trackFieldExternallySet(false);
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tAttributeLineValueMap_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #EXF_tColumn_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tAttributeLineValueMap _eXF_tAttributeLineValueMap, EXF_tAttributeLineValueMapEntity _eXF_tAttributeLineValueMapEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, VendAccountCode), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, VendAccountCode), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, VendAccountRelation), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, VendAccountRelation), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, ReferenceText), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, ReferenceText), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, AttributeKey), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, AttributeKey), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, ColumnRecId), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, ColumnRecId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, StringValueFrom), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, StringValueFrom), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, StringValueTo), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, StringValueTo), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, FromValueSetup), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, FromValueSetup), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _eXF_tAttributeLineValueMap, _eXF_tAttributeLineValueMapEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _eXF_tAttributeLineValueMapEntity.fromViewDataSource(_dataSourceCtx.id(), _eXF_tAttributeLineValueMap);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tColumn _eXF_tColumn, EXF_tAttributeLineValueMapEntity _eXF_tAttributeLineValueMapEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_eXF_tColumn, fieldnum(EXF_tColumn, Code), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, ColumnCode), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _eXF_tColumn, _eXF_tAttributeLineValueMapEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _eXF_tAttributeLineValueMapEntity.fromViewDataSource(_dataSourceCtx.id(), _eXF_tColumn);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tAttributeLineValueMap_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #EXF_tColumn_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tAttributeLineValueMap_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #EXF_tColumn_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(EXF_tAttributeLineValueMapEntity _eXF_tAttributeLineValueMapEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_eXF_tAttributeLineValueMapEntity.isFieldSet(fieldnum(EXF_tAttributeLineValueMapEntity, VendAccountCode)))
+        {
+            return true;
+        }
+        if(_eXF_tAttributeLineValueMapEntity.isFieldSet(fieldnum(EXF_tAttributeLineValueMapEntity, VendAccountRelation)))
+        {
+            return true;
+        }
+        if(_eXF_tAttributeLineValueMapEntity.isFieldSet(fieldnum(EXF_tAttributeLineValueMapEntity, ReferenceText)))
+        {
+            return true;
+        }
+        if(_eXF_tAttributeLineValueMapEntity.isFieldSet(fieldnum(EXF_tAttributeLineValueMapEntity, AttributeKey)))
+        {
+            return true;
+        }
+        if(_eXF_tAttributeLineValueMapEntity.isFieldSet(fieldnum(EXF_tAttributeLineValueMapEntity, ColumnRecId)))
+        {
+            return true;
+        }
+        if(_eXF_tAttributeLineValueMapEntity.isFieldSet(fieldnum(EXF_tAttributeLineValueMapEntity, StringValueFrom)))
+        {
+            return true;
+        }
+        if(_eXF_tAttributeLineValueMapEntity.isFieldSet(fieldnum(EXF_tAttributeLineValueMapEntity, StringValueTo)))
+        {
+            return true;
+        }
+        if(_eXF_tAttributeLineValueMapEntity.isFieldSet(fieldnum(EXF_tAttributeLineValueMapEntity, FromValueSetup)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_eXF_tAttributeLineValueMapEntity, 'EXF_tAttributeLineValueMap', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(EXF_tAttributeLineValueMapEntity _eXF_tAttributeLineValueMapEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_eXF_tAttributeLineValueMapEntity.isFieldSet(fieldnum(EXF_tAttributeLineValueMapEntity, ColumnCode)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_eXF_tAttributeLineValueMapEntity, 'EXF_tColumn', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tAttributeLineValueMap_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #EXF_tColumn_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, EXF_tAttributeLineValueMapEntity _eXF_tAttributeLineValueMapEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tAttributeLineValueMap _eXF_tAttributeLineValueMap)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, VendAccountCode), 'EXF_tAttributeLineValueMapEntity.VendAccountCode', _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, VendAccountCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, VendAccountRelation), 'EXF_tAttributeLineValueMapEntity.VendAccountRelation', _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, VendAccountRelation), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, ReferenceText), 'EXF_tAttributeLineValueMapEntity.ReferenceText', _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, ReferenceText), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, AttributeKey), 'EXF_tAttributeLineValueMapEntity.AttributeKey', _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, AttributeKey), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, StringValueFrom), 'EXF_tAttributeLineValueMapEntity.StringValueFrom', _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, StringValueFrom), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, StringValueTo), 'EXF_tAttributeLineValueMapEntity.StringValueTo', _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, StringValueTo), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tAttributeLineValueMapEntity, fieldnum(EXF_tAttributeLineValueMapEntity, FromValueSetup), 'EXF_tAttributeLineValueMapEntity.FromValueSetup', _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, FromValueSetup), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _eXF_tAttributeLineValueMapEntity, _dataSourceCtx, _eXF_tAttributeLineValueMap) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tAttributeLineValueMap_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tAttributeLineValueMap _eXF_tAttributeLineValueMap, EXF_tAttributeLineValueMap _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, VendAccountCode), _matchingRecord, fieldnum(EXF_tAttributeLineValueMap, VendAccountCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, VendAccountRelation), _matchingRecord, fieldnum(EXF_tAttributeLineValueMap, VendAccountRelation), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, ReferenceText), _matchingRecord, fieldnum(EXF_tAttributeLineValueMap, ReferenceText), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, AttributeKey), _matchingRecord, fieldnum(EXF_tAttributeLineValueMap, AttributeKey), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, ColumnRecId), _matchingRecord, fieldnum(EXF_tAttributeLineValueMap, ColumnRecId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, StringValueFrom), _matchingRecord, fieldnum(EXF_tAttributeLineValueMap, StringValueFrom), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, StringValueTo), _matchingRecord, fieldnum(EXF_tAttributeLineValueMap, StringValueTo), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAttributeLineValueMap, fieldnum(EXF_tAttributeLineValueMap, FromValueSetup), _matchingRecord, fieldnum(EXF_tAttributeLineValueMap, FromValueSetup), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(EXF_tAttributeLineValueMapEntity), _eXF_tAttributeLineValueMap, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tColumn _eXF_tColumn, EXF_tColumn _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tColumn, fieldnum(EXF_tColumn, Code), _matchingRecord, fieldnum(EXF_tColumn, Code), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(EXF_tAttributeLineValueMapEntity), _eXF_tColumn, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tAttributeLineValueMap_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #EXF_tColumn_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+        // Ensure that the entity configuration key is enabled
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('DMF')))
+        {
+            // Entity configuration key is disabled
+            throw error(strfmt("@ApplicationPlatform:DataEntityConfigKeyDisabled",'DMF'));
+        }
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #EXF_tColumn_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS2(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'EXF_tAttributeLineValueMap', m_EXF_tAttributeLineValueMap, this.getDataSourceId('EXF_tAttributeLineValueMap'), this.getDataSourceRuntimeId('EXF_tAttributeLineValueMap'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'EXF_tColumn', m_EXF_tColumn, this.getDataSourceId('EXF_tColumn'), this.getDataSourceRuntimeId('EXF_tColumn'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS2(EXF_tColumn _originalRecord, EXF_tColumn _updatedRecord)
+    {
+        if (_originalRecord.Code != _updatedRecord.Code)
+        {
+            return true;
+        }
+        return false;
+    }
+    private EXF_tAttributeLineValueMap LookForUniqueKeyMatch_DS1(EXF_tAttributeLineValueMapEntity _eXF_tAttributeLineValueMapEntity, EXF_tAttributeLineValueMap _eXF_tAttributeLineValueMap)
+    {
+        EXF_tAttributeLineValueMap eXF_tAttributeLineValueMap_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                eXF_tAttributeLineValueMap_
+        where
+            eXF_tAttributeLineValueMap_.VendAccountCode == _eXF_tAttributeLineValueMap.VendAccountCode && eXF_tAttributeLineValueMap_.VendAccountRelation == _eXF_tAttributeLineValueMap.VendAccountRelation && eXF_tAttributeLineValueMap_.ReferenceText == _eXF_tAttributeLineValueMap.ReferenceText && eXF_tAttributeLineValueMap_.AttributeKey == _eXF_tAttributeLineValueMap.AttributeKey && eXF_tAttributeLineValueMap_.ColumnRecId == _eXF_tAttributeLineValueMap.ColumnRecId && eXF_tAttributeLineValueMap_.PassThrough == _eXF_tAttributeLineValueMap.PassThrough && eXF_tAttributeLineValueMap_.StringValueFrom == _eXF_tAttributeLineValueMap.StringValueFrom && eXF_tAttributeLineValueMap_.FromValueSetup == _eXF_tAttributeLineValueMap.FromValueSetup
+        ;
+        
+        if (eXF_tAttributeLineValueMap_)
+        {
+            return eXF_tAttributeLineValueMap_;
+        }
+        
+        return eXF_tAttributeLineValueMap_;
+    }
+    private EXF_tColumn LookForUniqueKeyMatch_DS2(EXF_tAttributeLineValueMapEntity _eXF_tAttributeLineValueMapEntity, EXF_tColumn _eXF_tColumn)
+    {
+        EXF_tColumn eXF_tColumn_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        eXF_tColumn_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                Code, RecId
+            from
+                eXF_tColumn_
+        where
+            eXF_tColumn_.Code == _eXF_tColumn.Code
+        ;
+        
+        if (eXF_tColumn_)
+        {
+            return eXF_tColumn_;
+        }
+        
+        return eXF_tColumn_;
+    }
+
+}
+

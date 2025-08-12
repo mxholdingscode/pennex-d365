@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAEngChgReleasedProductVersionDbt_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of table EngChgReleasedProductVersion
+/// </summary>
+[ExtensionOf(tableStr(EngChgReleasedProductVersion))]
+public final class AVAEngChgReleasedProductVersionDbt_Extension
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>insert</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Inserts a record in <c>EngChgReleasedProductVersion</c> table.
+    /// </summary>
+    public void insert()
+    {
+        #OCCRetryCount
+        #define.Insert('Insert')
+        try
+        {
+            next insert();
+
+            ttsbegin;
+            if (BusinessEventsConfigurationReader::isBusinessEventEnabled(classStr(AVAItemBusinessEvent)))
+            {
+                EngChgProductVersion engChgProductVersion;
+
+                engChgProductVersion =  EngChgProductVersion::find(this.EngineeringProductVersion);
+
+                AVAWhsItemBusinessEventHelper::callBusinessEventsVersion(engChgProductVersion, #Insert);
+            }
+            ttscommit;
+        }
+        catch (Exception::Deadlock)
+        {
+            if (xSession::currentRetryCount() >= #RetryNum)
+            {
+                throw Exception::Deadlock;
+            }
+            else
+            {
+                retry;
+            }
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch (Exception::DuplicateKeyException)
+        {
+            error("@AVAExtensions:ADuplicateKepErrorFound");
+            ttsabort;
+        }
+        catch (Exception::Error)
+        {
+            ttsabort;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>update</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the record in <c>WHSInventTable</c> table.
+    /// </summary>
+    public void update()
+    {
+        #OCCRetryCount
+        #define.Update('Update')
+
+        EngChgReleasedProductVersion engChgReleasedProductVersionLocOrig;
+
+
+        select firstonly engChgReleasedProductVersionLocOrig
+            where engChgReleasedProductVersionLocOrig.ItemId == this.ItemId;
+
+
+        next update();
+
+        try
+        {
+            ttsbegin;
+            if (BusinessEventsConfigurationReader::isBusinessEventEnabled(classStr(AVAItemBusinessEvent)))
+            {
+                if (this.RecVersion != engChgReleasedProductVersionLocOrig.RecVersion)
+                {
+                    EngChgProductVersion engChgProductVersion;
+
+                    engChgProductVersion =  EngChgProductVersion::find(this.EngineeringProductVersion);
+
+                    AVAWhsItemBusinessEventHelper::callBusinessEventsVersion(engChgProductVersion, #Update);
+                }
+            }
+            ttscommit;
+        }
+        catch (Exception::Deadlock)
+        {
+            if (xSession::currentRetryCount() >= #RetryNum)
+            {
+                throw Exception::Deadlock;
+            }
+            else
+            {
+                retry;
+            }
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch (Exception::DuplicateKeyException)
+        {
+            error("@AVAExtensions:ADuplicateKepErrorFound");
+            ttsabort;
+        }
+        catch (Exception::Error)
+        {
+            ttsabort;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>delete</Name>
+				<Source><![CDATA[
+    public void delete()
+    {
+        #OCCRetryCount
+        #define.Delete('Delete')
+
+        try
+        {
+            ttsbegin;
+            if (BusinessEventsConfigurationReader::isBusinessEventEnabled(classStr(AVAItemBusinessEvent)))
+            {
+                EngChgProductVersion engChgProductVersion;
+
+                engChgProductVersion =  EngChgProductVersion::find(this.EngineeringProductVersion);
+
+                AVAWhsItemBusinessEventHelper::callBusinessEventsVersion(engChgProductVersion, #Delete);
+            }
+           
+            next delete();
+
+            ttscommit;
+        }
+        catch (Exception::Deadlock)
+        {
+            if (xSession::currentRetryCount() >= #RetryNum)
+            {
+                throw Exception::Deadlock;
+            }
+            else
+            {
+                retry;
+            }
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch (Exception::DuplicateKeyException)
+        {
+            error("@AVAExtensions:ADuplicateKepErrorFound");
+            ttsabort;
+        }
+        catch (Exception::Error)
+        {
+            ttsabort;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

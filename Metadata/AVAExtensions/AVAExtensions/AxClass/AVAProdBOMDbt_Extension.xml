@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAProdBOMDbt_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class ProdBOM
+/// </summary>
+[ExtensionOf(tableStr(ProdBOM))]
+final class AVAProdBOMDbt_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>initFromBOM</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initialize from BOM 
+    /// </summary>
+    /// <param name = "_bom">_bom</param>
+    public void initFromBOM(BOM _bom)  
+    {
+        next initFromBOM(_bom);
+
+        this.AVAIsScrapItem = _bom.AVAIsScrapItem;
+        this.AVAScrapWeight = _bom.AVAScrapWeight;
+
+        if (this.ProdId && this.prodTable().ProdStatus == ProdStatus::Created)
+        {
+            this.AVAPickToleranceCalcMethod = _bom.AVAPickToleranceCalcMethod;
+            this.AVAPercent                 = _bom.AVAPercent;
+            this.AVAQty                     = _bom.AVAQty;
+            this.AVAUsePickTolerance        = _bom.AVAUsePickTolerance;
+            this.AVAUsePickedTolerance      = _bom.AVAUsedPickTolerance;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initFromReqTrans</Name>
+				<Source><![CDATA[
+    public void initFromReqTrans(
+        ReqTrans        _reqTrans,
+        ReqPlanData     _reqPlanData)
+    {
+        BOM bom =  BOM::findRecId(_reqTrans.BOMRefRecId);
+        Qty calculatedQty;
+
+        next initFromReqTrans(_reqTrans, _reqPlanData);
+
+        if (bom)
+        {
+            this.AVAPickToleranceCalcMethod = bom.AVAPickToleranceCalcMethod;
+            this.AVAPercent                 = bom.AVAPercent;
+            this.AVAQty                     = bom.AVAQty;
+            this.AVAUsePickTolerance        = bom.AVAUsePickTolerance;
+            this.AVAUsePickedTolerance      = bom.AVAUsedPickTolerance;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initFromProdTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Init from Production table 
+    /// </summary>
+    /// <param name = "_prodTable">_prodTable</param>
+    public void initFromProdTable(ProdTable _prodTable)
+    {
+        next  initFromProdTable(_prodTable) ;
+
+        if (_prodTable.ProdStatus == ProdStatus::Created)
+        {
+            this.AVAPickToleranceCalcMethod = _prodTable.AVAOverProductionCalcMethod;
+            this.AVAPercent                 = _prodTable.AVAPercent;
+            this.AVAQty                     = _prodTable.AVAQty;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>hasSetupChanged</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Indicates whether any of the basic setup fields have been changed.
+    /// </summary>
+    /// <returns>
+    /// true if any of the basic setup fields have been changed; otherwise, false .
+    /// </returns>
+    public boolean hasSetupChanged()
+    {
+        boolean ret = next hasSetupChanged();
+
+        ret = (this.Formula                != this.orig().Formula               ||
+                this.bomQty                 != this.orig().bomQty               ||
+                this.bomQtySerie            != this.orig().bomQtySerie          ||
+                this.UnitId                 != this.orig().UnitId               ||
+                this.bomConsump             != this.orig().bomConsump           ||
+                this.ProdFlushingPrincip    != this.orig().ProdFlushingPrincip  ||
+                this.ScrapConst             != this.orig().ScrapConst           ||
+                this.ScrapVar               != this.orig().ScrapVar             ||
+                this.RoundUp                != this.orig().RoundUp              ||
+                this.RoundUpQty             != this.orig().RoundUpQty           ||
+                this.Height                 != this.orig().Height               ||
+                this.Width                  != this.orig().Width                ||
+                this.Depth                  != this.orig().Depth                ||
+                this.Density                != this.orig().Density              ||
+                this.Constant               != this.orig().Constant             ||
+                this.PdsCWQty            != this.orig().PdsCWQty                ||
+                !InventDim::isInventDimEqualProductDim(EcoResProductDimGroupSetup::newItemId(this.ItemId),
+                                                       this.inventDim(),
+                                                       this.orig().inventDim())                     ||
+                this.AVAOverridePickToleranceMethod != this.orig().AVAOverridePickToleranceMethod   ||
+                this.AVAUsePickTolerance            != this.orig().AVAUsePickTolerance              ||
+                this.AVAPickToleranceCalcMethod     != this.orig().AVAPickToleranceCalcMethod       ||
+                this.AVAUsePickedTolerance          != this.orig().AVAUsePickedTolerance            ||
+                this.AVAQty                         != this.orig().AVAQty                           ||
+                this.AVAPercent                     != this.orig().AVAPercent                       )    ;
+
+       return ret;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

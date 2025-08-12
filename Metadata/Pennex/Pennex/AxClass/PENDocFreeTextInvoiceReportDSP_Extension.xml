@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENDocFreeTextInvoiceReportDSP_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for the <c>DocFreeTextInvoiceReportDSP</c> class.
+/// </summary>
+/// <remarks>
+/// N Developed by Phani Vamsi for Change Request 49986: Docentric development dated 09/10/2024
+/// </remarks>
+[ExtensionOf(classStr(DocFreeTextInvoiceReportDSP))]
+final class PENDocFreeTextInvoiceReportDSP_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>addDataFieldsForHeader</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adding new fields Delivery addres name and Delivery address location to the report.
+    /// </summary>
+    /// <param name = "_addingRecord">addingRecord</param>
+    /// <param name = "_header">Free text invoice header</param>
+    protected void addDataFieldsForHeader(DocXmlRecord _addingRecord, FreeTextInvoiceHeaderFooterTmp _header)
+    {
+        next addDataFieldsForHeader(_addingRecord, _header);
+
+        CustInvoiceTable custInvoiceTable;
+        LogisticsLocationRecId locationRecid;
+
+        custInvoiceTable = this.custInvoiceTable();
+        locationRecid = custInvoiceTable.DeliveryLocation;
+        _addingRecord.addCalculatedField("@PEN:DeliveryAddressName", LogisticsLocation::find(locationRecid).Description);
+        _addingRecord.addCalculatedField("@PEN:DeliveryAddressLocation", custInvoiceTable.displayDeliveryAddress());
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,1109 @@
+(: Module-AR :)
+(: Function-ASN :)
+(: SubFunction-SOPI :)
+(: DocClass-X12_856_4030Class :)
+(: DataEngine-Default :)
+declare namespace c = "http://www.w3.org/2001/XMLSchema";
+declare namespace d = "http://www.w3.org/2001/XMLSchema-instance";
+declare namespace s = "http://tempuri.org/SettingsLayout.xsd";
+declare namespace g = "http://tempuri.org/SystemGlobalsLayout.xsd";
+
+declare function local:repeat-string 
+  ( $stringToRepeat as xs:string? ,
+    $count as xs:integer )  as xs:string {
+       
+   string-join((for $i in 1 to $count return $stringToRepeat),
+                        '')
+ } ;
+
+declare function local:pad-integer-to-length 
+  ( $integerToPad as xs:anyAtomicType? ,
+    $length as xs:integer )  as xs:string {
+       
+   if ($length < string-length(string($integerToPad)))
+   then error(xs:QName('local:Integer_Longer_Than_Length'))
+   else concat
+         (local:repeat-string(
+            '0',$length - string-length(string($integerToPad))),
+          string($integerToPad))
+ } ;
+
+declare function local:fnDateTimeToEDIString($inDate as xs:dateTime) as xs:string
+{
+  let $yr := local:pad-integer-to-length(fn:year-from-dateTime($inDate),4)
+  let $mn := local:pad-integer-to-length(fn:month-from-dateTime($inDate),2)
+  let $dy := local:pad-integer-to-length(fn:day-from-dateTime($inDate),2)
+  let $hr := local:pad-integer-to-length(fn:hours-from-dateTime($inDate),2)
+  let $min := local:pad-integer-to-length(fn:minutes-from-dateTime($inDate),2)
+  let $sec := local:pad-integer-to-length(fn:round(fn:seconds-from-dateTime($inDate)),2)
+  let $str := fn:concat($yr,$mn,$dy,$hr,$min,$sec)
+
+  return $str
+};
+declare function local:fnDateToEDIString($inDate as xs:date) as xs:string
+{
+  let $yr := local:pad-integer-to-length(fn:year-from-date($inDate),4)
+  let $mn := local:pad-integer-to-length(fn:month-from-date($inDate),2)
+  let $dy := local:pad-integer-to-length(fn:day-from-date($inDate),2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+declare function local:fnAXDateStrToEDIString($inDate as xs:string) as xs:string
+{
+  let $yr := fn:substring($inDate, 1, 4)
+  let $mn := fn:substring($inDate, 6, 2)
+  let $dy := fn:substring($inDate, 9, 2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+
+declare function local:fnCarrierLookupString($inCode as xs:string) as xs:string
+{
+  let $methodCodes := <methodCodes>
+			<method name="Air" code="A"/>
+			<method name="Consolidated" code="C"/>
+			<method name="ExpeditedTruck" code="E"/>
+			<method name="LTL" code="LT"/>
+			<method name="Motor" code="M"/>
+			<method name="Private" code="P"/>
+			<method name="Pickup" code="H"/>
+			<method name="Default" code=""/>
+		      </methodCodes>
+  return data($methodCodes//method[@name=$inCode]/@code)
+
+
+};
+declare function local:fnPayMethodLookupString($inCode as xs:string) as xs:string
+{
+  let $methodCodes := <methodCodes>
+			<method name="Collect" code="CC"/>
+			<method name="Prepaid" code="PP"/>
+			<method name="ThirdParty" code="TP"/>
+			<method name="Default" code=""/>
+		      </methodCodes>
+  return data($methodCodes//method[@name=$inCode]/@code)
+
+
+};
+declare function local:index-of-deep-equal-node 
+  ( $nodes as node()* ,
+    $nodeToFind as node() )  as xs:integer* {
+       
+  for $seq in (1 to count($nodes))
+  return $seq[deep-equal($nodes[$seq],$nodeToFind)]
+ } ;
+
+declare function local:vSfnGetItemWeightsForCarton($carton as element()*, $outDoc as element()*) as xs:decimal
+{
+	sum(for $item in $carton/Items/Item return (
+			xs:decimal($item/QtyPacked) * xs:decimal($outDoc/ItemWeights/ItemWeight[RecID=$item/LineDetail/SalesLine_2/SLRecId]/GrossWeight)
+	))
+};
+
+declare function local:vSfnItemGrossWeight($itemRecId as xs:string, $qty, $outDoc as element()*) as xs:decimal
+{
+	xs:decimal($qty) * xs:decimal($outDoc/ItemWeights/ItemWeight[RecID=$itemRecId]/GrossWeight)
+};
+
+declare function local:vSfnGetItemWeightsForOrder($order as element()*,$outDoc as element()*) as xs:decimal
+{
+	sum(for $item in fn:distinct-values(($order/BaseContainers/Container/Items/Item)/CoreItem/text()) return (
+			local:vSfnItemGrossWeight(($order/BaseContainers/Container/Items/Item[CoreItem=$item])[1]/LineDetail[1]/SalesLine_2[1]/SLRecId[1]/text(),
+										sum(($order/BaseContainers/Container/Items/Item[CoreItem=$item])/QtyPacked/text()), $outDoc)
+	))
+};
+
+declare function local:vSfnGetContainerWeightsForOrder($order as element()*,$outDoc as element()*)
+{
+	sum(for $TCSHP_Cntnr in ($outDoc/TCSHP_Shipment/TCSHP_Cntnr[CntnrRecId = $order/BaseContainers/Container/ContainerRecID]) return (
+			$TCSHP_Cntnr/ContainerWeight
+	))
+};
+
+declare function local:vSfnGetItemWeightsForShipment($shipment as element()*,$outDoc as element()*) as xs:decimal
+{
+	sum(for $tcSHP_Order in $outDoc/Orders/Order return (
+			local:vSfnGetItemWeightsForOrder($tcSHP_Order,$outDoc)
+	))
+};
+
+declare function local:vSfnGetContainerVolumeForOrder($order as element()*,$outDoc as element()*)
+{
+	xs:integer(sum(for $TCSHP_Cntnr in ($outDoc/TCSHP_Shipment/TCSHP_Cntnr[CntnrRecId = $order/BaseContainers/Container/ContainerRecID]) return (
+			$TCSHP_Cntnr/Height * $TCSHP_Cntnr/Length * $TCSHP_Cntnr/Width
+	)))
+};
+
+declare function local:getBaseItemInformation($inCarton as element()*,$outDoc as element()*) as element()*
+{
+for $tcSHP_CntnrItem in $inCarton/Items/Item 
+let $InventTrans := ($outDoc/TCSHP_Shipment/PackSlipLine/InventTrans[ItemId=$tcSHP_CntnrItem/CoreItem])[1]
+return 
+<BaseHLGrp>
+	<HL>
+		<HierchlIdNum>
+		{
+		$tcSHP_CntnrItem/HierachyID/text()
+		}
+		</HierchlIdNum>
+		<HierchlPrntIdNum>
+		{$tcSHP_CntnrItem/../../HierachyID/text()
+		}</HierchlPrntIdNum>
+		<HierchlLvlCd>I</HierchlLvlCd>
+	</HL>
+	<LIN>
+			<AsgndIdn>
+				{if ($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/TCExtSalesLine[1]/TCEDIRefData[RefCode='PO101']/RefValue1 != '') then 
+					$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/TCExtSalesLine[1]/TCEDIRefData[RefCode='PO101']/RefValue1/text()
+				else (
+					xs:decimal($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/LineNum) cast as xs:int
+				)
+				}
+			</AsgndIdn>
+			
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[1]/CodeQual) then
+			<ProdSrvcIdQual>
+			{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[1]/CodeQual/text()
+			}
+			</ProdSrvcIdQual>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[1]/CodeQual) then
+			<ProdSrvcId>
+				{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[1]/Code/text()
+				}
+			</ProdSrvcId>
+			else ()
+			}
+			
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[2]/CodeQual) then
+			<ProdSrvcIdQual1>
+			{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[2]/CodeQual/text()
+			}
+			</ProdSrvcIdQual1>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[2]/CodeQual) then
+			<ProdSrvcId1>
+				{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[2]/Code/text()
+				}
+			</ProdSrvcId1>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[3]/CodeQual) then
+			<ProdSrvcIdQual2>
+			{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[3]/CodeQual/text()
+			}
+			</ProdSrvcIdQual2>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[3]/CodeQual) then
+			<ProdSrvcId2>
+				{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[3]/Code/text()
+				}
+			</ProdSrvcId2>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[4]/CodeQual) then
+			<ProdSrvcIdQual3>
+			{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[4]/CodeQual/text()
+			}
+			</ProdSrvcIdQual3>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[4]/CodeQual) then
+			<ProdSrvcId3>
+				{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[4]/Code/text()
+				}
+			</ProdSrvcId3>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[5]/CodeQual) then
+			<ProdSrvcIdQual4>
+			{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[5]/CodeQual/text()
+			}
+			</ProdSrvcIdQual4>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[5]/CodeQual) then
+			<ProdSrvcId4>
+				{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[5]/Code/text()
+				}
+			</ProdSrvcId4>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[6]/CodeQual) then
+			<ProdSrvcIdQual5>
+			{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[6]/CodeQual/text()
+			}
+			</ProdSrvcIdQual5>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[6]/CodeQual) then
+			<ProdSrvcId5>
+				{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[6]/Code/text()
+				}
+			</ProdSrvcId5>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[7]/CodeQual) then
+			<ProdSrvcIdQual6>
+			{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[7]/CodeQual/text()
+			}
+			</ProdSrvcIdQual6>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[7]/CodeQual) then
+			<ProdSrvcId6>
+				{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[7]/Code/text()
+				}
+			</ProdSrvcId6>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[8]/CodeQual) then
+			<ProdSrvcIdQual7>
+			{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[8]/CodeQual/text()
+			}
+			</ProdSrvcIdQual7>
+			else ()
+			}
+			{
+			if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[8]/CodeQual) then
+			<ProdSrvcId7>
+				{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[8]/Code/text()
+				}
+			</ProdSrvcId7>
+			else ()
+			}
+	</LIN>
+	<SN1>
+		<AsgndIdn>
+			{if ($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/TCExtSalesLine[1]/TCEDIRefData[RefCode='PO101']/RefValue1 != '') then 
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/TCExtSalesLine[1]/TCEDIRefData[RefCode='PO101']/RefValue1/text()
+			else (
+				xs:decimal($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/LineNum) cast as xs:int
+			)
+			}
+		</AsgndIdn>
+		
+		<NumOfUnitsShpd>
+			{
+			$tcSHP_CntnrItem/QtyPacked/text()
+			}
+		</NumOfUnitsShpd>
+		
+		{
+		if ($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/TCExtSalesLine[1]/ItemUM/text() !='') then (
+			<UorBforM>
+				{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/TCExtSalesLine[1]/ItemUM/text()
+				}
+			</UorBforM>
+		) else if ($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SalesUnit/text()= 'cs') then (<UorBforM>CA</UorBforM>)
+		 else if ($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SalesUnit/text()= 'ea') then (<UorBforM>EA</UorBforM>)
+			else if ($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SalesUnit/text()= 'sl') then (<UorBforM>CA</UorBforM>)
+		else (
+			<UorBforM>
+				{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SalesUnit/text()
+				}
+			</UorBforM>
+		)
+		}
+		
+		{if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/QtyOrd != '') then
+			<QntyOrdered>
+				{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/QtyOrd/text()
+				}
+			</QntyOrdered>
+		else (
+			<QntyOrdered>
+				{
+				$tcSHP_CntnrItem/LineDetail/SalesLine_2/SalesQty/text()
+				}
+			</QntyOrdered>
+		)}
+	</SN1>
+	
+	{
+	if (($outDoc/CustomerXRef/s:CustomerItemXREFs[s:InternalItemNumber=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/ItemId]/s:ItemPackQty != '0') or ($outDoc/CustomerXRef/s:CustomerItemXREFs[s:InternalItemNumber=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/ItemId]/s:CasePackQty != '0')) then
+		<PO4>
+			{
+			if ($outDoc/CustomerXRef/s:CustomerItemXREFs[s:InternalItemNumber=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/ItemId]/s:ItemPackQty != '0') then
+			<Pack>
+				{
+				$outDoc/CustomerXRef/s:CustomerItemXREFs[s:InternalItemNumber=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/ItemId]/s:ItemPackQty/text()
+				}
+			</Pack>
+			else
+			()
+			}
+			{
+			if ($outDoc/CustomerXRef/s:CustomerItemXREFs[s:InternalItemNumber=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/ItemId]/s:CasePackQty != '0') then
+			<InnerPack>
+				{
+				$outDoc/CustomerXRef/s:CustomerItemXREFs[s:InternalItemNumber=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/ItemId]/s:CasePackQty/text()
+				}
+			</InnerPack>
+			else
+			()
+			}
+		</PO4>
+	else if($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/TCExtSalesLine[1]/PackQty/text() != '' or $tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/TCExtSalesLine[1]/InnerPackQty/text() != '') then
+		<PO4>
+			{if ($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/TCExtSalesLine[1]/PackQty/text() != '') then
+				<Pack>{$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/TCExtSalesLine[1]/PackQty/text()}</Pack>
+			else ()}
+			{if ($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/TCExtSalesLine[1]/InnerPackQty/text() != '') then
+				<InnerPack>{$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/TCExtSalesLine[1]/InnerPackQty/text()}</InnerPack>
+			else ()}
+		</PO4>
+	else if (($outDoc/ItemWeights/ItemWeight[RecID=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SLRecId]/CtnQty and xs:decimal($outDoc/ItemWeights/ItemWeight[RecID=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SLRecId]/CtnQty) gt 0.0) or ($outDoc/ItemWeights/ItemWeight[RecID=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SLRecId]/InnrCtnQty and xs:decimal($outDoc/ItemWeights/ItemWeight[RecID=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SLRecId]/InnrCtnQty) gt 0.0)) then
+		<PO4>
+			{
+			if ($outDoc/ItemWeights/ItemWeight[RecID=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SLRecId]/CtnQty and xs:decimal($outDoc/ItemWeights/ItemWeight[RecID=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SLRecId]/CtnQty) gt 0.0) then
+			<Pack>
+				{
+				$outDoc/ItemWeights/ItemWeight[RecID=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SLRecId]/CtnQty/text()
+				}
+			</Pack>
+			else
+			()
+			}
+			{
+			if ($outDoc/ItemWeights/ItemWeight[RecID=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SLRecId]/InnrCtnQty and xs:decimal($outDoc/ItemWeights/ItemWeight[RecID=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SLRecId]/InnrCtnQty) gt 0.0) then
+			<InnerPack>
+				{
+				$outDoc/ItemWeights/ItemWeight[RecID=$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/SLRecId]/InnrCtnQty/text()
+				}
+			</InnerPack>
+			else
+			()
+			}
+		</PO4>
+	else()}
+	
+	<PID>
+		{
+		if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/ItemDescr) then
+		<Descr>
+			{
+			substring(normalize-space($tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/ItemDescr/text()),1,80)
+			}
+		</Descr>
+		 else if ($tcSHP_CntnrItem/LineDetail/SalesLine_2/Name) then
+		<Descr>
+			{
+			substring(normalize-space($tcSHP_CntnrItem/LineDetail/SalesLine_2/Name/text()),1,80)
+			}
+		</Descr>
+		else()
+		}
+	</PID>
+	
+	{ for $refsTCItemInfoEx in $tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx
+	  return 
+	<REF>
+		<RefIdnQual>{$refsTCItemInfoEx/CodeQual/text()}</RefIdnQual>
+		<RefIdn>
+			{$refsTCItemInfoEx/Code/text()}
+		</RefIdn>
+	</REF>
+	}
+	
+	{ for $refLine in $tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/TCExtSalesLine[1]/TCEDIRefData where $refLine/RefCode/text() != ''
+	  return 
+	<REF>
+		<RefIdnQual>{$refLine/RefCode/text()}</RefIdnQual>
+		<RefIdn>
+			{$refLine/RefValue1/text()}
+		</RefIdn>
+	</REF>
+	}
+	
+	<REF>
+		<RefIdnQual>Itm</RefIdnQual>
+		<RefIdn>{$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/ItemId/text()}</RefIdn>
+	</REF>
+	
+	<REF>
+		<RefIdnQual>ExItm</RefIdnQual>
+		<RefIdn>{$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/ExternalItemId/text()}</RefIdn>
+	</REF>
+	
+	<REF>
+		<RefIdnQual>Config</RefIdnQual>
+		<RefIdn>{$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/configId/text()}</RefIdn>
+	</REF>
+	
+	{if ($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/configId) then
+		<REF>
+			<RefIdnQual>ItmConfig</RefIdnQual>
+			<RefIdn>
+			{
+			concat($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/ItemId,'-',$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/configId)
+			}
+			</RefIdn>
+		</REF>
+	else
+		<REF>
+			<RefIdnQual>ItmConfig</RefIdnQual>
+			<RefIdn>
+			{
+			$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/ItemId/text()
+			}
+			</RefIdn>
+		</REF>
+	}
+	
+	<REF>
+		<RefIdnQual>BarCode</RefIdnQual>
+		{if ($outDoc/CustomerXRef/s:CustomerItemXREFs[s:InternalItemNumber=$tcSHP_CntnrItem/LineDetail/SalesLine_2/ItemId]/s:UPC != '') then
+			<RefIdn>{$outDoc/CustomerXRef/s:CustomerItemXREFs[s:InternalItemNumber=$tcSHP_CntnrItem/LineDetail/SalesLine_2/ItemId]/s:UPC/text()}</RefIdn>
+		else
+			<RefIdn>{$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/BarCode/text()}</RefIdn>}
+	</REF>
+	
+	<REF>
+		<RefIdnQual>GTIN</RefIdnQual>
+		{if ($outDoc/CustomerXRef/s:CustomerItemXREFs[s:InternalItemNumber=$tcSHP_CntnrItem/LineDetail/SalesLine_2/ItemId]/s:GTIN != '') then
+			<RefIdn>{$outDoc/CustomerXRef/s:CustomerItemXREFs[s:InternalItemNumber=$tcSHP_CntnrItem/LineDetail/SalesLine_2/ItemId]/s:GTIN/text()}</RefIdn>
+		else if ($tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/GlobalTradeItemNumber/text() != '') then
+			<RefIdn>{$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/GlobalTradeItemNumber/text()}</RefIdn>
+		else 
+			<RefIdn>{fn:concat('00',$tcSHP_CntnrItem/LineDetail/SalesLine_2[1]/BarCode/text())}</RefIdn>}
+	</REF>
+	
+	<REF>
+		<RefIdnQual>Lot</RefIdnQual>
+		<RefIdn>
+		{
+		$InventTrans/inventBatchId/text()
+		}
+		</RefIdn>
+	</REF>
+	
+	<DTM>
+		<DateTimeQual>036</DateTimeQual>
+		{if ($InventTrans/BatchExpirationDate) then
+			<Date>
+			{
+			substring(local:fnAXDateStrToEDIString($InventTrans/BatchExpirationDate),1,8)
+			}
+			</Date>
+		else ()}
+	</DTM>
+	
+</BaseHLGrp>
+};
+
+declare function local:getBaseContainerPacks($inOrder as element()*,$outDoc as element()*) as element()*
+{
+	for $Container in $inOrder/BaseContainers/Container 
+	let $TCSHP_Cntnr := $outDoc/TCSHP_Shipment/TCSHP_Cntnr[CntnrRecId=$Container/ContainerRecID]
+	return 
+	(
+	<BaseHLGrp>
+		<HL>
+			<HierchlIdNum>
+			{
+			$Container/HierachyID/text()
+			}
+			</HierchlIdNum>
+			<HierchlPrntIdNum>
+			{$Container/../../HierachyID/text()
+			}</HierchlPrntIdNum>
+			<HierchlLvlCd>P</HierchlLvlCd>
+		</HL>
+		
+		<PO4>
+			{if ($TCSHP_Cntnr/ContainerWeight > 0) then		
+				<GrsWghtPerPack>{$TCSHP_Cntnr/ContainerWeight/text()}</GrsWghtPerPack>
+			else
+				<GrsWghtPerPack>{local:vSfnGetItemWeightsForCarton($Container,$outDoc)}</GrsWghtPerPack>
+			}
+			<GrsVolPerPack>{$TCSHP_Cntnr/ContainerHeight * $TCSHP_Cntnr/ContainerLength * $TCSHP_Cntnr/ContainerWidth}</GrsVolPerPack>
+			<Length>{$TCSHP_Cntnr/ContainerLength/text()}</Length>
+			<Width>{$TCSHP_Cntnr/ContainerWidth/text()}</Width>
+			<Height>{$TCSHP_Cntnr/ContainerHeight/text()}</Height>
+		</PO4>
+		
+		<MAN>
+			<MrkAndNumQual>GM</MrkAndNumQual>
+			<MrkAndNum>
+				{
+				$Container/UCCNumber/text()
+				}
+			</MrkAndNum>
+			<MrkAndNum1>
+				{
+				$Container/CarrierTrackingNumber/text()
+				}
+			</MrkAndNum1>
+		</MAN>
+	</BaseHLGrp>,
+	local:getBaseItemInformation($Container,$outDoc)
+	)
+
+};
+
+let $tcSHP_Shpmnt := /OutDoc/TCSHP_Shipment[1]
+let $curDateTime := fn:current-dateTime()
+let $ShipmentWeight := local:vSfnGetItemWeightsForShipment($tcSHP_Shpmnt,/OutDoc)
+let $ShipFromWarehouse := /OutDoc/ArrayOfAddressInfoClass/AddressInfoClass[AddressTypeCode = 'ShipFromWarehouse']
+let $ShipFromSite := /OutDoc/ArrayOfAddressInfoClass/AddressInfoClass[AddressTypeCode = 'ShipFromSite']
+return 
+<X12_856_4030Class>
+<TS_856>
+	<HDR>
+		<ClientCode>
+			{
+			/OutDoc/CustomerXRef/s:ProfileID/text()
+			}
+		</ClientCode>
+		<OrigEDIDocClass>X</OrigEDIDocClass>
+		<EDIDocVersion>004030</EDIDocVersion>
+		<EDIDocType>856</EDIDocType>
+		<ProductionFlag>P</ProductionFlag>
+		<ComponentElementSeparater>+</ComponentElementSeparater>
+		<ElementSeparater>*</ElementSeparater>
+		<LineSeparater>~</LineSeparater>
+	</HDR>
+	
+	<BSN>
+		<TransSetPurpCd>00</TransSetPurpCd>
+		<ShipmentIdentification>
+			{
+			$tcSHP_Shpmnt/ShipmentNumber/text()
+(:			local:fnDateTimeToEDIString($curDateTime) :)
+			}
+		</ShipmentIdentification>
+		<Date>
+			{
+			substring(local:fnDateTimeToEDIString($tcSHP_Shpmnt/ShipDate),1,8)
+			}
+		</Date>
+		<Time>
+			{
+			substring(local:fnDateTimeToEDIString($curDateTime),9,4)
+			}
+		</Time>
+		<HrchlStructCd>0001</HrchlStructCd>
+	</BSN>
+	
+	<BaseHLGrp>
+		<HL>
+			<HierchlIdNum>1</HierchlIdNum>
+			<HierchlPrntIdNum/>
+			<HierchlLvlCd>S</HierchlLvlCd>
+			<HierchlChldCd>1</HierchlChldCd>
+		</HL>
+		
+		<TD1>
+			<PckgngCd>CTN</PckgngCd>
+			<LadngQty>
+			{
+			$tcSHP_Shpmnt/CartonCount/text()
+			}
+			</LadngQty>
+			<WghtQual>G</WghtQual>
+			
+			{if ($tcSHP_Shpmnt/ShipmentWeight) then
+				<Weight>
+					{$tcSHP_Shpmnt/ShipmentWeight/text()}
+				</Weight>
+			else if (/OutDoc/CarrierDetails/WHSShipmentWeight) then
+				<Weight>
+					{/OutDoc/CarrierDetails/WHSShipmentWeight/text()}
+				</Weight>
+			else
+				<Weight>
+					{sum($tcSHP_Shpmnt/TCSHP_Cntnr/ContainerWeight)}
+				</Weight>
+			}
+			
+			<UorBforM>LB</UorBforM>
+			
+			<Volume>
+				{ xs:integer(sum(for $TCSHP_Cntnr in ($tcSHP_Shpmnt/TCSHP_Cntnr) return (
+					$TCSHP_Cntnr/Height * $TCSHP_Cntnr/Length * $TCSHP_Cntnr/Width
+				))) }
+			</Volume>
+			<UorBforM1>CF</UorBforM1>
+		</TD1>
+		
+		<TD5>
+			<RtngSeqCd>B</RtngSeqCd>
+			<IdnCdQual>2</IdnCdQual>
+			<IdnCd>
+				{ if ($tcSHP_Shpmnt/SCACNumber/text() != '') then (
+					$tcSHP_Shpmnt/SCACNumber/text()
+				) else if (/OutDoc/CarrierDetails/SCACCode/text() != '') then (
+					/OutDoc/CarrierDetails/SCACCode/text()
+				) else if (/OutDoc/CarrierDetails/TMSCarrier_SCAC/text() != '') then (
+					/OutDoc/CarrierDetails/TMSCarrier_SCAC/text()
+				) else()
+				}
+			</IdnCd>
+			<TransMthdTypCd>
+				{ if ($tcSHP_Shpmnt/CarrierType/text() != '') then (
+					$tcSHP_Shpmnt/CarrierType/text()
+				) else if (/OutDoc/CarrierDetails/CarrierTypeCode/text() != '') then (
+					/OutDoc/CarrierDetails/CarrierTypeCode/text()
+				) else if (/OutDoc/CarrierDetails/TMSCarrierService_MethodCode/text() != '') then (
+					/OutDoc/CarrierDetails/TMSCarrierService_MethodCode/text()
+				) else()
+				}
+			</TransMthdTypCd>
+			<Routing>
+				{ if (/OutDoc/CarrierDetails/CarrierName/text() != '') then (
+					/OutDoc/CarrierDetails/CarrierName/text()
+				) else if (/OutDoc/CarrierDetails/TMSCarrierService_Name/text() != '') then (
+					/OutDoc/CarrierDetails/TMSCarrierService_Name/text()
+				) else if (/OutDoc/CarrierDetails/WHSShippingCarrier/text() != '') then (
+					/OutDoc/CarrierDetails/WHSShippingCarrier/text()
+				) else($tcSHP_Shpmnt/TCSHPOrderLookup[1]/SalesTable_2/DlvMode/text())
+				}
+			</Routing>
+			<ShpmntOrdrStatCd>
+				{/OutDoc/CarrierDetails/ShipComplete/text()}
+			</ShpmntOrdrStatCd>
+			<SrvcLvlCd>
+				{ if (/OutDoc/CarrierDetails/TMSCarrierService_CarrierServiceCode/text() != '') then (
+					/OutDoc/CarrierDetails/TMSCarrierService_CarrierServiceCode/text()
+				) else if (/OutDoc/CarrierDetails/WHSCarrierService/text() != '') then (
+					/OutDoc/CarrierDetails/WHSCarrierService/text()
+				) else()
+				}
+			</SrvcLvlCd>		
+		</TD5>
+		
+		<TD3>
+			<EqpmntDescrCd>TL</EqpmntDescrCd>
+			<EqpmntInitial/>
+			<EqpmntNum>
+			{
+			$tcSHP_Shpmnt/TrailerNumber/text()
+			}
+			</EqpmntNum>
+		</TD3>
+		
+		<REF>
+			<RefIdnQual>AO</RefIdnQual>
+			<RefIdn>
+			{
+			$tcSHP_Shpmnt/SealNumber/text()
+			}
+			</RefIdn>
+		</REF>
+		
+		<REF>
+			<RefIdnQual>BM</RefIdnQual>
+			<RefIdn>
+			{
+			$tcSHP_Shpmnt/BOLNumber/text()
+			}
+			</RefIdn>
+		</REF>
+		
+		<REF>
+			<RefIdnQual>CN</RefIdnQual>
+			<RefIdn>
+			{
+			$tcSHP_Shpmnt/PRONumber/text()
+			}
+			</RefIdn>
+		</REF>
+		
+		<REF>
+			<RefIdnQual>Load</RefIdnQual>
+			<RefIdn>
+			{
+			/OutDoc/CarrierDetails/WHSLoadId/text()
+			}
+			</RefIdn>
+		</REF>
+		
+		{for $tranmittedREF in $tcSHP_Shpmnt/TCSHPOrderLookup[1]/SalesTable_2[1]/TCExtSalesTable/TCEDIRefData
+		return
+			<REF>
+				<RefIdnQual>
+				{
+				$tranmittedREF/RefCode/text()
+				}
+				</RefIdnQual>
+				<RefIdn>
+				{
+				$tranmittedREF/RefValue1/text()
+				}
+				</RefIdn>
+				<Descr>
+				{
+				$tranmittedREF/RefValue2/text()
+				}
+				</Descr>
+			</REF>
+		}
+		
+		<DTM>
+			<DateTimeQual>011</DateTimeQual>
+			<Date>
+			{
+			substring(local:fnAXDateStrToEDIString($tcSHP_Shpmnt/ShipDate),1,8)
+			}
+			</Date>
+			<Time>
+				{
+				substring(local:fnDateTimeToEDIString($curDateTime),9,6)
+				}
+			</Time>
+		</DTM>
+		
+		<DTM>
+			<DateTimeQual>017</DateTimeQual>
+			<Date>
+			{
+			substring(local:fnAXDateStrToEDIString($tcSHP_Shpmnt/ArrivalDate),1,8)
+			}
+			</Date>
+			<Time>
+				{
+				substring(local:fnDateTimeToEDIString($curDateTime),9,6)
+				}
+			</Time>
+		</DTM>
+		
+		{
+    if (/OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipMethodXREFs[s:ShippingMethod = $tcSHP_Shpmnt/ShipMethod]/s:PaymentMethod) then
+        <FOB>
+            <ShpmntMthdOfPmnt>
+            {
+                /OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipMethodXREFs[s:ShippingMethod = $tcSHP_Shpmnt/ShipMethod]/s:PaymentMethod/text()
+                (: /OutDoc/PayMethods[1]/PayMethod/text() :)
+            }
+            </ShpmntMthdOfPmnt>
+        </FOB>
+    else if (/OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipMethodXREFs[s:ShippingMethod = /OutDoc/CarrierDetails/WHSDeliveryMode]/s:PaymentMethod) then
+        <FOB>
+            <ShpmntMthdOfPmnt>
+            {
+                /OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipMethodXREFs[s:ShippingMethod = /OutDoc/CarrierDetails/WHSDeliveryMode]/s:PaymentMethod/text()
+                (: /OutDoc/PayMethods[1]/PayMethod/text() :)
+            }
+            </ShpmntMthdOfPmnt>
+        </FOB>
+    else if (/OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipMethodXREFs[s:ShippingMethod = /OutDoc/CarrierDetails/TMSCarrierService_DlvModeId]/s:PaymentMethod) then
+        <FOB>
+            <ShpmntMthdOfPmnt>
+            {
+                /OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipMethodXREFs[s:ShippingMethod = /OutDoc/CarrierDetails/TMSCarrierService_DlvModeId]/s:PaymentMethod/text()
+                (: /OutDoc/PayMethods[1]/PayMethod/text() :)
+            }
+            </ShpmntMthdOfPmnt>
+        </FOB>
+    else if (/OutDoc/CarrierDetails/WHSDlvTerms/text()!='') then (
+        <FOB>
+            <ShpmntMthdOfPmnt>
+				{
+				if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'COL') then ('CC')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'CPA') then ('PP')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'CPN') then ('PP')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'PPA') then ('PP')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'PPD') then ('PP')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'TPB') then ('CC')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'CIF') then ('CC')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'CIP') then ('CC')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'CPT') then ('CC')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'DAT') then ('CC')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'EXW') then ('CC')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'FAS') then ('CC')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'FCA') then ('CC')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'FOB') then ('PP')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'CUSTPICKUP') then ('PP')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'FOBDESTPPD') then ('PP')
+				else if (/OutDoc/CarrierDetails/WHSDlvTerms/text() = 'DSD') then ('PP')
+				else()
+				}
+            </ShpmntMthdOfPmnt>
+			<Descr>
+				{/OutDoc/CarrierDetails/WHSDlvTermsText/text()}
+			</Descr>
+        </FOB>
+    ) else ()
+    }
+		
+		<HLGrpN1Grp>
+			<N1>
+				<EntityIdrCd>ST</EntityIdrCd>
+				<Name>
+				{
+				if ($tcSHP_Shpmnt[1]/TCSHPOrderLookup[1]/SalesTable_2[1]) then
+				$tcSHP_Shpmnt[1]/TCSHPOrderLookup[1]/SalesTable_2[1]/DeliveryName/text()
+				else
+				$tcSHP_Shpmnt/Name/text()
+				}
+				</Name>
+				<IdnCdQual>92</IdnCdQual>
+				<IdnCd>
+				{
+				if ($tcSHP_Shpmnt[1]/TCSHPOrderLookup[1]/SalesTable_2[1]/TCExtSalesTable[1]/ShipToID) then
+				$tcSHP_Shpmnt[1]/TCSHPOrderLookup[1]/SalesTable_2[1]/TCExtSalesTable[1]/ShipToID/text()
+				else 
+				$tcSHP_Shpmnt[1]/TCSHPOrderLookup[1]/SalesTable_2[1]/TCExtSalesTable[1]/ShipToID/text()
+				}
+				</IdnCd>
+			</N1>
+			{ let $dAddrArr := fn:tokenize($tcSHP_Shpmnt/Address2/text(), '\n')
+			return if (count($dAddrArr) > 1) then (
+				<N3>
+					<AddrInfo>{replace(replace($dAddrArr[1],'\r',''),'\n','')}</AddrInfo>
+					<AddrInfo1>{replace(replace($dAddrArr[2],'\r',''),'\n','')}</AddrInfo1>
+				</N3>,
+				
+				if (count($dAddrArr) >= 3) then (
+					<N3>
+						<AddrInfo>{replace(replace($dAddrArr[3],'\r',''),'\n','')}</AddrInfo>
+						<AddrInfo1>{replace(replace($dAddrArr[4],'\r',''),'\n','')}</AddrInfo1>
+					</N3>
+				) else ()
+			) else (
+				<N3>
+					<AddrInfo>{replace(replace($dAddrArr,'\r',''),'\n','')}</AddrInfo>
+				</N3>
+			) }
+			<N4>
+				<CityName>{$tcSHP_Shpmnt/City/text()}</CityName>
+				<StateOrProvinceCode>{$tcSHP_Shpmnt/State/text()}</StateOrProvinceCode>
+				<PostalCode>{$tcSHP_Shpmnt/Postal/text()}</PostalCode>
+				<CountryCode>{$tcSHP_Shpmnt/Country/text()}</CountryCode>
+			</N4>
+		</HLGrpN1Grp>
+		
+		<HLGrpN1Grp>
+			<N1>
+				<EntityIdrCd>SFWare</EntityIdrCd>
+				<Name>{$ShipFromWarehouse/AddressName/text()}</Name>
+				<IdnCdQual>1</IdnCdQual>
+				<IdnCd>{$ShipFromWarehouse/ErpAddressCode/text()}</IdnCd>
+			</N1>
+			<N3>
+				<AddrInfo>{$ShipFromWarehouse/StreetAddr1/text()}</AddrInfo>
+			</N3>
+			<N4>
+				<CityName>{$ShipFromWarehouse/City/text()}</CityName>
+				<StateOrProvinceCode>{$ShipFromWarehouse/State/text()}</StateOrProvinceCode>
+				<PostalCode>{$ShipFromWarehouse/Zip/text()}</PostalCode>
+				<CountryCode>{substring($ShipFromWarehouse/Nation,1,2)}</CountryCode>
+			</N4>
+		</HLGrpN1Grp>
+		
+		<HLGrpN1Grp>
+			<N1>
+				<EntityIdrCd>SFSite</EntityIdrCd>
+				<Name>{$ShipFromWarehouse/AddressName/text()}</Name>
+				<IdnCdQual>1</IdnCdQual>
+				<IdnCd>{$ShipFromWarehouse/ErpAddressCode/text()}</IdnCd>
+			</N1>
+			<N3>
+				<AddrInfo>{$ShipFromWarehouse/StreetAddr1/text()}</AddrInfo>
+			</N3>
+			<N4>
+				<CityName>{$ShipFromWarehouse/City/text()}</CityName>
+				<StateOrProvinceCode>{$ShipFromWarehouse/State/text()}</StateOrProvinceCode>
+				<PostalCode>{$ShipFromWarehouse/Zip/text()}</PostalCode>
+				<CountryCode>{substring($ShipFromWarehouse/Nation,1,2)}</CountryCode>
+			</N4>
+		</HLGrpN1Grp>
+		
+		{ for $addrLoop in $tcSHP_Shpmnt[1]/TCSHPOrderLookup[1]/SalesTable_2[1]/TCExtSalesTable/TCAddrInfoEx[AddrId != 'ST']
+		  return 
+		<HLGrpN1Grp>
+			<N1>
+				<EntityIdrCd>{$addrLoop/AddrId/text()}</EntityIdrCd>
+				<Name>{$addrLoop/AddrName/text()}</Name>
+				 <IdnCdQual>{$addrLoop/LocCodeQual/text()}</IdnCdQual>
+				 <IdnCd>{$addrLoop/LocCode/text()}</IdnCd>
+			</N1>
+			<N3>
+
+				  <AddrInfo>{$addrLoop/StAddr1/text()}</AddrInfo>
+				  
+			</N3>
+			<N4>
+				
+				  <CityName>{$addrLoop/City/text()}</CityName>
+				 
+				  <StateOrProvinceCode>{$addrLoop/State/text()}</StateOrProvinceCode>
+
+				
+				  <PostalCode>{$addrLoop/Zip/text()}</PostalCode>
+			</N4>
+		</HLGrpN1Grp>
+		}
+		
+	</BaseHLGrp>
+	{
+	for $tcSHP_Order at $i in /OutDoc/Orders/Order 	
+	let $orderWeight := local:vSfnGetItemWeightsForOrder($tcSHP_Order,/OutDoc)
+	let $orderContainerWeight := local:vSfnGetContainerWeightsForOrder($tcSHP_Order,/OutDoc)
+	let $orderContainerVolume := local:vSfnGetContainerVolumeForOrder($tcSHP_Order,/OutDoc)
+	let $FirstPackSlipLine := ($tcSHP_Shpmnt/PackSlipLine[OrigSalesId=$tcSHP_Order/DocumentNumber])[1]
+	return 
+	(
+	<BaseHLGrp>
+		<HL>
+			<HierchlIdNum>
+			{
+			$tcSHP_Order/HierachyID/text()
+			}
+			</HierchlIdNum>
+			<HierchlPrntIdNum>1</HierchlPrntIdNum>
+			<HierchlLvlCd>O</HierchlLvlCd>
+		</HL>
+		<PRF>
+			<PurchaseOrderNumber>
+			{
+			$tcSHP_Order/PONumber/text()
+			}
+			</PurchaseOrderNumber>
+			<Date>
+			{
+			substring(local:fnAXDateStrToEDIString($tcSHP_Shpmnt/TCSHPOrderLookup[1]/SalesTable_2[1]/TCExtSalesTable/EdiOrderCreationDate),1,8)
+			}
+			</Date>
+		</PRF>
+		<PID>
+			<ItmDescrTyp>S</ItmDescrTyp>
+			<ProdDescrCd>VI</ProdDescrCd>
+			<Descr>FL</Descr>
+		</PID>
+		
+		<TD1>
+			<PckgngCd>CTN</PckgngCd>
+			<LadngQty>{count($tcSHP_Order/BaseContainers/Container)}</LadngQty>
+			<WghtQual>G</WghtQual>
+			<Weight>
+				{$orderContainerWeight}
+			</Weight>
+			<UorBforM>
+			{
+			$tcSHP_Shpmnt/ShipmentWeightUofM/text()
+			}
+			</UorBforM>
+			<UorBforM1>EA</UorBforM1>
+			<Volume>
+				{$orderContainerVolume}
+			</Volume>
+			<UorBforM1>CF</UorBforM1>
+		</TD1>
+		
+		{for $tranmittedREF in $tcSHP_Shpmnt/TCSHPOrderLookup[DocumentNumber=$tcSHP_Order/DocumentNumber]/SalesTable_2[1]/TCExtSalesTable/TCEDIRefData
+								
+		return
+			<REF>
+				<RefIdnQual>
+				{
+				$tranmittedREF/RefCode/text()
+				}
+				</RefIdnQual>
+				<RefIdn>
+				{
+				$tranmittedREF/RefValue1/text()
+				}
+				</RefIdn>
+			</REF>
+		}
+			
+		<REF>
+			<RefIdnQual>IV</RefIdnQual>
+			<RefIdn>
+			{
+			$FirstPackSlipLine/InventTrans/InvoiceId/text()
+			}
+			</RefIdn>
+		</REF>
+		
+		<REF>
+			<RefIdnQual>SalesID</RefIdnQual>
+			<RefIdn>
+				{$tcSHP_Order/DocumentNumber/text()}
+			</RefIdn>
+		</REF>
+		
+		<REF>
+			<RefIdnQual>InvAccount</RefIdnQual>
+			<RefIdn>
+				{$tcSHP_Shpmnt/TCSHPOrderLookup[DocumentNumber=$tcSHP_Order/DocumentNumber]/SalesTable_2[1]/InvoiceAccount/text()}
+			</RefIdn>
+		</REF>
+		
+		<REF>
+			<RefIdnQual>PackSlip</RefIdnQual>
+			<RefIdn>
+				{
+				$FirstPackSlipLine/PackingSlipId/text()
+				}
+			</RefIdn>
+		</REF>
+		
+		<HLGrpN1Grp>
+			<N1>
+				<EntityIdrCd>BY</EntityIdrCd>
+				<IdnCdQual>92</IdnCdQual>
+				{if ($tcSHP_Shpmnt/TCSHPOrderLookup[DocumentNumber=$tcSHP_Order/DocumentNumber]/SalesTable_2/TCExtSalesTable/MarkForID != '') then (
+					<IdnCd>
+						{$tcSHP_Shpmnt/TCSHPOrderLookup[DocumentNumber=$tcSHP_Order/DocumentNumber]/SalesTable_2/TCExtSalesTable/MarkForID/text()}
+					</IdnCd>
+				)else (
+					<IdnCd>
+						{$tcSHP_Shpmnt/TCSHPOrderLookup[DocumentNumber=$tcSHP_Order/DocumentNumber]/SalesTable_2/TCExtSalesTable/ShipToID/text()}
+					</IdnCd>
+				)}
+			</N1>
+		</HLGrpN1Grp>
+	</BaseHLGrp>,
+	local:getBaseContainerPacks($tcSHP_Order,/OutDoc)
+	)
+	}
+	
+	<CTT>
+		<NumberOfLineItems>{max(/OutDoc/Orders//HierachyID)}</NumberOfLineItems>
+		<HashTotal>{sum(/OutDoc/Orders/Order/BaseContainers/Container/Items/Item/QtyPacked)}</HashTotal>
+	</CTT>
+	
+</TS_856>
+</X12_856_4030Class>

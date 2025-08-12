@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocCustInvoiceJourDSP</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+///  The DocCustInvoiceJourDSP class is a DSP class for the CustInvoiceJour report.
+/// </summary>
+public class DocCustInvoiceJourDSP extends DocDataSourceProviderSrsReporting
+{
+    const str BillingClassification = 'BillingClassification';
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>description</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the class description.
+    /// </summary>
+    /// <returns>The class description</returns>
+    public ClassDescription description()
+    {
+        return 'Customer invoice journal DSP';
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addCustomLabels</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This overridden method adds additional custom labels to the DDSP to use them in template designer.
+    /// Learn more: https://ax.docentric.com/d365-how-to-manuals/d365-miscellaneous/d365-how-to-add-missing-labels-to-multilingual-reports/
+    /// </summary>
+    /// <param name = "_labelMap">Label map</param>
+    protected void addCustomLabels(Map _labelMap)
+    {
+        super(_labelMap);
+
+        // Labels in order of appearance on document from top to bottom, left to right.
+
+        // Pagination
+        _labelMap.insert(literalStr("@SYS5250"), 'Page');
+        _labelMap.insert(literalStr("@SYS26401"), 'of');
+
+        //Table header
+        _labelMap.insert(literalStr('@SYS58518'), 'Invoicing name');
+        _labelMap.insert(literalStr('@SYS342928'), 'Selected misc. charges');
+        _labelMap.insert(literalStr('@SYS177544'), 'Sales tax');
+        _labelMap.insert(literalStr('@SYS342927'), 'Selected sales taxes');
+        _labelMap.insert(literalStr('@SYS70455'), 'Invoice amount, currency');
+        _labelMap.insert(literalStr('@SYS9458'), 'Invoice amount');
+
+        // Table total section
+        _labelMap.insert(literalStr('@SYS182563'), 'Total');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addParameters</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Extend/Override this method in order to add additional parameters to the report data source.
+    /// </summary>
+    /// <param name="_recordBuilderParameters">
+    /// Record builder for the Parameters data section.
+    /// </param>
+    protected void addParameters(DocXmlRecordBuilder _recordBuilderParameters)
+    {
+        super(_recordBuilderParameters);
+
+        // We are adding additional parameter based on the flag from Account receivable parameters
+        _recordBuilderParameters.addCalculatedFieldEnum('UseBillingClassification', enumStr(NoYes), CustParameters::find().CustUseBillingClassification_PSN);
+
+        // Added all parameters except the BillingClassification parameter.
+        // This parameter is of the List data type, and serialization the List data type
+        // to XML List is not supported out-of-the-box by Docentric AX Framework.
+        // That's why we will serialize it manually.
+
+        // For the BillingClassification parameter add a new data record.
+        DocXmlRecord billingClassificationDataRecord = _recordBuilderParameters.addCalculatedRecord(BillingClassification);
+
+        List billingClassificationList = this.getSrsRdpContract().parmBillingClassification();
+        if (billingClassificationList == null)
+        {
+            return;
+        }
+
+        // Add each element of the list that represents the BillingClassification
+        // parameter as a separate data field.
+        ListEnumerator billingClassificationEnum = billingClassificationList.getEnumerator();
+        int i = 0;
+        while (billingClassificationEnum.moveNext())
+        {
+            i++;
+            str billingClassificationFieldName = strFmt('%1_%2', BillingClassification, i);
+            str billingClassificationFieldValue = billingClassificationEnum.current();
+            if (billingClassificationFieldValue == "@GLS223107")
+            {
+                billingClassificationDataRecord.addCalculatedField(
+                billingClassificationFieldName, 'No value selected');
+            }
+            else
+            {
+                billingClassificationDataRecord.addCalculatedField(
+                billingClassificationFieldName, billingClassificationFieldValue);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

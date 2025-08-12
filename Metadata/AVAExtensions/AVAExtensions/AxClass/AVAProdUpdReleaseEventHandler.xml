@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAProdUpdReleaseEventHandler</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Production release event handler 
+/// </summary>
+class AVAProdUpdReleaseEventHandler
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>ProdSetupRelease_OnPostRun</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calling the on post run
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormEventHandler(formStr(ProdSetupRelease), FormEventType::PostRun)]
+    public static void ProdSetupRelease_OnPostRun(xFormRun sender, FormEventArgs e)
+    {
+        ProdParmRelease prodParmRelease;
+        FormRun         formRun = sender;
+        FormDataSource  fds;
+        
+        fds = formRun.dataSource(formDataSourceStr(ProdSetupRelease,ProdParmRelease));
+
+        prodParmRelease = fds.cursor();
+
+        formRun.design().controlName(formControlStr(ProdParmRelease, AVASetupButtonProdJob)).enabled((prodParmRelease.AVAPrintProdJob == NoYes::Yes) ? true : false);
+        formRun.design().controlName(formControlStr(ProdParmRelease, AVASetupButtonWorkJob)).enabled((prodParmRelease.AVAPrintWorkJob == NoYes::Yes)? true : false);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>AVAPrintProdJobDefault_OnModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls on modified method 
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormControlEventHandler(formControlStr(ProdSetupRelease, AVAPrintProdJob), FormControlEventType::Modified)]
+    public static void AVAPrintProdJobDefault_OnModified(FormControl sender, FormControlEventArgs e)
+    {
+        ProdParmRelease prodParmRelease;
+        FormRun         formRun = sender.formRun();
+        FormDataSource  fds;
+        
+        fds = formRun.dataSource(formDataSourceStr(ProdSetupRelease,ProdParmRelease));
+
+        prodParmRelease = fds.cursor();
+
+        formRun.design().controlName(formControlStr(ProdSetupRelease, AVASetupButtonProdJob)).enabled(prodParmRelease.AVAPrintProdJob);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>AVAPrintWorkJobDefault1_OnModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the on modified method 
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormControlEventHandler(formControlStr(ProdSetupRelease, AVAPrintWorkJob), FormControlEventType::Modified)]
+    public static void AVAPrintWorkJobDefault1_OnModified(FormControl sender, FormControlEventArgs e)
+    {
+        ProdParmRelease prodParmRelease;
+        FormRun         formRun = sender.formRun();
+        FormDataSource  fds;
+        
+        fds = formRun.dataSource(formDataSourceStr(ProdSetupRelease,ProdParmRelease));
+
+        prodParmRelease = fds.cursor();
+
+        formRun.design().controlName(formControlStr(ProdSetupRelease, AVASetupButtonWorkJob)).enabled(prodParmRelease.AVAPrintWorkJob);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>AVASetupButtonProdJobDefault_OnClicked</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the click method 
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormControlEventHandler(formControlStr(ProdSetupRelease, AVASetupButtonProdJob), FormControlEventType::Clicked)]
+    public static void AVASetupButtonProdJobDefault_OnClicked(FormControl sender, FormControlEventArgs e)
+    {
+        ProdParmRelease prodParmRelease;
+        FormDataSource  fds;
+        SRSPrintDestinationSettings printJobSettings;
+
+        fds = sender.formRun().dataSource(formDataSourceStr(ProdSetupRelease,ProdParmRelease));
+
+        prodParmRelease = fds.cursor();
+
+        printJobSettings = new SRSPrintDestinationSettings(prodParmRelease.AVASetupPrintProdJob);
+        SrsReportRunUtil::showSettingsDialog(printJobSettings);
+        prodParmRelease.AVASetupPrintProdJob = printJobSettings.pack();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>AVASetupButtonWorkJobDefault_OnClicked</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the clciked method 
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormControlEventHandler(formControlStr(ProdSetupRelease, AVASetupButtonWorkJob), FormControlEventType::Clicked)]
+    public static void AVASetupButtonWorkJobDefault_OnClicked(FormControl sender, FormControlEventArgs e)
+    {
+        ProdParmRelease prodParmRelease;
+        FormDataSource  fds;
+        SRSPrintDestinationSettings printJobSettings;
+
+        fds = sender.formRun().dataSource(formDataSourceStr(ProdSetupRelease,ProdParmRelease));
+
+        prodParmRelease = fds.cursor();
+
+        printJobSettings = new SRSPrintDestinationSettings(prodParmRelease.AVASetupPrintWorkJob);
+        SrsReportRunUtil::showSettingsDialog(printJobSettings);
+        prodParmRelease.AVASetupPrintWorkJob = printJobSettings.pack();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>AVAPrintProdJob_OnModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the modified method 
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormDataFieldEventHandler(formDataFieldStr(ProdParmRelease, ProdParmRelease, AVAPrintProdJob), FormDataFieldEventType::Modified)]
+    public static void AVAPrintProdJob_OnModified(FormDataObject sender, FormDataFieldEventArgs e)
+    {
+        ProdParmRelease prodParmRelease;
+        FormDataSource  fds = sender.datasource();
+
+        fds.executeQuery();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>AVAPrintWorkJob_OnModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    [FormDataFieldEventHandler(formDataFieldStr(ProdParmRelease, ProdParmRelease, AVAPrintWorkJob), FormDataFieldEventType::Modified)]
+    public static void AVAPrintWorkJob_OnModified(FormDataObject sender, FormDataFieldEventArgs e)
+    {
+        ProdParmRelease prodParmRelease;
+        FormDataSource  fds = sender.datasource();
+
+        fds.executeQuery();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>ProdParmRelease_OnActivated</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the activated method 
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormDataSourceEventHandler(formDataSourceStr(ProdParmRelease, ProdParmRelease), FormDataSourceEventType::Activated)]
+    public static void ProdParmRelease_OnActivated(FormDataSource sender, FormDataSourceEventArgs e)
+    {
+        ProdParmRelease prodParmRelease;
+        FormDataSource  fds;
+        FormRun         formRun = sender.formRun();
+        fds = formRun.dataSource(formDataSourceStr(ProdParmRelease,ProdParmRelease));
+
+        prodParmRelease = fds.cursor();
+        
+        formRun.design().controlName(formControlStr(ProdParmRelease, AVASetupButtonProdJob)).enabled((prodParmRelease.AVAPrintProdJob == NoYes::Yes) ? true : false);
+        formRun.design().controlName(formControlStr(ProdParmRelease, AVASetupButtonWorkJob)).enabled((prodParmRelease.AVAPrintWorkJob == NoYes::Yes)? true : false);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>AVASetupButtonProdJob_OnClicked</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the clicked method 
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormControlEventHandler(formControlStr(ProdParmRelease, AVASetupButtonProdJob), FormControlEventType::Clicked)]
+    public static void AVASetupButtonProdJob_OnClicked(FormControl sender, FormControlEventArgs e)
+    {
+        ProdParmRelease prodParmRelease;
+        FormDataSource  fds;
+        SRSPrintDestinationSettings printJobSettings;
+
+        fds = sender.formRun().dataSource(formDataSourceStr(ProdParmRelease,ProdParmRelease));
+
+        prodParmRelease = fds.cursor();
+
+        printJobSettings = new SRSPrintDestinationSettings(prodParmRelease.AVASetupPrintProdJob);
+        SrsReportRunUtil::showSettingsDialog(printJobSettings);
+        prodParmRelease.AVASetupPrintProdJob = printJobSettings.pack();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>AVASetupButtonWorkJob_OnClicked</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the clicked method 
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormControlEventHandler(formControlStr(ProdParmRelease, AVASetupButtonWorkJob), FormControlEventType::Clicked)]
+    public static void AVASetupButtonWorkJob_OnClicked(FormControl sender, FormControlEventArgs e)
+    {
+        ProdParmRelease prodParmRelease;
+        FormDataSource  fds;
+        SRSPrintDestinationSettings printJobSettings;
+
+        fds = sender.formRun().dataSource(formDataSourceStr(ProdParmRelease,ProdParmRelease));
+
+        prodParmRelease = fds.cursor();
+
+        printJobSettings = new SRSPrintDestinationSettings(prodParmRelease.AVASetupPrintWorkJob);
+        SrsReportRunUtil::showSettingsDialog(printJobSettings);
+        prodParmRelease.AVASetupPrintWorkJob = printJobSettings.pack();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

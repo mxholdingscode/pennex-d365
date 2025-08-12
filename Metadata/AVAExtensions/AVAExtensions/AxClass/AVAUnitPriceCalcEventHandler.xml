@@ -1,0 +1,392 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAUnitPriceCalcEventHandler</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <C>AVAUnitPriceCalcEventHandler </C>
+/// </summary>
+internal final class AVAUnitPriceCalcEventHandler
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>calcSalesUnitPrice</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calculate sales unit price
+    /// </summary>
+    /// <param name = "_salesLine">_salesLine</param>
+    /// <param name = "_isPrice">_isPrice</param>
+    /// <param name = "_isUpdate">_isUpdate</param>
+    public static void calcSalesUnitPrice(SalesLine _salesLine, boolean _isPrice = false, boolean _isUpdate = false)
+    {
+        PriceDiscAdmTrans               priceDiscAdmTrans;
+        PriceDiscAdmTable               priceDiscAdmTable;
+        PriceDiscTable                  priceDiscTable;
+        InventTableModule               inventTableModule;
+        InventDim                       inventDim, inventDimLoc;
+        InventTable                     inventTable;
+        SalesTable                      salesTable = _salesLine.salesTable();
+
+        select Amount,OriginalPriceDiscAdmTransRecId,RecId from priceDiscTable
+                    where    priceDiscTable.Relation                == PriceType::PriceSales
+                            &&   priceDiscTable.Module              == ModuleInventCustVend::Cust
+                            &&   priceDiscTable.ItemCode            == PriceDiscProductCodeType::Table
+                            &&   ((priceDiscTable.AccountCode       == PriceDiscPartyCodeType::Table
+                                  && priceDiscTable.AccountRelation == salesTable.CustAccount) ||
+                                 (priceDiscTable.AccountCode        == PriceDiscPartyCodeType::All && !priceDiscTable.AccountRelation))
+                            &&   priceDiscTable.ItemRelation        == _salesLine.ItemId
+                            &&   _salesLine.ShippingDateRequested   >= priceDiscTable.FromDate
+                            &&   _salesLine.ShippingDateRequested   <= priceDiscTable.ToDate
+                            &&   _salesLine.QtyOrdered              >= priceDiscTable.QuantityAmountFrom
+                            &&   _salesLine.QtyOrdered              <= priceDiscTable.QuantityAmountTo
+                    exists join inventDim
+                            where inventDim.inventDimId == priceDiscTable.InventDimId
+                    exists join inventDimLoc
+                            where inventDimLoc.inventDimId       == _salesLine.InventDimId
+                                && ((priceDiscTable.AccountCode  == PriceDiscPartyCodeType::All  && ((inventDimLoc.InventSiteId      == inventDim.InventSiteId) || !inventDim.InventSiteId))
+                                || (priceDiscTable.AccountCode   == PriceDiscPartyCodeType::Table && (inventDimLoc.InventSiteId      == inventDim.InventSiteId))
+                                || (priceDiscTable.AccountCode   == PriceDiscPartyCodeType::All   && ((inventDimLoc.InventLocationId == inventDim.InventLocationId) || !inventDim.InventLocationId))
+                                || (priceDiscTable.AccountCode   == PriceDiscPartyCodeType::Table && (inventDimLoc.InventLocationId  == inventDim.InventLocationId)));
+
+        if (priceDiscTable)
+        {
+            if (_isUpdate && _salesLine.RecId)
+            {
+                _salesLine.selectForUpdate(true);
+            }
+
+            if (_isPrice)
+            {
+                _salesLine.SalesPrice = priceDiscTable.Amount;
+            }
+
+            select firstonly priceDiscAdmTrans
+                        where priceDiscAdmTrans.RecId   == priceDiscTable.OriginalPriceDiscAdmTransRecId;
+
+            if (priceDiscAdmTrans)
+            {
+                _salesLine.AVACommodityPricing = priceDiscAdmTrans.AVACommodityPricing;
+            }
+
+            if (_isUpdate && _salesLine.RecId)
+            {
+                _salesLine.doUpdate();
+            }
+        }
+        else
+        {
+            select firstonly inventTableModule
+                        where inventTableModule.itemid  == _salesLine.ItemId
+                        && inventTableModule.ModuleType == ModuleInventPurchSales::Sales;
+                
+            if (_isUpdate && _salesLine.RecId)
+            {
+                _salesLine.selectForUpdate(true);
+            }
+            
+            if (inventTableModule)
+            {
+                if (_isPrice)
+                {
+                    _salesLine.SalesPrice = inventTableModule.Price;
+                }
+            }
+            
+            select firstonly AVACommodityPricing from inventTable
+                where inventTable.ItemId == _salesLine.ItemId;
+
+            if (inventTable)
+            {
+                _salesLine.AVACommodityPricing = inventTable.AVACommodityPricing;
+            }
+
+            if (_isUpdate && _salesLine.RecId)
+            {
+                _salesLine.doUpdate();
+            }
+
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>calcPurchUnitPrice</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calculate purchase unit price
+    /// </summary>
+    /// <param name = "_purchLine">_purchLine</param>
+    /// <param name = "_isPrice">_isPrice</param>
+    /// <param name = "_isUpdate">_isUpdate</param>
+    public static void calcPurchUnitPrice(PurchLine _purchLine, boolean _isPrice = false, boolean _isUpdate = false)
+    {
+        PriceDiscAdmTrans               priceDiscAdmTrans;
+        PriceDiscAdmTable               priceDiscAdmTable;
+        PriceDiscTable                  priceDiscTable;
+        InventTableModule               inventTableModule;
+        InventDim                       inventDim, inventDimLoc;
+        InventTable                     inventTable;
+        PurchTable                      purchTable = _purchLine.purchTable();
+
+        select Amount,OriginalPriceDiscAdmTransRecId,RecId from priceDiscTable
+                    where    priceDiscTable.Relation           == PriceType::PricePurch
+                        &&   priceDiscTable.Module                == ModuleInventCustVend::Vend
+                        &&   priceDiscTable.ItemCode              == PriceDiscProductCodeType::Table
+                        &&   ((priceDiscTable.AccountCode         == PriceDiscPartyCodeType::Table
+                                && priceDiscTable.AccountRelation == purchTable.OrderAccount) ||
+                              (priceDiscTable.AccountCode         == PriceDiscPartyCodeType::All && !priceDiscTable.AccountRelation))
+                        &&   priceDiscTable.ItemRelation          == _purchLine.ItemId
+                        &&   _purchLine.DeliveryDate              >= priceDiscTable.FromDate
+                        &&   _purchLine.DeliveryDate              <= priceDiscTable.ToDate
+                        &&   _purchLine.QtyOrdered                >= priceDiscTable.QuantityAmountFrom
+                        &&   _purchLine.QtyOrdered                <= priceDiscTable.QuantityAmountTo
+                    exists join inventDim
+                        where inventDim.inventDimId == priceDiscTable.InventDimId
+                     exists join inventDimLoc
+                        where inventDimLoc.inventDimId       == _purchLine.InventDimId
+                            && ((priceDiscTable.AccountCode  == PriceDiscPartyCodeType::All  && ((inventDimLoc.InventSiteId      == inventDim.InventSiteId) || !inventDim.InventSiteId))
+                            || (priceDiscTable.AccountCode   == PriceDiscPartyCodeType::Table && (inventDimLoc.InventSiteId      == inventDim.InventSiteId))
+                            || (priceDiscTable.AccountCode   == PriceDiscPartyCodeType::All   && ((inventDimLoc.InventLocationId == inventDim.InventLocationId) || !inventDim.InventLocationId))
+                            || (priceDiscTable.AccountCode   == PriceDiscPartyCodeType::Table && (inventDimLoc.InventLocationId  == inventDim.InventLocationId)));
+
+        if (priceDiscTable)
+        {
+            if (_isUpdate && _purchLine.RecId)
+            {
+                _purchLine.selectForUpdate(true);
+            }
+
+            if (_isPrice)
+            {
+                _purchLine.PurchPrice = priceDiscTable.Amount;
+            }
+
+            select firstonly priceDiscAdmTrans
+                        where priceDiscAdmTrans.RecId   == priceDiscTable.OriginalPriceDiscAdmTransRecId;
+
+            if (priceDiscAdmTrans)
+            {
+                _purchLine.AVACommodityPricing = priceDiscAdmTrans.AVACommodityPricing;
+            }
+
+            if (_isUpdate && _purchLine.RecId)
+            {
+                _purchLine.doUpdate();
+            }
+        }
+        else
+        {
+            select firstonly inventTableModule
+                        where inventTableModule.itemid      == _purchLine.ItemId
+                            && inventTableModule.ModuleType == ModuleInventPurchSales::Purch;
+              
+            if (_isUpdate && _purchLine.RecId)
+            {
+                _purchLine.selectForUpdate(true);
+            }
+
+            if (inventTableModule)
+            {
+                if (_isPrice)
+                {
+                    _purchLine.PurchPrice          = inventTableModule.Price;
+                }
+            }
+
+            select firstonly AVACommodityPricing from inventTable
+                where inventTable.ItemId == _purchLine.ItemId;
+
+            if (inventTable)
+            {
+                _purchLine.AVACommodityPricing = inventTable.AVACommodityPricing;
+            }
+
+            if (_isUpdate && _purchLine.RecId)
+            {
+                _purchLine.doUpdate();
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>SalesLine_ShippingDateRequested_OnModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Shipping date requested 
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    [FormControlEventHandler(formControlStr(SalesTable, SalesLine_ShippingDateRequested), FormControlEventType::Modified),
+     SuppressBPWarning('BPParameterNotUsed', 'Parameter required by the event interface.')]
+    public static void SalesLine_ShippingDateRequested_OnModified(FormControl sender, FormControlEventArgs e)
+    {
+        FormRun                         formRun        = sender.formRun();
+        FormDataSource                  fds;
+        SalesLine                       salesLine;
+        SalesTable                      salesTable;
+        PriceDiscTable                  priceDiscTable;
+        InventDim                       inventDim, inventDimLoc;
+        boolean                         isUpdate;
+        InventTableModule               inventTableModule;
+        AgreementLineQuantityCommitment agreementLineQuantityCommitment;
+        PriceDiscAdmTrans               priceDiscAdmTrans;
+        PriceDiscAdmTable               priceDiscAdmTable;
+        InventTable                     inventTable;
+        PurchDeliverySchedule           purchDeliverySchedule;
+        SalesDeliverySchedule           salesDeliverySchedule;
+
+        fds = formRun.dataSource(formDataSourceStr(SalesTable, SalesLine));
+
+        salesLine  = fds.cursor();
+        salesTable = salesLine.salesTable();
+
+        salesLine.selectForUpdate(true);
+
+        select firstonly salesDeliverySchedule
+            where salesDeliverySchedule.DeliveryLine == salesLine.InventTransId;
+                   
+
+        ttsbegin;
+
+        if (salesDeliverySchedule && salesLine.AVACommodityPricing == NoYes::Yes)
+        {
+            if (salesLine.MatchingAgreementLine)
+            {
+                AgreementLine agreementLine = AgreementLine::find(salesLine.MatchingAgreementLine);
+            
+                if (agreementLine)
+                {
+                    agreementLineQuantityCommitment = AgreementLineQuantityCommitment::find(agreementLine.RecId);
+
+                    if (agreementLineQuantityCommitment)
+                    {
+                        salesLine.SalesPrice = agreementLineQuantityCommitment.PricePerUnit;
+                        salesLine.doUpdate();
+                    }
+                }
+            }
+            else
+            {
+                AVAUnitPriceCalcEventHandler::calcSalesUnitPrice(salesLine, true, true);
+            }
+        }
+        else
+        {
+            AVAUnitPriceCalcEventHandler::calcSalesUnitPrice(salesLine, false, true);
+        }
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>DeliveryDate_OnModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Delivery date modified 
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    [FormControlEventHandler(formControlStr(PurchTable, DeliveryDate), FormControlEventType::Modified),
+    SuppressBPWarning('BPParameterNotUsed', 'Parameter required by the event interface.')]
+    public static void DeliveryDate_OnModified(FormControl sender, FormControlEventArgs e)
+    {
+        FormRun                         formRun        = sender.formRun();
+        FormDataSource                  fds;
+        PurchLine                       purchLine;
+        PurchTable                      purchTable;
+        PriceDiscTable                  priceDiscTable;
+        InventDim                       inventDim, inventDimLoc;
+        boolean                         isUpdate;
+        InventTableModule               inventTableModule;
+        AgreementLineQuantityCommitment agreementLineQuantityCommitment;
+        PurchDeliverySchedule           purchDeliverySchedule;
+        PriceDiscAdmTrans               priceDiscAdmTrans;
+
+        fds = formRun.dataSource(formDataSourceStr(PurchTable, PurchLine));
+
+        purchLine  = fds.cursor();
+        purchTable = purchLine.purchTable();
+
+        ttsbegin;
+
+        purchLine.selectForUpdate(true);
+
+        select firstonly purchDeliverySchedule
+                where purchDeliverySchedule.DeliveryLine == purchLine.InventTransId
+                   && !purchDeliverySchedule.IsDeleted;
+
+
+        if (purchDeliverySchedule && purchLine.AVACommodityPricing == NoYes::Yes)
+        {
+            if (purchLine.MatchingAgreementLine)
+            {
+                AgreementLine agreementLine = AgreementLine::find(purchLine.MatchingAgreementLine);
+            
+                if (agreementLine)
+                {
+                    agreementLineQuantityCommitment = AgreementLineQuantityCommitment::find(agreementLine.RecId);
+
+                    if (agreementLineQuantityCommitment)
+                    {
+                        purchLine.PurchPrice = agreementLineQuantityCommitment.PricePerUnit;
+                        purchLine.doUpdate();
+                    }
+                }
+            }
+            else
+            {
+                AVAUnitPriceCalcEventHandler::calcPurchUnitPrice(purchLine, true, true);
+            }
+        }
+        else
+        {
+            AVAUnitPriceCalcEventHandler::calcPurchUnitPrice(purchLine, false, true);
+        }
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>ItemRelation_OnModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    [FormDataFieldEventHandler(formDataFieldStr(PriceDiscAdm, PriceDiscAdmTrans, ItemRelation), FormDataFieldEventType::Modified)]
+    public static void ItemRelation_OnModified(FormDataObject sender, FormDataFieldEventArgs e)
+    {
+        FormDataSource                  fds;
+        PriceDiscAdmTrans               priceDiscAdmTrans;
+        InventTable                     inventTable;
+
+        fds = sender.datasource();
+
+        priceDiscAdmTrans  = fds.cursor();
+        
+        if (priceDiscAdmTrans.ItemCode  == PriceDiscProductCodeType::Table && priceDiscAdmTrans.ItemRelation)
+        {
+            inventTable = InventTable::find(priceDiscAdmTrans.ItemRelation);
+
+            if (inventTable)
+            {
+                priceDiscAdmTrans.AVACommodityPricing = inventTable.AVACommodityPricing;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

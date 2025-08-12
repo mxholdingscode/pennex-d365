@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVALedgerJournalNameLookupEventHandler</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Lookup of journal name event handler
+/// </summary>
+class AVALedgerJournalNameLookupEventHandler
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>ProdParametersDim_AVAJournalName_OnLookup</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Lookup of the journal names
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormControlEventHandler(formControlStr(ProdParameters, ProdParametersDim_AVAJournalName), FormControlEventType::Lookup),
+    SuppressBPWarning('BPParameterNotUsed','Parameter required by the event interface.')]
+    public static void ProdParametersDim_AVAJournalName_OnLookup(FormControl sender, FormControlEventArgs e)
+    {
+        SysTableLookup          sysTableLookup          = SysTableLookup::newParameters(tableNum(LedgerJournalName), sender);
+        Query                   query                   = new Query();
+        QueryBuildDataSource    queryBuildDataSource    = query.addDataSource(tableNum(LedgerJournalName));
+        QueryBuildRange         queryBuildRange         = queryBuildDataSource.addRange(fieldNum(LedgerJournalName, JournalType));
+
+        FormControlCancelableSuperEventArgs   cs = e;
+        
+        cs.CancelSuperCall();
+
+        queryBuildRange.value(queryValue(LedgerJournalType::Daily));
+        sysTableLookup.parmQuery(query);
+
+        sysTableLookup.addLookupfield(fieldNum(LedgerJournalName, JournalName));
+        sysTableLookup.addLookupfield(fieldNum(LedgerJournalName,JournalType));
+       
+        sysTableLookup.performFormLookup();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

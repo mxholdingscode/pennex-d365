@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENProdUpdReportFinished_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// CoC for the <c>ProdUpdReportFinished</c>
+/// </summary>
+[ExtensionOf(classStr(ProdUpdReportFinished))]
+final class PENProdUpdReportFinished_Extension
+{
+    private ProdJournalId PENPickingListJournalId;
+    private ProdJournalId PENRouteCardJournalId;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>parmPENPickingListJournalId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Getter and setter for the picking list journal id
+    /// </summary>
+    /// <param name = "_PENPickingListJournalId">Picking list journal id to set</param>
+    /// <returns>This returns the picking list journal id</returns>
+    public ProdJournalId parmPENPickingListJournalId(ProdJournalId _PENPickingListJournalId = PENPickingListJournalId)
+    {
+        PENPickingListJournalId = _PENPickingListJournalId;
+        return PENPickingListJournalId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmPENRouteCardJournalId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Getter and setter for the route card journal id
+    /// </summary>
+    /// <param name = "_PENRouteCardJournalId">Route card journal id to set</param>
+    /// <returns>This returns the route card journal id</returns>
+    public ProdJournalId parmPENRouteCardJournalId(ProdJournalId _PENRouteCardJournalId = PENRouteCardJournalId)
+    {
+        PENRouteCardJournalId = _PENRouteCardJournalId;
+        return PENRouteCardJournalId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Wrapping the <c>createJournal</c> method for
+    /// 1. Setting the <c>parmPENPickingListJournalId</c> with the created picking list journal Id
+    /// </summary>
+    /// <returns>The created production journal.</returns>
+    protected ProdJournalTable createJournal()
+    {
+        ProdJournalTable createdPickListProdJournalTable = next createJournal();
+        this.parmPENPickingListJournalId(createdPickListProdJournalTable.JournalId);
+        return createdPickListProdJournalTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateRouteConsumption</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Wrapping the <c>updateRouteConsumption</c> method for
+    /// 1.  Setting the <c>parmPENRouteCardJournalId</c> with the current route card journal Id
+    ///     by introducing a disposable context to set the route card journal id from the downstream
+    ///     <c>ProdJournalCreateRoute</c> class 
+    ///     <c>usedProdJournalTable</c> method
+    /// </summary>
+    void updateRouteConsumption()
+    {
+        using (PENProdUpdReportFinishedRouteCardJournalContext context = PENProdUpdReportFinishedRouteCardJournalContext::construct())
+        {
+            next updateRouteConsumption();
+            this.parmPENRouteCardJournalId(context.parmProdRouteCardJournalId());
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Wrapping the <c>run</c> method for
+    /// 1. calling the <c>PENUpdateRAFReference</c> method
+    /// </summary>
+    void run()
+    {
+        next run();
+        this.PENUpdateRAFReference();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENUpdateRAFReference</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the PENProdJournalIdRAF in the related picking list and route card journals
+    /// </summary>
+    void PENUpdateRAFReference()
+    {
+        #OCCRetryCount
+
+        //Putting the same try-catch statements that is there in the <c>run</c> method
+        try
+        {
+            ttsbegin;
+            ProdJournalId       rafJournalIdloc             = this.parmRAFJournalId();
+            ProdJournalTable    pickListProdJournalUpdloc   = ProdJournalTable::find(this.parmPENPickingListJournalId(), true);
+
+            if(pickListProdJournalUpdloc)
+            {
+                pickListProdJournalUpdloc.PENProdJournalIdRAF   = rafJournalIdloc;
+                pickListProdJournalUpdloc.doUpdate();
+            }
+
+            ProdJournalTable    routeCardProdJournalUpdloc  = ProdJournalTable::find(this.parmPENRouteCardJournalId(), true);
+
+            if(routeCardProdJournalUpdloc)
+            {
+                routeCardProdJournalUpdloc.PENProdJournalIdRAF  = rafJournalIdloc;
+                routeCardProdJournalUpdloc.doUpdate();
+            }
+            ttscommit;
+        }
+        catch (Exception::Deadlock)
+        {
+            retry;
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch (Exception::Error)
+        {
+            throw (Exception::Error);
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

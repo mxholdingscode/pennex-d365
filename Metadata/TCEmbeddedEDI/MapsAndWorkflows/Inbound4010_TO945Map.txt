@@ -1,0 +1,894 @@
+﻿(: Module-WHS :)
+(: Function-ShipAdvice :)
+(: SubFunction-TransferOrder :)
+(: DocClass-X12_945_4010Class :)
+(: DataEngine-Default :)
+
+declare function local:fnTrueFalseToNoYesString($inCode as xs:string) as xs:string {
+    let $methodCodes := 
+        <methodCodes>
+            <method name="false" code="No"/>
+            <method name="False" code="No"/>
+            <method name="true" code="Yes"/>
+            <method name="True" code="Yes"/>
+        </methodCodes>
+    return data($methodCodes//method[@name = $inCode]/@code)
+};
+
+declare function local:fnErpChargeCategoryLookupString($inCode as xs:string) as xs:string {
+    let $methodCodes := 
+        <methodCodes>
+            <method name="0" code="Fixed"/>
+            <method name="1" code="Pcs"/>
+            <method name="2" code="Percent"/>
+            <method name="3" code="InterCompanyPercent"/>
+        </methodCodes>
+    return data($methodCodes//method[@name = $inCode]/@code)
+};
+
+<TCWHS_ShipAdvice class="entity">
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/MessageID) then
+        <InboundMessageID>
+            { /X12_945_4010Class/TS_945/ShipAdvice/MessageID/text() }
+        </InboundMessageID>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/AppServerID) then
+        <AppServerRecID>
+            { /X12_945_4010Class/TS_945/ShipAdvice/AppServerID/text() }
+        </AppServerRecID>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/AppServerGUID) then
+        <AppServerGuid>
+            { /X12_945_4010Class/TS_945/ShipAdvice/AppServerGUID/text() }
+        </AppServerGuid>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/HasLineErrors) then
+        <HasLineErrors>
+            { local:fnTrueFalseToNoYesString(/X12_945_4010Class/TS_945/ShipAdvice/HasLineErrors/text()) }
+        </HasLineErrors>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/BOL) then
+        <BillofLading>
+            { /X12_945_4010Class/TS_945/ShipAdvice/BOL/text() }
+        </BillofLading>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/PRO) then
+        <PRONumber>
+            { /X12_945_4010Class/TS_945/ShipAdvice/PRO/text() }
+        </PRONumber>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/LoadRef) then
+        <LoadReference>
+            { /X12_945_4010Class/TS_945/ShipAdvice/LoadRef/text() }
+        </LoadReference>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/Tracking) then
+        <TrackingNumber>
+            { /X12_945_4010Class/TS_945/ShipAdvice/Tracking/text() }
+        </TrackingNumber>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/Trailer) then
+        <TrailerNumber>
+            { /X12_945_4010Class/TS_945/ShipAdvice/Trailer/text() }
+        </TrailerNumber>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/Seal) then
+        <SealNumber>
+            { /X12_945_4010Class/TS_945/ShipAdvice/Seal/text() }
+        </SealNumber>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/ShippingMethod) then
+        <ModeOfDelivery>
+            { /X12_945_4010Class/TS_945/ShipAdvice/ShippingMethod/text() }
+        </ModeOfDelivery>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/CarrierName) then
+        <CarrierName>
+            { /X12_945_4010Class/TS_945/ShipAdvice/CarrierName/text() }
+        </CarrierName>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/CarrierType) then
+        <CarrierType>
+            { /X12_945_4010Class/TS_945/ShipAdvice/CarrierType/text() }
+        </CarrierType>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/ShipmentWeight) then
+        <ShipmentWeight>
+            { /X12_945_4010Class/TS_945/ShipAdvice/ShipmentWeight/text() }
+        </ShipmentWeight>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/ShipmentWeightUoM) then
+        <ShipmentWeightUoM>
+            { /X12_945_4010Class/TS_945/ShipAdvice/ShipmentWeightUoM/text() }
+        </ShipmentWeightUoM>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/TransmittedDate) then
+        <DateTransmitted>
+            { xs:date(substring(/X12_945_4010Class/TS_945/ShipAdvice/TransmittedDate/text(), 1, 10)) }
+        </DateTransmitted>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/ShipmentDate) then
+        <DateShipped>
+            { xs:date(substring(/X12_945_4010Class/TS_945/ShipAdvice/ShipmentDate/text(), 1, 10)) }
+        </DateShipped>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/ArrivalDate) then
+        <ArrivalDate>
+            { xs:date(substring(/X12_945_4010Class/TS_945/ShipAdvice/ArrivalDate/text(), 1, 10)) }
+        </ArrivalDate>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/PaymentMethod) then
+        <PaymentMethod>
+            { /X12_945_4010Class/TS_945/ShipAdvice/PaymentMethod/text() }
+        </PaymentMethod>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/SalesOrderNumber) then
+        <TransferId>
+            { /X12_945_4010Class/TS_945/ShipAdvice/SalesOrderNumber/text() }
+        </TransferId>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/SCAC) then
+        <SCAC>
+            { /X12_945_4010Class/TS_945/ShipAdvice/SCAC/text() }
+        </SCAC>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/ShipmentNum) then
+        <ShipmentNumber>
+            { /X12_945_4010Class/TS_945/ShipAdvice/ShipmentNum/text() }
+        </ShipmentNumber>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/TradingPartner) then
+        <TradingPartnerID>
+            { /X12_945_4010Class/TS_945/ShipAdvice/TradingPartner/text() }
+        </TradingPartnerID>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/CustomerID) then
+        <CoreCustomer>
+            { /X12_945_4010Class/TS_945/ShipAdvice/CustomerID/text() }
+        </CoreCustomer>
+        else ()
+    }
+    {if (/X12_945_4010Class/TS_945/ShipAdvice/ShipOrderRecId) then
+        <originalShipOrder>
+            { /X12_945_4010Class/TS_945/ShipAdvice/ShipOrderRecId/text() }
+        </originalShipOrder>
+        else ()
+    }
+    {for $LineSummary in /X12_945_4010Class/TS_945/ShipAdvice/LineSummaries
+        where xs:boolean($LineSummary/InclOnShipAdv)
+        return
+            <TCWHS_SA_LineSum class="entity">
+                {if ($LineSummary/ItemID) then
+                    <ItemID>
+                        { $LineSummary/ItemID/text() }
+                    </ItemID>
+                    else ()
+                }
+                {if ($LineSummary/QtyShipped) then
+                    <QtyRegistered>
+                        { $LineSummary/QtyShipped/text() }
+                    </QtyRegistered>
+                    else ()
+                }
+                {if ($LineSummary/QtyOrdered) then
+                    <QtyOrdered>
+                        { $LineSummary/QtyOrdered/text() }
+                    </QtyOrdered>
+                    else ()
+                }
+                {if ($LineSummary/CW_QtyShipped) then
+                    <CW_QtyRegistered>
+                        { $LineSummary/CW_QtyShipped/text() }
+                    </CW_QtyRegistered>
+                    else ()
+                }
+                {if ($LineSummary/CW_QtyOrdered) then
+                    <CW_QtyOrdered>
+                        { $LineSummary/CW_QtyOrdered/text() }
+                    </CW_QtyOrdered>
+                    else ()
+                }
+                {if ($LineSummary/CW_Unit) then
+                    <CW_ItemUM>
+                        { $LineSummary/CW_Unit/text() }
+                    </CW_ItemUM>
+                    else ()
+                }
+                {if ($LineSummary/ItemDetailData/Color) then
+                    <Color>
+                        { $LineSummary/ItemDetailData/Color/text() }
+                    </Color>
+                    else ()
+                }
+                {if ($LineSummary/ItemDetailData/Size) then
+                    <Size>
+                        { $LineSummary/ItemDetailData/Size/text() }
+                    </Size>
+                    else ()
+                }
+                {if ($LineSummary/ItemDetailData/Style) then
+                    <Config>
+                        { $LineSummary/ItemDetailData/Style/text() }
+                    </Config>
+                    else ()
+                }
+                {if ($LineSummary/ItemDetailData/R2Style) then
+                    <R2Style>
+                        { $LineSummary/ItemDetailData/R2Style/text() }
+                    </R2Style>
+                    else ()
+                }
+                {if ($LineSummary/ErpShipOrderLineSummaryRecID) then
+                    <WMSOrderRecID>
+                        { $LineSummary/ErpShipOrderLineSummaryRecID/text() }
+                    </WMSOrderRecID>
+                    else ()
+                }
+                {for $LXGrp in /X12_945_4010Class/TS_945/BaseLXGrp
+                    let $ShipAdviceLineCollection := $LXGrp/ShipAdviceLines
+                    return
+                        (for $ShipAdviceLineDetail in $ShipAdviceLineCollection
+                            where xs:boolean($ShipAdviceLineDetail/InclOnShipAdv) 
+                              and $ShipAdviceLineDetail/ItemID = $LineSummary/ItemID 
+                              and $ShipAdviceLineDetail/ItemDetailData/Color = $LineSummary/ItemDetailData/Color 
+                              and $ShipAdviceLineDetail/ItemDetailData/Size = $LineSummary/ItemDetailData/Size 
+                              and $ShipAdviceLineDetail/ItemDetailData/Style = $LineSummary/ItemDetailData/Style 
+                              and $ShipAdviceLineDetail/ItemDetailData/R2Style = $LineSummary/ItemDetailData/R2Style 
+                            return
+                                <TCWHS_ShipAdvLine class="entity">
+                                    {if ($ShipAdviceLineDetail/ErpShipOrderLineDetailRecID) then
+                                        <relatedOrderTransRecID>
+                                            { $ShipAdviceLineDetail/ErpShipOrderLineDetailRecID/text() }
+                                        </relatedOrderTransRecID>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/ErpShipOrderLineSummaryRecID) then
+                                        <relatedWMSOrderRecID>
+                                            { $ShipAdviceLineDetail/ErpShipOrderLineSummaryRecID/text() }
+                                        </relatedWMSOrderRecID>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/ItemID) then
+                                        <ItemID>
+                                            { $ShipAdviceLineDetail/ItemID/text() }
+                                        </ItemID>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/ItemDetailData/Color) then
+                                        <Color>
+                                            { $ShipAdviceLineDetail/ItemDetailData/Color/text() }
+                                        </Color>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/ItemDetailData/Size) then
+                                        <Size>
+                                            { $ShipAdviceLineDetail/ItemDetailData/Size/text() }
+                                        </Size>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/ItemDetailData/Style) then
+                                        <Config>
+                                            { $ShipAdviceLineDetail/ItemDetailData/Style/text() }
+                                        </Config>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/ItemDetailData/R2Style) then
+                                        <R2Style>
+                                            { $ShipAdviceLineDetail/ItemDetailData/R2Style/text() }
+                                        </R2Style>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/ItemDetailData/LotNumber) then
+                                        <BatchNumber>
+                                            { $ShipAdviceLineDetail/ItemDetailData/LotNumber/text() }
+                                        </BatchNumber>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/ItemDetailData/SerialNumber) then
+                                        <SerialNumber>
+                                            { $ShipAdviceLineDetail/ItemDetailData/SerialNumber/text() }
+                                        </SerialNumber>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/ItemDetailData/InventoryWmsLocation) then
+                                        <WmsLocationId>
+                                            { $ShipAdviceLineDetail/ItemDetailData/InventoryWmsLocation/text() }
+                                        </WmsLocationId>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/ItemDetailData/LicensePlateId) then
+                                        <LicensePlateId>
+                                            { $ShipAdviceLineDetail/ItemDetailData/LicensePlateId/text() }
+                                        </LicensePlateId>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/InventDimId) then
+                                        <InventoryDimensionId>
+                                            { $ShipAdviceLineDetail/InventDimId/text() }
+                                        </InventoryDimensionId>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/QtyShipped) then
+                                        <DeliveryQty>
+                                            { $ShipAdviceLineDetail/QtyShipped/text() }
+                                        </DeliveryQty>
+                                        else ()
+                                    }
+                                    {if ($LineSummary/Unit) then
+                                        <ItemUM>
+                                            { $LineSummary/Unit/text() }
+                                        </ItemUM>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/CW_QtyShipped) then
+                                        <CW_DeliveryQty>
+                                            { $ShipAdviceLineDetail/CW_QtyShipped/text() }
+                                        </CW_DeliveryQty>
+                                        else ()
+                                    }
+                                    {if ($LineSummary/CW_Unit) then
+                                        <CW_ItemUM>
+                                            { $LineSummary/CW_Unit/text() }
+                                        </CW_ItemUM>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/PackQty) then
+                                        <QtyPerContainer>
+                                            { $ShipAdviceLineDetail/PackQty/text() }
+                                        </QtyPerContainer>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/LineNum) then
+                                        <EdiLineNumber>
+                                            { $ShipAdviceLineDetail/LineNum/text() }
+                                        </EdiLineNumber>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/ExternalItemId) then
+                                        <EdiItemNumber>
+                                            { $ShipAdviceLineDetail/ExternalItemId/text() }
+                                        </EdiItemNumber>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/EdiColorCode) then
+                                        <EdiColor>
+                                            { $ShipAdviceLineDetail/EdiColorCode/text() }
+                                        </EdiColor>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/EdiSizeCode) then
+                                        <EdiSize>
+                                            { $ShipAdviceLineDetail/EdiSizeCode/text() }
+                                        </EdiSize>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/EdiStyleCode) then
+                                        <EdiStyle>
+                                            { $ShipAdviceLineDetail/EdiStyleCode/text() }
+                                        </EdiStyle>
+                                        else ()
+                                    }
+                                    {if ($ShipAdviceLineDetail/EdiR2StyleCode) then
+                                        <EdiR2Style>
+                                            { $ShipAdviceLineDetail/EdiR2StyleCode/text() }
+                                        </EdiR2Style>
+                                        else ()
+                                    }
+                                    {for $RefData1 in $ShipAdviceLineDetail/RefData
+                                        return
+                                            <TCWHS_SAL_EdiRefs class="entity">
+                                                {if ($RefData1/EdiSegmentName) then
+                                                    <EdiSegmentName>
+                                                        { $RefData1/EdiSegmentName/text() }
+                                                    </EdiSegmentName>
+                                                    else ()
+                                                }
+                                                {if ($RefData1/ReferenceCode) then
+                                                    <RefCode>
+                                                        { $RefData1/ReferenceCode/text() }
+                                                    </RefCode>
+                                                    else ()
+                                                }
+                                                {if ($RefData1/ReferenceValue1) then
+                                                    <RefValue1>
+                                                        { $RefData1/ReferenceValue1/text() }
+                                                    </RefValue1>
+                                                    else ()
+                                                }
+                                                {if ($RefData1/ReferenceValue2) then
+                                                    <RefValue2>
+                                                        { $RefData1/ReferenceValue2/text() }
+                                                    </RefValue2>
+                                                    else ()
+                                                }
+                                                {if ($RefData1/ReferenceValue3) then
+                                                    <RefValue3>
+                                                        { $RefData1/ReferenceValue3/text() }
+                                                    </RefValue3>
+                                                    else ()
+                                                }
+                                                {if ($RefData1/ReferenceValue4) then
+                                                    <RefValue4>
+                                                        { $RefData1/ReferenceValue4/text() }
+                                                    </RefValue4>
+                                                    else ()
+                                                }
+                                                {if ($RefData1/ReferenceValue5) then
+                                                    <RefValue5>
+                                                        { $RefData1/ReferenceValue5/text() }
+                                                    </RefValue5>
+                                                    else ()
+                                                }
+                                                {if ($RefData1/ReferenceValue6) then
+                                                    <RefValue6>
+                                                        { $RefData1/ReferenceValue6/text() }
+                                                    </RefValue6>
+                                                    else ()
+                                                }
+                                            </TCWHS_SAL_EdiRefs>
+                                    }
+                                    {for $Dates1 in $ShipAdviceLineDetail/Dates
+                                        return
+                                            <TCWHS_SAL_EdiDates class="entity">
+                                                {if ($Dates1/Qualifier) then
+                                                    <DateQualifier>
+                                                        { $Dates1/Qualifier/text() }
+                                                    </DateQualifier>
+                                                    else ()
+                                                }
+                                                <EDIDate>
+                                                    { $Dates1/RawDate/text() }
+                                                </EDIDate>
+                                                {if ($Dates1/RawTime) then
+                                                    <EDITime>
+                                                        { $Dates1/RawTime/text() }
+                                                    </EDITime>
+                                                    else ()
+                                                }
+                                            </TCWHS_SAL_EdiDates>
+                                    }
+                                    {for $AddrInfoEx1 in $ShipAdviceLineDetail/Addresses
+                                        return
+                                            <TCWHS_SAL_Addrs class="entity">
+                                                {if ($AddrInfoEx1/AddressTypeCode) then
+                                                    <AddrId>
+                                                        { $AddrInfoEx1/AddressTypeCode/text() }
+                                                    </AddrId>
+                                                    else ()
+                                                }
+                                                {if ($AddrInfoEx1/AddressName) then
+                                                    <AddrName>
+                                                        { $AddrInfoEx1/AddressName/text() }
+                                                    </AddrName>
+                                                    else ()
+                                                }
+                                                {if ($AddrInfoEx1/City) then
+                                                    <City>
+                                                        { $AddrInfoEx1/City/text() }
+                                                    </City>
+                                                    else ()
+                                                }
+                                                {if ($AddrInfoEx1/Contact1) then
+                                                    <Contact1>
+                                                        { $AddrInfoEx1/Contact1/text() }
+                                                    </Contact1>
+                                                    else ()
+                                                }
+                                                {if ($AddrInfoEx1/Contact2) then
+                                                    <Contact2>
+                                                        { $AddrInfoEx1/Contact2/text() }
+                                                    </Contact2>
+                                                    else ()
+                                                }
+                                                {if ($AddrInfoEx1/Country) then
+                                                    <Country>
+                                                        { $AddrInfoEx1/Country/text() }
+                                                    </Country>
+                                                    else ()
+                                                }
+                                                {if ($AddrInfoEx1/LocationCode) then
+                                                    <LocCode>
+                                                        { $AddrInfoEx1/LocationCode/text() }
+                                                    </LocCode>
+                                                    else ()
+                                                }
+                                                {if ($AddrInfoEx1/LocationCodeQualifier) then
+                                                    <LocCodeQual>
+                                                        { $AddrInfoEx1/LocationCodeQualifier/text() }
+                                                    </LocCodeQual>
+                                                    else ()
+                                                }
+                                                {if ($AddrInfoEx1/StreetAddr1) then
+                                                    <StAddr1>
+                                                        { $AddrInfoEx1/StreetAddr1/text() }
+                                                    </StAddr1>
+                                                    else ()
+                                                }
+                                                {if ($AddrInfoEx1/StreetAddr2) then
+                                                    <StAddr2>
+                                                        { $AddrInfoEx1/StreetAddr2/text() }
+                                                    </StAddr2>
+                                                    else ()
+                                                }
+                                                {if ($AddrInfoEx1/State) then
+                                                    <State>
+                                                        { $AddrInfoEx1/State/text() }
+                                                    </State>
+                                                    else ()
+                                                }
+                                                {if ($AddrInfoEx1/Zip) then
+                                                    <Zip>
+                                                        { $AddrInfoEx1/Zip/text() }
+                                                    </Zip>
+                                                    else ()
+                                                }
+                                            </TCWHS_SAL_Addrs>
+                                    }
+                                    {for $PrcAdj1 in $ShipAdviceLineDetail/EdiCharges
+                                        return
+                                            <TCWHS_SAL_Charges class="entity">
+                                                {if ($PrcAdj1/Amnt) then
+                                                    <Amnt>
+                                                        { $PrcAdj1/Amnt/text() }
+                                                    </Amnt>
+                                                    else ()
+                                                }
+                                                {if ($PrcAdj1/Descr) then
+                                                    <Descr>
+                                                        { $PrcAdj1/Descr/text() }
+                                                    </Descr>
+                                                    else ()
+                                                }
+                                                {if ($PrcAdj1/HandlingCode) then
+                                                    <HdlgCode>
+                                                        { $PrcAdj1/HandlingCode/text() }
+                                                    </HdlgCode>
+                                                    else ()
+                                                }
+                                                {if ($PrcAdj1/Prct) then
+                                                    <Pct>
+                                                        { $PrcAdj1/Prct/text() }
+                                                    </Pct>
+                                                    else ()
+                                                }
+                                                {if ($PrcAdj1/PrctQual) then
+                                                    <PctQual>
+                                                        { $PrcAdj1/PrctQual/text() }
+                                                    </PctQual>
+                                                    else ()
+                                                }
+                                                {if ($PrcAdj1/AdjustmentType) then
+                                                    <PrcAdjType>
+                                                        { $PrcAdj1/AdjustmentType/text() }
+                                                    </PrcAdjType>
+                                                    else ()
+                                                }
+                                                {if ($PrcAdj1/Qnty1) then
+                                                    <Qty1>
+                                                        { $PrcAdj1/Qnty1/text() }
+                                                    </Qty1>
+                                                    else ()
+                                                }
+                                                {if ($PrcAdj1/Qnty2) then
+                                                    <Qty2>
+                                                        { $PrcAdj1/Qnty2/text() }
+                                                    </Qty2>
+                                                    else ()
+                                                }
+                                                {if ($PrcAdj1/QualifierCode) then
+                                                    <QualCode>
+                                                        { $PrcAdj1/QualifierCode/text() }
+                                                    </QualCode>
+                                                    else ()
+                                                }
+                                                {if ($PrcAdj1/Rate) then
+                                                    <Rate>
+                                                        { $PrcAdj1/Rate/text() }
+                                                    </Rate>
+                                                    else ()
+                                                }
+                                                {if ($PrcAdj1/UnitOfMeasure) then
+                                                    <UofM>
+                                                        { $PrcAdj1/UnitOfMeasure/text() }
+                                                    </UofM>
+                                                    else ()
+                                                }
+                                                <AdjApplied>
+                                                    { local:fnTrueFalseToNoYesString($PrcAdj1/AdjApplied/text()) }
+                                                </AdjApplied>
+                                            </TCWHS_SAL_Charges>
+                                    }
+                                    {for $ItmCodeData in $ShipAdviceLineDetail/ItemCodeData
+                                        return
+                                            <TCWHS_SAL_EdiItems class="entity">
+                                                <Code>
+                                                    { $ItmCodeData/ItemCode/text() }
+                                                </Code>
+                                                <CodeQual>
+                                                    { $ItmCodeData/ItemCodeQualifier/text() }
+                                                </CodeQual>
+                                            </TCWHS_SAL_EdiItems>
+                                    }
+                                    {for $NotesData1 in $ShipAdviceLineDetail/Notes
+                                        return
+                                            <TCWHS_SAL_EdiNotes class="entity">
+                                                <EdiNote>
+                                                    { $NotesData1/EdiNote/text() }
+                                                </EdiNote>
+                                            </TCWHS_SAL_EdiNotes>
+                                    }
+                                    {for $TrackNums in $ShipAdviceLineDetail/TrackingNums
+                                        return
+                                            <TCWHS_SAL_TrackNums class="entity">
+                                                <TrackingNumber>
+                                                    { $TrackNums/TrackingNum/text() }
+                                                </TrackingNumber>
+                                                <UCCNumber>
+                                                    { $TrackNums/ContainerNum/text() }
+                                                </UCCNumber>
+                                                <PalletUCCNumber>
+                                                    { $TrackNums/ParentContainerNum/text() }
+                                                </PalletUCCNumber>
+                                            </TCWHS_SAL_TrackNums>
+                                    }
+                                </TCWHS_ShipAdvLine>
+                        )
+                }
+            </TCWHS_SA_LineSum>
+    }
+    {for $AddrInfoEx in /X12_945_4010Class/TS_945/ShipAdvice/Addresses
+        return
+            <TCWHS_SA_Addrs class="entity">
+                {if ($AddrInfoEx/AddressTypeCode) then
+                    <AddrId>
+                        { $AddrInfoEx/AddressTypeCode/text() }
+                    </AddrId>
+                    else ()
+                }
+                {if ($AddrInfoEx/AddressName) then
+                    <AddrName>
+                        { $AddrInfoEx/AddressName/text() }
+                    </AddrName>
+                    else ()
+                }
+                {if ($AddrInfoEx/City) then
+                    <City>
+                        { $AddrInfoEx/City/text() }
+                    </City>
+                    else ()
+                }
+                {if ($AddrInfoEx/Contact1) then
+                    <Contact1>
+                        { $AddrInfoEx/Contact1/text() }
+                    </Contact1>
+                    else ()
+                }
+                {if ($AddrInfoEx/Contact2) then
+                    <Contact2>
+                        { $AddrInfoEx/Contact2/text() }
+                    </Contact2>
+                    else ()
+                }
+                {if ($AddrInfoEx/Country) then
+                    <Country>
+                        { $AddrInfoEx/Country/text() }
+                    </Country>
+                    else ()
+                }
+                {if ($AddrInfoEx/LocationCode) then
+                    <LocCode>
+                        { $AddrInfoEx/LocationCode/text() }
+                    </LocCode>
+                    else ()
+                }
+                {if ($AddrInfoEx/LocationCodeQualifier) then
+                    <LocCodeQual>
+                        { $AddrInfoEx/LocationCodeQualifier/text() }
+                    </LocCodeQual>
+                    else ()
+                }
+                {if ($AddrInfoEx/StreetAddr1) then
+                    <StAddr1>
+                        { $AddrInfoEx/StreetAddr1/text() }
+                    </StAddr1>
+                    else ()
+                }
+                {if ($AddrInfoEx/StreetAddr2) then
+                    <StAddr2>
+                        { $AddrInfoEx/StreetAddr2/text() }
+                    </StAddr2>
+                    else ()
+                }
+                {if ($AddrInfoEx/State) then
+                    <State>
+                        { $AddrInfoEx/State/text() }
+                    </State>
+                    else ()
+                }
+                {if ($AddrInfoEx/Zip) then
+                    <Zip>
+                        { $AddrInfoEx/Zip/text() }
+                    </Zip>
+                    else ()
+                }
+            </TCWHS_SA_Addrs>
+    }
+    {for $RefData in /X12_945_4010Class/TS_945/ShipAdvice/RefData
+        return
+            <TCWHS_SA_EdiRefs class="entity">
+                {if ($RefData/EdiSegmentName) then
+                    <EdiSegmentName>
+                        { $RefData/EdiSegmentName/text() }
+                    </EdiSegmentName>
+                    else ()
+                }
+                {if ($RefData/ReferenceCode) then
+                    <RefCode>
+                        { $RefData/ReferenceCode/text() }
+                    </RefCode>
+                    else ()
+                }
+                {if ($RefData/ReferenceValue1) then
+                    <RefValue1>
+                        { $RefData/ReferenceValue1/text() }
+                    </RefValue1>
+                    else ()
+                }
+                {if ($RefData/ReferenceValue2) then
+                    <RefValue2>
+                        { $RefData/ReferenceValue2/text() }
+                    </RefValue2>
+                    else ()
+                }
+                {if ($RefData/ReferenceValue3) then
+                    <RefValue3>
+                        { $RefData/ReferenceValue3/text() }
+                    </RefValue3>
+                    else ()
+                }
+                {if ($RefData/ReferenceValue4) then
+                    <RefValue4>
+                        { $RefData/ReferenceValue4/text() }
+                    </RefValue4>
+                    else ()
+                }
+                {if ($RefData/ReferenceValue5) then
+                    <RefValue5>
+                        { $RefData/ReferenceValue5/text() }
+                    </RefValue5>
+                    else ()
+                }
+                {if ($RefData/ReferenceValue6) then
+                    <RefValue6>
+                        { $RefData/ReferenceValue6/text() }
+                    </RefValue6>
+                    else ()
+                }
+            </TCWHS_SA_EdiRefs>
+    }
+    {for $Dates in /X12_945_4010Class/TS_945/ShipAdvice/Dates
+        return
+            <TCWHS_SA_EdiDates class="entity">
+                {if ($Dates/Qualifier) then
+                    <DateQualifier>
+                        { $Dates/Qualifier/text() }
+                    </DateQualifier>
+                    else ()
+                }
+                <EDIDate>
+                    { $Dates/RawDate/text() }
+                </EDIDate>
+                {if ($Dates/RawTime) then
+                    <EDITime>
+                        { $Dates/RawTime/text() }
+                    </EDITime>
+                    else ()
+                }
+            </TCWHS_SA_EdiDates>
+    }
+    {for $NotesData in /X12_945_4010Class/TS_945/ShipAdvice/Notes
+        return
+            <TCWHS_SA_EdiNotes class="entity">
+                <EdiNote>
+                    { $NotesData/EdiNote/text() }
+                </EdiNote>
+            </TCWHS_SA_EdiNotes>
+    }
+    {for $PrcAdj in /X12_945_4010Class/TS_945/ShipAdvice/EdiCharges
+        return
+            <TCWHS_SA_Charges class="entity">
+                {if ($PrcAdj/Amnt) then
+                    <Amnt>
+                        { $PrcAdj/Amnt/text() }
+                    </Amnt>
+                    else ()
+                }
+                {if ($PrcAdj/Descr) then
+                    <Descr>
+                        { $PrcAdj/Descr/text() }
+                    </Descr>
+                    else ()
+                }
+                {if ($PrcAdj/HandlingCode) then
+                    <HdlgCode>
+                        { $PrcAdj/HandlingCode/text() }
+                    </HdlgCode>
+                    else ()
+                }
+                {if ($PrcAdj/Prct) then
+                    <Pct>
+                        { $PrcAdj/Prct/text() }
+                    </Pct>
+                    else ()
+                }
+                {if ($PrcAdj/PrctQual) then
+                    <PctQual>
+                        { $PrcAdj/PrctQual/text() }
+                    </PctQual>
+                    else ()
+                }
+                {if ($PrcAdj/AdjustmentType) then
+                    <PrcAdjType>
+                        { $PrcAdj/AdjustmentType/text() }
+                    </PrcAdjType>
+                    else ()
+                }
+                {if ($PrcAdj/Qnty1) then
+                    <Qty1>
+                        { $PrcAdj/Qnty1/text() }
+                    </Qty1>
+                    else ()
+                }
+                {if ($PrcAdj/Qnty2) then
+                    <Qty2>
+                        { $PrcAdj/Qnty2/text() }
+                    </Qty2>
+                    else ()
+                }
+                {if ($PrcAdj/QualifierCode) then
+                    <QualCode>
+                        { $PrcAdj/QualifierCode/text() }
+                    </QualCode>
+                    else ()
+                }
+                {if ($PrcAdj/Rate) then
+                    <Rate>
+                        { $PrcAdj/Rate/text() }
+                    </Rate>
+                    else ()
+                }
+                {if ($PrcAdj/UnitOfMeasure) then
+                    <UofM>
+                        { $PrcAdj/UnitOfMeasure/text() }
+                    </UofM>
+                    else ()
+                }
+                <AdjApplied>
+                    { local:fnTrueFalseToNoYesString($PrcAdj/AdjApplied/text()) }
+                </AdjApplied>
+            </TCWHS_SA_Charges>
+    }
+</TCWHS_ShipAdvice>

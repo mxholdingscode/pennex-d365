@@ -1,0 +1,763 @@
+﻿(: Module-AR :)
+(: Function-Invoice :)
+(: SubFunction-Invoice :)
+(: DocClass-X12_810_4010Class :)
+(: DataEngine-Default :)
+declare namespace c = "http://www.w3.org/2001/XMLSchema";
+declare namespace d = "http://www.w3.org/2001/XMLSchema-instance";
+declare namespace s = "http://tempuri.org/SettingsLayout.xsd";
+declare namespace g = "http://tempuri.org/SystemGlobalsLayout.xsd";
+(: declare variable $crossreferences external; :)
+(: declare variable $originaldocs external; :)
+
+declare function local:repeat-string 
+  ( $stringToRepeat as xs:string? ,
+    $count as xs:integer )  as xs:string {
+       
+   string-join((for $i in 1 to $count return $stringToRepeat),
+                        '')
+ } ;
+
+
+declare function local:pad-integer-to-length 
+  ( $integerToPad as xs:anyAtomicType? ,
+    $length as xs:integer )  as xs:string {
+       
+   if ($length < string-length(string($integerToPad)))
+   then error(xs:QName('local:Integer_Longer_Than_Length'))
+   else concat
+         (local:repeat-string(
+            '0',$length - string-length(string($integerToPad))),
+          string($integerToPad))
+ } ;
+
+declare function local:fnDateToEDIString($inDate as xs:date) as xs:string
+{
+  let $yr := local:pad-integer-to-length(fn:year-from-date($inDate),4)
+  let $mn := local:pad-integer-to-length(fn:month-from-date($inDate),2)
+  let $dy := local:pad-integer-to-length(fn:day-from-date($inDate),2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+declare function local:fnAXDateStrToEDIString($inDate as xs:string) as xs:string
+{
+  let $yr := fn:substring($inDate, 1, 4)
+  let $mn := fn:substring($inDate, 6, 2)
+  let $dy := fn:substring($inDate, 9, 2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+
+declare function local:fnElemsForCtt($inElem as element()*) as element()*
+{
+for $CustTran in $inElem
+return 
+<LineQtys>
+	{
+	if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/UMConversionRatio and xs:decimal($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/UMConversionRatio) gt 0.) then
+	<LineQty>
+		{
+		fn:round(xs:decimal($CustTran/Qty) div xs:decimal($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/UMConversionRatio) * 100.0) div 100.0
+		}
+	</LineQty>
+	else
+	(
+	<LineQty>
+		{
+		$CustTran/Qty/text()
+		}
+	</LineQty>
+	)
+	}
+</LineQtys>
+
+};
+
+declare function local:fnElemsForIssNet($inElem as element()*, $rootElem as element()*) as element()*
+{
+for $CustTran in $inElem
+return 
+<LineData>
+	<LineNetWeight>
+		{
+		xs:decimal($CustTran/Qty) * xs:decimal($rootElem/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/NetWeight)
+		}
+	</LineNetWeight>
+</LineData>
+
+};
+
+declare function local:fnElemsForIssTara($inElem as element()*, $rootElem as element()*) as element()*
+{
+for $CustTran in $inElem
+return 
+<LineData>
+	<LineTaraWeight>
+		{
+		xs:decimal($CustTran/Qty) * xs:decimal($rootElem/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/TaraWeight)
+		}
+	</LineTaraWeight>
+</LineData>
+
+};
+
+declare function local:fnElemsForIssGross($inElem as element()*, $rootElem as element()*) as element()*
+{
+for $CustTran in $inElem
+return 
+<LineData>
+	<LineGrossWeight>
+		{
+		xs:decimal($CustTran/Qty) * xs:decimal($rootElem/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/GrossWeight)
+		}
+	</LineGrossWeight>
+</LineData>
+
+};
+
+declare function local:fnElemsForIssXRef($inElem as element()*, $rootElem as element()*) as element()*
+{
+for $CustTran in $inElem
+return 
+<LineData>
+	<LineXRefWeight>
+		{
+		xs:decimal($CustTran/Qty) * xs:decimal($rootElem/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/XRefWeight)
+		}
+	</LineXRefWeight>
+</LineData>
+
+};
+
+
+for $CustInvoiceJour in OutDoc/CustInvoiceJourHeader
+return 
+<X12_810_4010Class>
+<TS_810>
+	<HDR>
+		<ClientCode>
+			{
+			/OutDoc/CustomerXRef/s:ProfileID/text()
+			}
+		</ClientCode>
+		<OrigEDIDocClass>X</OrigEDIDocClass>
+
+		<EDIDocVersion>004010</EDIDocVersion>
+
+		<EDIDocType>810</EDIDocType>
+
+		<ProductionFlag>P</ProductionFlag>
+
+		<ComponentElementSeparater>&gt;</ComponentElementSeparater>
+
+		<ElementSeparater>*</ElementSeparater>
+
+		<LineSeparater>~</LineSeparater>
+
+	</HDR>
+	<BIG>
+	{
+		<Date>
+			{
+			substring(local:fnAXDateStrToEDIString($CustInvoiceJour/InvoiceDate),1,8)
+			}
+		</Date>
+	}
+		<InvoiceNumber>
+			{
+			$CustInvoiceJour/InvoiceId/text()
+			}
+		</InvoiceNumber>
+		{
+		if ($CustInvoiceJour/TCCIJOrderLookup[1]/SalesTable_1[1]/TCExtSalesTable[1]/EdiOrderCreationDate) then
+		<Date1>
+			{
+			substring(local:fnAXDateStrToEDIString($CustInvoiceJour/TCCIJOrderLookup[1]/SalesTable_1[1]/TCExtSalesTable[1]/EdiOrderCreationDate),1,8) 
+			}
+		</Date1>
+		else()
+		}
+		{
+		if ($CustInvoiceJour/TCCIJOrderLookup[1]/SalesTable_1[1]/PurchOrderFormNum) then
+		<PurchaseOrderNumber>
+			{
+			$CustInvoiceJour/TCCIJOrderLookup[1]/SalesTable_1[1]/PurchOrderFormNum/text()
+			}
+		</PurchaseOrderNumber>
+		else()
+		}
+	</BIG>
+	<REF>
+		<RefIdnQual>IA</RefIdnQual>
+		<RefIdn>
+			{if (/OutDoc/CustomerXRef/s:OutboundSettings[1]/s:InvoiceSettings[1]/s:VendorNumber) then
+				/OutDoc/CustomerXRef/s:OutboundSettings[1]/s:InvoiceSettings[1]/s:VendorNumber/text()
+			else (xs:string("UNKNOWN"))
+			}
+		</RefIdn>
+	</REF>
+	<BaseN1Grp>
+	<N1>
+		<EntityIdrCd>SF</EntityIdrCd>
+		<Name>OUR COMPANY</Name>
+	</N1>
+	</BaseN1Grp>
+	<BaseN1Grp>
+	<N1>
+		<EntityIdrCd>ST</EntityIdrCd>
+		 {
+		 if ($CustInvoiceJour/DeliveryName) then
+		  <Name>
+			{
+			$CustInvoiceJour/DeliveryName/text()
+			}
+		  </Name>
+		  else ()
+		 }
+		 {		 
+		 if ($CustInvoiceJour/TCCIJOrderLookup[1]/SalesTable_1[1]/TCExtSalesTable[1]/ShipToID) then
+		 <IdnCdQual>9</IdnCdQual>
+		 else ()
+		 }
+		 {		 
+		 if ($CustInvoiceJour/TCCIJOrderLookup[1]/SalesTable_1[1]/TCExtSalesTable[1]/ShipToID) then
+		 <IdnCd>
+		 {
+			$CustInvoiceJour/TCCIJOrderLookup[1]/SalesTable_1[1]/TCExtSalesTable[1]/ShipToID/text()
+		 }
+		 </IdnCd>
+		 else()
+		 }
+	</N1>
+	<N3>
+		 {
+		 if ($CustInvoiceJour/LogDlvAddr[1]/Street) then
+		  <AddrInfo>
+			{
+			$CustInvoiceJour/LogDlvAddr[1]/Street/text()
+			}
+		  </AddrInfo>
+		  else ()
+		 }
+	</N3>
+	<N4>
+		 {
+		 if ($CustInvoiceJour/LogDlvAddr[1]/City) then
+		  <CityName>
+			{
+			$CustInvoiceJour/LogDlvAddr[1]/City/text()
+			}
+		  </CityName>
+		  else ()
+		 }
+		 {
+		 if ($CustInvoiceJour/LogDlvAddr[1]/State) then
+		  <StateOrProvinceCode>
+			{
+			$CustInvoiceJour/LogDlvAddr[1]/State/text()
+			}
+		  </StateOrProvinceCode>
+		  else ()
+		 }
+		 {
+		 if ($CustInvoiceJour/LogDlvAddr[1]/ZipCode) then
+		  <PostalCode>
+			{
+			$CustInvoiceJour/LogDlvAddr[1]/ZipCode/text()
+			}
+		  </PostalCode>
+		  else ()
+		 }
+		 {
+		 if ($CustInvoiceJour/LogDlvAddr[1]/CountryRegionId) then
+		  <CountryCode>
+			{
+			$CustInvoiceJour/LogDlvAddr[1]/CountryRegionId/text()
+			}
+		  </CountryCode>
+		  else ()
+		 }
+	</N4>
+	</BaseN1Grp>
+	<ITD>
+		<TermsTypCd>08</TermsTypCd>
+		<TermsBasisDateCode>3</TermsBasisDateCode>
+		{
+		 if (/OutDoc/CashDiscAndDates/CashDiscData/DiscPct) then
+		  <TermsDiscPrct>
+			{
+			 /OutDoc/CashDiscAndDates/CashDiscData/DiscPct/text()
+			}
+		  </TermsDiscPrct>
+		  else()
+		}
+		{
+
+			if ($CustInvoiceJour/CashDiscDate) then
+			<TermsDiscDueDate>
+			{
+				substring(local:fnAXDateStrToEDIString($CustInvoiceJour/CashDiscDate),1,8)
+			}
+			</TermsDiscDueDate>
+			else ()
+		}
+		{
+			 if (/OutDoc/CashDiscAndDates/CashDiscData/DiscDays) then
+			  <TermsDiscDaysDue>
+			{
+				/OutDoc/CashDiscAndDates/CashDiscData/DiscDays/text()
+			}
+			  </TermsDiscDaysDue>
+			 else ()
+		}
+		{
+			if ($CustInvoiceJour/DueDate) then
+			<TermsNetDueDate>
+			{
+				substring(local:fnAXDateStrToEDIString($CustInvoiceJour/DueDate),1,8) 
+			}
+			</TermsNetDueDate>
+			else()
+			
+		}
+		{
+			if ($CustInvoiceJour/DueDate) then
+			<TermsNetDays>
+			{
+				fn:days-from-duration(xs:dayTimeDuration(xs:dateTime($CustInvoiceJour/DueDate) - xs:dateTime($CustInvoiceJour/InvoiceDate))) 
+			}
+			</TermsNetDays>
+			else ()
+		}
+		{
+			if ($CustInvoiceJour/CashDisc) then
+			<TermsDiscAmnt>
+			{
+				$CustInvoiceJour/CashDisc/text()
+			}
+			</TermsDiscAmnt>
+			else()
+		}
+		{
+			if (/OutDoc/CashDiscAndDates/CashDiscData/DiscDescr) then
+			<Descr>
+			{
+			/OutDoc/CashDiscAndDates/CashDiscData/DiscDescr/text()
+			}
+			</Descr>
+			else()
+		}
+	</ITD>
+	<DTM>
+		<DateTimeQual>011</DateTimeQual>
+		{
+		 if ($CustInvoiceJour/InvoiceDate) then
+		  <Date>
+			{
+			substring(local:fnAXDateStrToEDIString($CustInvoiceJour/InvoiceDate),1,8) 
+			}
+		  </Date>
+		 else ()
+		}
+	</DTM>
+    {
+    if (/OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipMethodXREFs[s:ShippingMethod = $CustInvoiceJour/DlvMode]/s:PaymentMethod) then
+        <FOB>
+            <ShpmntMthdOfPmnt>
+            {
+                /OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipMethodXREFs[s:ShippingMethod = $CustInvoiceJour/DlvMode]/s:PaymentMethod/text()
+                (: /OutDoc/PayMethods[1]/PayMethod/text() :)
+            }
+            </ShpmntMthdOfPmnt>
+        </FOB>
+    else ()
+    }
+	{
+	for $CustTran at $LineCount in $CustInvoiceJour/CustInvoiceTrans
+	return 
+	<BaseIT1Grp>
+		<IT1>
+			<AsgndIdn>
+				{
+				xs:decimal($CustTran/LineNum) cast as xs:int
+				}
+			</AsgndIdn>
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/UMConversionRatio and xs:decimal($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/UMConversionRatio) gt 0.) then
+			<QntyInvoiced>
+				{
+				fn:round(xs:decimal($CustTran/Qty) div xs:decimal($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/UMConversionRatio) * 100.0) div 100.0
+				}
+			</QntyInvoiced>
+			else
+			(
+			<QntyInvoiced>
+				{
+				$CustTran/Qty/text()
+				}
+			</QntyInvoiced>
+			)
+			}
+			<UorBforM>
+				{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/ItemUM/text()
+				}
+			</UorBforM>
+			{ if ($CustTran/SalesPrice) then
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/UMConversionRatio and xs:decimal($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/UMConversionRatio) gt 0.) then
+			<UnitPrc>
+
+				{
+				fn:round(xs:decimal($CustTran/SalesPrice) * xs:decimal($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/UMConversionRatio) * 100.0) div 100.0
+				}
+			</UnitPrc>
+			else (
+			<UnitPrc>
+				{
+				$CustTran/SalesPrice/text()
+				}
+			</UnitPrc>
+			)
+			else(
+			<UnitPrc>0</UnitPrc>
+			)
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[1]/CodeQual) then
+			<ProdSrvcIdQual>
+			{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[1]/CodeQual/text()
+			}
+			</ProdSrvcIdQual>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[1]/CodeQual) then
+			<ProdSrvcId>
+				{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[1]/Code/text()
+				}
+			</ProdSrvcId>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[2]/CodeQual) then
+			<ProdSrvcIdQual1>
+			{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[2]/CodeQual/text()
+			}
+			</ProdSrvcIdQual1>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[2]/CodeQual) then
+			<ProdSrvcId1>
+				{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[2]/Code/text()
+				}
+			</ProdSrvcId1>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[3]/CodeQual) then
+			<ProdSrvcIdQual2>
+			{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[3]/CodeQual/text()
+			}
+			</ProdSrvcIdQual2>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[3]/CodeQual) then
+			<ProdSrvcId2>
+				{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[3]/Code/text()
+				}
+			</ProdSrvcId2>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[4]/CodeQual) then
+			<ProdSrvcIdQual3>
+			{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[4]/CodeQual/text()
+			}
+			</ProdSrvcIdQual3>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[4]/CodeQual) then
+			<ProdSrvcId3>
+				{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[4]/Code/text()
+				}
+			</ProdSrvcId3>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[5]/CodeQual) then
+			<ProdSrvcIdQual4>
+			{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[5]/CodeQual/text()
+			}
+			</ProdSrvcIdQual4>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[5]/CodeQual) then
+			<ProdSrvcId4>
+				{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[5]/Code/text()
+				}
+			</ProdSrvcId4>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[6]/CodeQual) then
+			<ProdSrvcIdQual5>
+			{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[6]/CodeQual/text()
+			}
+			</ProdSrvcIdQual5>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[6]/CodeQual) then
+			<ProdSrvcId5>
+				{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[6]/Code/text()
+				}
+			</ProdSrvcId5>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[7]/CodeQual) then
+			<ProdSrvcIdQual6>
+			{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[7]/CodeQual/text()
+			}
+			</ProdSrvcIdQual6>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[7]/CodeQual) then
+			<ProdSrvcId6>
+				{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[7]/Code/text()
+				}
+			</ProdSrvcId6>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[8]/CodeQual) then
+			<ProdSrvcIdQual7>
+			{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[8]/CodeQual/text()
+			}
+			</ProdSrvcIdQual7>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[8]/CodeQual) then
+			<ProdSrvcId7>
+				{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[8]/Code/text()
+				}
+			</ProdSrvcId7>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[9]/CodeQual) then
+			<ProdSrvcIdQual8>
+			{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[9]/CodeQual/text()
+			}
+			</ProdSrvcIdQual8>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[9]/CodeQual) then
+			<ProdSrvcId8>
+				{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[9]/Code/text()
+				}
+			</ProdSrvcId8>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[10]/CodeQual) then
+			<ProdSrvcIdQual9>
+			{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[10]/CodeQual/text()
+			}
+			</ProdSrvcIdQual9>
+			else ()
+			}
+			{
+			if ($CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[10]/CodeQual) then
+			<ProdSrvcId9>
+				{
+				$CustTran/SalesLine_1[1]/TCExtSalesLine[1]/TCItemInfoEx[10]/Code/text()
+				}
+			</ProdSrvcId9>
+			else ()
+			}
+		</IT1>
+		<IT1GrpPIDGrp>
+		<PID>
+			<ItmDescrTyp>F</ItmDescrTyp>
+			{
+			 if ($CustTran/SalesLine_1[1]/Name) then
+			<Descr>
+				{
+				$CustTran/SalesLine_1[1]/Name/text()
+				}
+			</Descr>
+			else()
+			}
+		</PID>
+		</IT1GrpPIDGrp>
+		{
+		if ((/OutDoc/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/CtnQty and xs:decimal(/OutDoc/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/CtnQty) gt 0.0) or (/OutDoc/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/InnrCtnQty and xs:decimal(/OutDoc/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/InnrCtnQty) gt 0.0)) then
+		<PO4>
+			{
+			if (/OutDoc/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/CtnQty and xs:decimal(/OutDoc/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/CtnQty) gt 0.0) then
+			<Pack>
+				{
+				/OutDoc/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/CtnQty/text()
+				}
+			</Pack>
+			else
+			()
+			}
+			{
+			if (/OutDoc/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/InnrCtnQty and xs:decimal(/OutDoc/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/InnrCtnQty) gt 0.0) then
+			<InnerPack>
+				{
+				/OutDoc/ItemWeights/ItemWeight[RecID=$CustTran/SalesLine_1[1]/SLRecId]/InnrCtnQty/text()
+				}
+			</InnerPack>
+			else
+			()
+			}
+		</PO4>
+		else ()
+		}
+	</BaseIT1Grp>
+	}
+	<TDS>
+		{
+		if ($CustInvoiceJour/InvoiceAmount) then
+		<Amnt>
+			{
+			$CustInvoiceJour/InvoiceAmount/text()
+			}
+		</Amnt>
+		else ()
+		}
+	</TDS>
+	<CAD>
+		<TransMthdTypCd>
+		{
+		/OutDoc/CarrierDetails/CarrierTypeCode/text()
+		}
+		</TransMthdTypCd>
+		<StndrdCarrierAlphaCd>
+		{
+		/OutDoc/CarrierDetails/SCACCode/text()
+		}
+		</StndrdCarrierAlphaCd>
+		<Routing>
+		{
+		/OutDoc/CarrierDetails/CarrierName/text()
+		}
+		</Routing>
+		{
+		if (/OutDoc/CarrierDetails/BOLNumber) then
+		<RefIdnQual>BM</RefIdnQual>
+		else()
+		}
+		{
+		 if (/OutDoc/CarrierDetails/BOLNumber) then
+		 <RefIdn>
+			{
+			/OutDoc/CarrierDetails/BOLNumber/text()
+			}
+		 </RefIdn>
+		 else ()
+		}
+	</CAD>
+	<BaseISSGrp>
+	<ISS>
+		<NumOfUnitsShpd>
+		{sum($CustInvoiceJour/CustInvoiceTrans/Qty)}
+		</NumOfUnitsShpd>
+		<UorBforM>EA</UorBforM>
+		{
+		if (/OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipmentCreationSettings[1]/s:PrimaryWeightSrc/text() = "UseERP" and /OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipmentCreationSettings[1]/s:ErpWeightSrc/text() = "NetWeight") then
+		<Weight>
+		{
+		 sum(local:fnElemsForIssNet($CustInvoiceJour/CustInvoiceTrans, /OutDoc))
+		}
+		</Weight>
+		else ()
+		}
+		{
+		if (/OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipmentCreationSettings[1]/s:PrimaryWeightSrc/text() = "UseERP" and /OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipmentCreationSettings[1]/s:ErpWeightSrc/text() = "TareWeight") then
+		<Weight>
+		{
+		 sum(local:fnElemsForIssTara($CustInvoiceJour/CustInvoiceTrans, /OutDoc))
+		}
+		</Weight>
+		else ()
+		}
+		{
+		if (/OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipmentCreationSettings[1]/s:PrimaryWeightSrc/text() = "UseERP" and /OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipmentCreationSettings[1]/s:ErpWeightSrc/text() = "GrossWeight") then
+		<Weight>
+		{
+		 sum(local:fnElemsForIssGross($CustInvoiceJour/CustInvoiceTrans, /OutDoc))
+		}
+		</Weight>
+		else ()
+		}
+		{
+		if (/OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipmentCreationSettings[1]/s:PrimaryWeightSrc/text() = "UseXRef") then
+		<Weight>
+		{
+		 sum(local:fnElemsForIssXRef($CustInvoiceJour/CustInvoiceTrans, /OutDoc))
+		}
+		</Weight>
+		else ()
+		}
+		{
+		if (/OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipmentCreationSettings[1]/s:PrimaryWeightSrc/text() = "UseXRef") then
+		<UorBforM1>
+		{
+		 /OutDoc/TCSystemGlobals[1]/g:WeightUM/text()
+		}
+		</UorBforM1>
+		else ()
+		}
+		{
+		if (/OutDoc/CustomerXRef/s:ShipmentSettings/s:ShipmentCreationSettings[1]/s:PrimaryWeightSrc/text() = "UseERP") then
+		<UorBforM1>
+		{
+		 /OutDoc/TCSystemGlobals[1]/g:AXWeightUM/text()
+		}
+		</UorBforM1>
+		else ()
+		}
+	</ISS>
+	</BaseISSGrp>
+	<CTT>
+		<NumberOfLineItems>
+		{count($CustInvoiceJour/CustInvoiceTrans)}
+		</NumberOfLineItems>
+		<HashTotal>
+		{sum(local:fnElemsForCtt($CustInvoiceJour/CustInvoiceTrans))}
+		</HashTotal>
+	</CTT>
+</TS_810>
+</X12_810_4010Class>

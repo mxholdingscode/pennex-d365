@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAEnableDisableCommodityPricing</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Lock/Unlock commodity pricing
+/// </summary>
+internal final class AVAEnableDisableCommodityPricing extends RunBase
+{
+    PurchLine                 purchLine;
+    SalesLine                 salesLine;
+    Args                      args;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>parmPurchLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the purchase order line 
+    /// </summary>
+    /// <param name = "_purchLine">_purchLine</param>
+    /// <returns>PurchLine</returns>
+    public PurchLine parmPurchLine(PurchLine _purchLine = purchLine)
+    {
+        purchLine = _purchLine;
+        return purchLine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmArgs</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the purchase order line
+    /// </summary>
+    /// <param name = "_purchLine">_purchLine</param>
+    /// <returns>PurchLine</returns>
+    public Args parmArgs(Args _args = args)
+    {
+        args = _args;
+        return args;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmSalesLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the sales order line
+    /// </summary>
+    /// <param name = "_purchLine">_purchLine</param>
+    /// <returns>PurchLine</returns>
+    public SalesLine parmSalesLine(SalesLine _salesLine = salesLine)
+    {
+        salesLine = _salesLine;
+        return salesLine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Contains the code that does the actual job of the class.
+    /// </summary>
+    public void run()
+    {
+        FormRun     formRun;
+        FormDesign  formDesign;
+
+        #OCCRetryCount
+
+        try
+        {
+            ttsbegin;
+
+            formRun    = this.parmArgs().callerFormControl().formRun();
+            formDesign = formRun.design();
+
+            if (purchLine)
+            {
+                purchLine.selectForUpdate(true);
+
+                if (purchLine.AVACommodityPricing)
+                {
+                    purchLine.AVACommodityPricing          = NoYes::No;
+                    purchLine.AVAOverrrideCommodityPricing = NoYes::Yes;
+
+                    formDesign.controlName(FormControlstr(PurchTable, AVACommodityPricing_AVACommodityPricing)).allowEdit(false);
+                }
+                else
+                {
+                    purchLine.AVACommodityPricing          = NoYes::Yes;
+                    purchLine.AVAOverrrideCommodityPricing = NoYes::No;
+
+                    formDesign.controlName(FormControlstr(PurchTable, AVACommodityPricing_AVACommodityPricing)).allowEdit(true);
+                }
+
+                purchLine.doUpdate();
+            }
+            else if (salesLine)
+            {
+                salesLine.selectForUpdate(true);
+
+                if (salesLine.AVACommodityPricing)
+                {
+                    salesLine.AVACommodityPricing          = NoYes::No;
+                    salesLine.AVAOverrrideCommodityPricing = NoYes::Yes;
+
+                    formDesign.controlName(FormControlstr(SalesTable, AVACommodityPricing_AVACommodityPricing)).allowEdit(false);
+                }
+                else
+                {
+                    salesLine.AVACommodityPricing          = NoYes::Yes;
+                    salesLine.AVAOverrrideCommodityPricing = NoYes::No;
+
+                    formDesign.controlName(FormControlstr(SalesTable, AVACommodityPricing_AVACommodityPricing)).allowEdit(true);
+                }
+
+                salesLine.doUpdate();
+            }
+           
+            ttscommit;
+        }
+        catch (Exception::Deadlock)
+        {
+            retry;
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runsImpersonated</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Run as impersonated
+    /// </summary>
+    /// <returns>boolean</returns>
+    public boolean runsImpersonated()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVAEnableDisableCommodityPricing construct()
+    {
+        return new AVAEnableDisableCommodityPricing();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>description</Name>
+				<Source><![CDATA[
+    // Here goes a description of the class
+    static ClassDescription description()
+    {
+        return "@AVAExtensions:EnableDisableCP";
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    static void main(Args args)
+    {
+        AVAEnableDisableCommodityPricing    enableDisableCommodityPricing;
+        PurchLine                           purchLine;
+        SalesLine                           salesLine;
+        Common                              common;
+        
+        enableDisableCommodityPricing = AVAEnableDisableCommodityPricing::construct();
+
+        if (args && (args.dataset() == tableNum(PurchLine) || args.dataset() == tableNum(SalesLine)))
+        {
+            purchLine = args.dataset() == tableNum(PurchLine) ? args.record() : null;
+            salesLine = args.dataset() == tableNum(SalesLine) ? args.record() : null;
+
+            enableDisableCommodityPricing.parmArgs(args);
+
+            if (purchLine)
+            {
+                common = purchLine;
+                enableDisableCommodityPricing.parmPurchLine(purchLine);
+            }
+            else if(salesLine)
+            {
+                common = salesLine;
+                enableDisableCommodityPricing.parmSalesLine(salesLine);
+            }
+            
+            if (enableDisableCommodityPricing.prompt())
+            {
+                enableDisableCommodityPricing.runOperation();
+            }
+            
+            
+            FormDataUtil::getFormDataSource(common).research(true);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canRunInNewSession</Name>
+				<Source><![CDATA[
+    protected boolean canRunInNewSession()
+    {
+        return false;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,646 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocCustAutomationETH</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The DocCustAutomationETH class is a default email template handler class for collections process automation.
+/// </summary>
+public class DocCustAutomationETH extends DocEmailTemplateDefaultHandlerWithImages
+{
+    // Container for storing the context information - [CustAutomationInvoice table buffer]
+    private container collectionAutomationContextInfoContainer;
+
+    // Internal table buffers used for caching
+    private CustAutomationInvoice custAutomationInvoiceInternal;
+    private CustTable custTableInternal;
+    private CustTrans custTransInternal;
+    private DirPartyTable dirPartyTableInternal;
+    private DocCustAutomationSysEmailSystemTable docCustAutomationSysEmailSystemTableInternal;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>description</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the class description.
+    /// </summary>
+    /// <returns>Class description</returns>
+    public ClassDescription description()
+    {
+        return "@DocentricAX5:CustAutomationEthClassDesc";
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>defineCustomPlaceholders</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Fills the given custom placeholder map with placeholder names and their display names.
+    /// </summary>
+    /// <param name = "_customPlaceholderDefinitionMap">Map of custom placeholders and their display names: Map[DocPlaceholderNameEx, DocPlaceholderDescription]</param>
+    protected void defineCustomPlaceholders(Map _customPlaceholderDefinitionMap)
+    {
+        super (_customPlaceholderDefinitionMap);
+
+        this.defineCustomPlaceholdersFromCustAutomationEmailTemplateMap(_customPlaceholderDefinitionMap);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>defineCustomPlaceholdersFromCustAutomationEmailTemplateMap</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Fills the given custom placeholder map with placeholder names and their display names defined in the CustAutomationEmailTemplateMap table.
+    /// </summary>
+    /// <param name = "_customPlaceholderDefinitionMap">Map of custom placeholders and their display names: Map[DocPlaceholderNameEx, DocPlaceholderDescription]</param>
+    protected void defineCustomPlaceholdersFromCustAutomationEmailTemplateMap(Map _customPlaceholderDefinitionMap)
+    {
+        CustAutomationEmailTemplateMap custAutomationEmailTemplateMap;
+
+        // Add the standard placeholders defined in the email template map setup to the list of custom placeholders
+        while select custAutomationEmailTemplateMap
+        {
+            str placeholderName = strRem(custAutomationEmailTemplateMap.placeholderName_DC(), '%');
+            str placeholderDesc = strFmt('%1 - %2', enum2Str(custAutomationEmailTemplateMap.TargetTable), custAutomationEmailTemplateMap.TargetField);
+
+            _customPlaceholderDefinitionMap.insert(placeholderName, placeholderDesc);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>fillMappingsWithCustomPlaceholderValues</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Fills the mappings with custom placeholder values.
+    /// </summary>
+    /// <param name = "_mappings">Map of custom placeholders and their values: Map[DocPlaceholderNameEx, DocPlaceholderValue]</param>
+    /// <param name = "_contextInfo">Context info that can be provided for filling _mappings with placeholders' values</param>
+    public void fillMappingsWithCustomPlaceholderValues(Map _mappings, container _contextInfo = conNull())
+    {
+        collectionAutomationContextInfoContainer = _contextInfo;
+
+        super(_mappings);
+
+        // Resolve the standard placeholders defined in the email template map setup
+        this.fillMappingsWithCustAutomationEmailTemplateMapPlaceholderValues(_mappings);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>fillMappingsWithCustAutomationEmailTemplateMapPlaceholderValues</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Fills the mappings from the CustAutomationEmailTemplateMap table with placeholder values.
+    /// </summary>
+    /// <param name = "_mappings">Map of custom placeholders and their values: Map[DocPlaceholderNameEx, DocPlaceholderValue]</param>
+    protected void fillMappingsWithCustAutomationEmailTemplateMapPlaceholderValues(Map _mappings)
+    {
+        CustAutomationEmailTemplateMap custAutomationEmailTemplateMap;
+
+        while select custAutomationEmailTemplateMap
+        {
+            str placeholderName = strRem(custAutomationEmailTemplateMap.placeholderName_DC(), '%');
+
+            anytype placeholderValue = null;
+            switch (custAutomationEmailTemplateMap.TargetTable)
+            {
+                case CustAutomationEmailTemplateMapTables::CustTable:
+                    placeholderValue = this.getCustTableRecord().(custAutomationEmailTemplateMap.TargetFieldId);
+                    break;
+                case CustAutomationEmailTemplateMapTables::CustTrans:
+                    placeholderValue = this.getCustTransRecord().(custAutomationEmailTemplateMap.TargetFieldId);
+                    break;
+                case CustAutomationEmailTemplateMapTables::DirPartyTable:
+                    placeholderValue = this.getDirPartyTableRecord().(custAutomationEmailTemplateMap.TargetFieldId);
+                    break;
+            }
+
+            _mappings.insert(placeholderName, strFmt('%1', placeholderValue));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processCollectionAutomationEmail</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process collection automation email:
+    /// - checks whether the invoice attachment(s) should be added to the email
+    /// - searches for the invoice attachment(s) in the specified invoice source
+    /// - adds the invoice attachment(s) found into the list of invoice attachments
+    /// - traverses through the list and attaches the invoice attachment(s) to the email
+    /// - if the invoice(s) could not be found or the attachment(s) could not be retrieved, an exception or warning is issued
+    /// </summary>
+    /// <param name = "_emailMsgSettings">Email message settings</param>
+    public void processCollectionAutomationEmail(DocEmailMessageSettings _emailMsgSettings)
+    {
+        // Check whether the invoice attachment(s) should be added to the email
+        DocCustAutomationSysEmailSystemTable emailSendingSettings = this.getCustAutomationSysEmailSystemTable();
+        if (!emailSendingSettings.AddInvoiceAttachments)
+        {
+            return;
+        }
+
+        // Get selected invoice sources
+        container invoiceAttachmentSourceSelected = emailSendingSettings.InvoiceAttachmentSourceSelected;
+        if (invoiceAttachmentSourceSelected == conNull() || conLen(invoiceAttachmentSourceSelected) == 0)
+        {
+            return;
+        }
+
+        // A list in which the invoice attachment(s) found is/are saved
+        List invoiceAttachmentList = new List(Types::Class);
+        int infologLine = infologLine();
+        try
+        {
+            // Start the search for the invoice attachment(s) in the specified invoice sources
+            for (int i = 1; i <= conLen(invoiceAttachmentSourceSelected); i++)
+            {
+                // Search for the invoice attachment(s) in the specified invoice source. The search
+                // ends when the invoice attachment(s) has/have been found in the specified invoice source.
+                DocCustAutomationInvoiceAttachmentSource invoiceSource = symbol2Enum(enumNum(DocCustAutomationInvoiceAttachmentSource), conPeek(invoiceAttachmentSourceSelected, i));
+                if (this.searchInvoiceAttachmentInSource(invoiceSource, invoiceAttachmentList))
+                {
+                    break;
+                }
+            }
+        
+            // Check whether the list contains any invoice attachments found
+            if (invoiceAttachmentList.elements() > 0)
+            {
+                // Attach found invoice attachment(s) to the email
+                this.attachInvoiceAttachmentToEmail(_emailMsgSettings, invoiceAttachmentList);
+            }
+            else
+            {
+                throw Exception::Error;
+            }
+        }
+        catch
+        {
+            CustAutomationInvoice custAutomationInvoice = this.getCustAutomationInvoiceRecord();
+
+            // Action if no invoice attachment found or failed to be fetched
+            switch (emailSendingSettings.InvoiceAttachmentNotRetrievedAction)
+            {
+                case DocCustAutomationInvoiceAttachmentNotRetrievedAction::EmailWithWarning:
+                    DocGlobalHelper::handleWarning(strFmt("@DocentricAX5:CustAutomationInvoiceAttachmentNotRetreivedWarning",
+                        custAutomationInvoice.Invoice, custAutomationInvoice.AccountNum, custAutomationInvoice.StrategyName, custAutomationInvoice.BusinessDocument));
+                    break;
+
+                case DocCustAutomationInvoiceAttachmentNotRetrievedAction::DoNotEmail:
+                    DocGlobalHelper::handleException(funcName(), strFmt("@DocentricAX5:CustAutomationInvoiceAttachmentNotRetreivedError",
+                        custAutomationInvoice.Invoice, custAutomationInvoice.AccountNum, custAutomationInvoice.StrategyName, custAutomationInvoice.BusinessDocument));
+                    break;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>attachInvoiceAttachmentToEmail</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Attaches the invoice attachment(s) to the email.
+    /// </summary>
+    /// <param name = "_emailMsgSettings">Email message settings</param>
+    /// <param name = "_invoiceAttachmentList">List of invoice attachments</param>
+    protected void attachInvoiceAttachmentToEmail(DocEmailMessageSettings _emailMsgSettings, List _invoiceAttachmentList)
+    {
+        if (_invoiceAttachmentList.elements() > 0)
+        {
+            ListEnumerator le = _invoiceAttachmentList.getEnumerator();
+            while (le.moveNext())
+            {
+                DocDocuAttachment attachment = le.current();
+
+                _emailMsgSettings.addAdditionalAttachment(attachment.parmFullFilename(), attachment.parmContent());
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>searchInvoiceAttachmentInSource</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Searches the invoice attachment(s) in the specified invoice source.
+    /// </summary>
+    /// <param name = "_invoiceSource">Invoice source</param>
+    /// <param name = "_invoiceAttachmentList">List of invoice attachments</param>
+    /// <returns>True if the invoice attachment(s) has been found; otherwise false </returns>
+    /// <remarks>>Override this method to implement your custom invoice sources</remarks>
+    protected boolean searchInvoiceAttachmentInSource(DocCustAutomationInvoiceAttachmentSource _invoiceSource, List _invoiceAttachmentList)
+    {
+        boolean invoiceAttachmentFound = false;
+
+        switch (_invoiceSource)
+        {
+            case DocCustAutomationInvoiceAttachmentSource::EInvoiceAttachment:
+                invoiceAttachmentFound = this.searchEInvoiceAttachmentInJournal(_invoiceAttachmentList);
+                break;
+
+            case DocCustAutomationInvoiceAttachmentSource::PrintArchive:
+                invoiceAttachmentFound = this.searchInvoiceAttachmentInPrintArchive(_invoiceAttachmentList);
+                break;
+
+            case DocCustAutomationInvoiceAttachmentSource::Journal:
+                invoiceAttachmentFound = this.searchInvoiceAttachmentInJournal(_invoiceAttachmentList);
+                break;
+        }
+
+        return invoiceAttachmentFound;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>searchEInvoiceAttachmentInJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Searches the eInvoice attachment in the invoice journal.
+    /// </summary>
+    /// <param name = "_invoiceAttachmentList">List of invoice attachments</param>
+    /// <returns>True if the eInvoice attachment has been found; otherwise false</returns>
+    protected boolean searchEInvoiceAttachmentInJournal(List _invoiceAttachmentList)
+    {
+        boolean invoiceAttachmentFound = false;
+        DocuRef docuRef;
+
+        CustTrans custTrans = this.getCustTransRecord();
+
+        // Free text and Sales invoices
+        CustInvoiceJour custInvoiceJour;
+
+        while select docuRef
+                order by docuRef.RecId desc
+                where docuRef.RefTableId == tableNum(CustInvoiceJour)
+                   && docuRef.EInvoiceAttachment_DC == true
+            exists join custInvoiceJour
+                where custInvoiceJour.InvoiceId == custTrans.Invoice
+                   && custInvoiceJour.InvoiceDate == custTrans.transDate
+                   && custInvoiceJour.InvoiceAccount == custTrans.AccountNum
+                   && custInvoiceJour.LedgerVoucher == custTrans.Voucher
+                   && custInvoiceJour.RecId == docuRef.RefRecId
+                   && custInvoiceJour.DataAreaId == docuRef.RefCompanyId
+        {
+            this.addInvoiceAttachmentToList(docuRef, _invoiceAttachmentList);
+            invoiceAttachmentFound = true;
+        }
+
+        // Project invoices
+        ProjInvoiceJour projInvoiceJour;
+
+        while select docuRef
+                order by docuRef.RecId desc
+                where docuRef.RefTableId == tableNum(ProjInvoiceJour)
+                   && docuRef.EInvoiceAttachment_DC == true
+            exists join projInvoiceJour
+                where projInvoiceJour.ProjInvoiceId == custTrans.Invoice
+                   && projInvoiceJour.InvoiceDate == custTrans.transDate
+                   && projInvoiceJour.InvoiceAccount == custTrans.AccountNum
+                   && projInvoiceJour.LedgerVoucher == custTrans.Voucher
+                   && projInvoiceJour.RecId == docuRef.RefRecId
+                   && projInvoiceJour.DataAreaId == docuRef.RefCompanyId
+        {
+            this.addInvoiceAttachmentToList(docuRef, _invoiceAttachmentList);
+            invoiceAttachmentFound = true;
+        }
+
+        return invoiceAttachmentFound;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>searchInvoiceAttachmentInPrintArchive</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Searches the invoice attachment in the print archive. It may contain multiple
+    /// copies so that the most recent one is taken.
+    /// If the report is saved to the print archive using the Docentric print destination,
+    /// a PDF document is always created and attached to the PrintJobHeader table,
+    /// regardless of the document type selected. A non-PDF document is always attached
+    /// to the DocPrintJobHeader table.
+    /// If the SSRS print destination is used, the generated report is always attached
+    /// to the PrintJobHeader table, regardless of the selected document type. These 
+    /// attachments are never taken as there is no information which journal record is 
+    /// the source.
+    /// </summary>
+    /// <param name = "_invoiceAttachmentList">List of invoice attachments</param>
+    /// <returns>True if the invoice attachment has been found; otherwise false</returns>
+    protected boolean searchInvoiceAttachmentInPrintArchive(List _invoiceAttachmentList)
+    {
+        boolean invoiceAttachmentFound = false;
+        DocuRef docuRef;
+        DocPrintJobHeader docPrintJobHeader;
+        PrintJobHeader printJobHeader;
+
+        CustTrans custTrans = this.getCustTransRecord();
+
+        // Free text and Sales invoices
+        CustInvoiceJour custInvoiceJour;
+
+        select firstfast docuRef
+                where docuRef.RefTableId == tableNum(PrintJobHeader)
+            exists join printJobHeader
+                order by docPrintJobHeader.RecId desc
+                where printJobHeader.RecId == docuRef.RefRecId     
+                   && printJobHeader.DataAreaId == docuRef.RefCompanyId
+            exists join docPrintJobHeader
+                where docPrintJobHeader.PrintJobHeaderRecId == printJobHeader.RecId
+                   && docPrintJobHeader.JournalType == DocJournalType::CustInvoiceJour
+            exists join custInvoiceJour
+                where custInvoiceJour.RecId == docPrintJobHeader.JournalRecId
+                   && custInvoiceJour.InvoiceId == custTrans.Invoice
+                   && custInvoiceJour.InvoiceDate == custTrans.transDate
+                   && custInvoiceJour.InvoiceAccount == custTrans.AccountNum
+                   && custInvoiceJour.LedgerVoucher == custTrans.Voucher;
+
+        if (docuRef.RecId)
+        {
+            this.addInvoiceAttachmentToList(docuRef, _invoiceAttachmentList);
+            invoiceAttachmentFound = true;
+        }
+
+        // Project invoices
+        ProjInvoiceJour projInvoiceJour;
+
+        select firstfast docuRef
+                where docuRef.RefTableId == tableNum(PrintJobHeader)
+            exists join printJobHeader
+                order by docPrintJobHeader.RecId desc
+                where printJobHeader.RecId == docuRef.RefRecId
+                   && printJobHeader.DataAreaId == docuRef.RefCompanyId
+            exists join docPrintJobHeader
+                where docPrintJobHeader.PrintJobHeaderRecId == printJobHeader.RecId
+                   && docPrintJobHeader.JournalType == DocJournalType::ProjInvoiceJour
+            exists join projInvoiceJour
+                where projInvoiceJour.RecId == docPrintJobHeader.JournalRecId
+                   && projInvoiceJour.ProjInvoiceId == custTrans.Invoice
+                   && projInvoiceJour.InvoiceDate == custTrans.transDate
+                   && projInvoiceJour.InvoiceAccount == custTrans.AccountNum
+                   && projInvoiceJour.LedgerVoucher == custTrans.Voucher;
+
+        if (docuRef.RecId)
+        {
+            this.addInvoiceAttachmentToList(docuRef, _invoiceAttachmentList);
+            invoiceAttachmentFound = true;
+        }
+
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>searchInvoiceAttachmentInJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Searches the invoice attachment(s) in the invoice journal.
+    /// </summary>
+    /// <param name = "_invoiceAttachmentList">List of invoice attachments</param>
+    /// <returns>True if the invoice attachment(s) has been found; otherwise false</returns>
+    protected boolean searchInvoiceAttachmentInJournal(List _invoiceAttachmentList)
+    {
+        boolean invoiceAttachmentFound = false;
+        DocuRef docuRef;
+        DocuType docuType;
+
+        DocCustAutomationSysEmailSystemTable emailSendingSettings = this.getCustAutomationSysEmailSystemTable();
+
+        // Get attachment restriction setting
+        DocuRestriction restriction = 255;
+        switch (emailSendingSettings.InvoiceAttachmentRestriction)
+        {
+            case DocReportAttachmentRestriction::Internal:
+                restriction = DocuRestriction::Internal;
+                break;
+            case DocReportAttachmentRestriction::External:
+                restriction = DocuRestriction::External;
+                break;
+        }
+
+        // Get attachment tags matching mode setting
+        boolean matchAllTags = false;
+        switch (emailSendingSettings.InvoiceAttachmentTagsMatchingMode)
+        {
+            case DocAttachmentTagsMatchingMode::All:
+                matchAllTags = true;
+                break;
+            case DocAttachmentTagsMatchingMode::Any:
+                matchAllTags = false;
+                break;
+        }
+
+        // Get a list of allowed attachment types
+        container docuTypeGroupCnt;
+        SysDictEnum dictEnum = new SysDictEnum(enumNum(DocuTypeGroup));
+        Enumerator dictEnumEnum = dictEnum.getEnumerator();
+        while (dictEnumEnum.moveNext())
+        {
+            DocuTypeGroup docuTypeGroup = dictEnumEnum.current();
+            // Skip the attachment types Note and URL
+            if (docuTypeGroup == DocuTypeGroup::Note || docuTypeGroup == DocuTypeGroup::URL)
+            {
+                continue;
+            }
+            docuTypeGroupCnt += docuTypeGroup;
+        }
+
+        CustTrans custTrans = this.getCustTransRecord();
+
+        // Free text and Sales invoices
+        CustInvoiceJour custInvoiceJour;
+
+        while select docuRef
+                order by docuRef.RecId desc
+                where docuRef.RefTableId == tableNum(CustInvoiceJour)
+                   && (docuRef.Restriction == restriction || restriction == 255)
+            exists join docuType
+                where docuType.TypeId == docuRef.TypeId
+                   && docuType.DataAreaId == docuRef.ActualCompanyId
+                   && docuType.TypeGroup in docuTypeGroupCnt
+            exists join custInvoiceJour
+                where custInvoiceJour.InvoiceId == custTrans.Invoice
+                   && custInvoiceJour.InvoiceDate == custTrans.transDate
+                   && custInvoiceJour.InvoiceAccount == custTrans.AccountNum
+                   && custInvoiceJour.LedgerVoucher == custTrans.Voucher
+                   && custInvoiceJour.RecId == docuRef.RefRecId
+                   && custInvoiceJour.DataAreaId == docuRef.RefCompanyId
+        {
+            if (!docuRef.active_DC() || !DocGlobalHelper::containsTags(docuRef.Tags_DC, emailSendingSettings.InvoiceAttachmentTags, matchAllTags))
+            {
+                continue;
+            }
+
+            this.addInvoiceAttachmentToList(docuRef, _invoiceAttachmentList);
+            invoiceAttachmentFound = true;
+        }
+
+        // Project invoices
+        ProjInvoiceJour projInvoiceJour;
+
+        while select docuRef
+                order by docuRef.RecId desc
+                where docuRef.RefTableId == tableNum(ProjInvoiceJour)
+                   && (docuRef.Restriction == restriction || restriction == 255)
+            exists join docuType
+                where docuType.TypeId == docuRef.TypeId
+                   && docuType.DataAreaId == docuRef.ActualCompanyId
+                   && docuType.TypeGroup in docuTypeGroupCnt
+            exists join projInvoiceJour
+                where projInvoiceJour.ProjInvoiceId == custTrans.Invoice
+                   && projInvoiceJour.InvoiceDate == custTrans.transDate
+                   && projInvoiceJour.InvoiceAccount == custTrans.AccountNum
+                   && projInvoiceJour.LedgerVoucher == custTrans.Voucher
+                   && projInvoiceJour.RecId == docuRef.RefRecId
+                   && projInvoiceJour.DataAreaId == docuRef.RefCompanyId
+        {
+            if (!docuRef.active_DC() || !DocGlobalHelper::containsTags(docuRef.Tags_DC, emailSendingSettings.InvoiceAttachmentTags, matchAllTags))
+            {
+                continue;
+            }
+
+            this.addInvoiceAttachmentToList(docuRef, _invoiceAttachmentList);
+            invoiceAttachmentFound = true;
+        }
+
+        return invoiceAttachmentFound;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addInvoiceAttachmentToList</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds the specified attachment to the list if invoice attachments.
+    /// </summary>
+    /// <param name = "_docuRef">DocuRef table buffer</param>
+    /// <param name = "_invoiceAttachmentList">List of invoice attachments</param>
+    protected void addInvoiceAttachmentToList(DocuRef _docuRef, List _invoiceAttachmentList)
+    {
+        DocDocuAttachment attachment = new DocDocuAttachment();
+        attachment.parmFileExtension(_docuRef.fileType());
+        attachment.parmDocuRefRecId(_docuRef.RecId);
+        attachment.parmContent(DocDocuRefHelper::getAttachmentContentAsContainer(_docuRef));
+        attachment.parmFullFilename(strFmt('%1.%2', DocFileMngHelper::replaceInvalidCharsForFileName(_docuRef.Name), _docuRef.fileType()));
+
+        _invoiceAttachmentList.addEnd(attachment);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getCustAutomationSysEmailSystemTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the DocCustAutomationSysEmailSystemTable record.
+    /// </summary>
+    /// <returns>DocCustAutomationSysEmailSystemTable record</returns>
+    protected DocCustAutomationSysEmailSystemTable getCustAutomationSysEmailSystemTable()
+    {
+        if (!docCustAutomationSysEmailSystemTableInternal)
+        {
+            docCustAutomationSysEmailSystemTableInternal = DocCustAutomationSysEmailSystemTable::find(this.getCustAutomationInvoiceRecord().BusinessDocument);
+        }
+        return docCustAutomationSysEmailSystemTableInternal;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getCustAutomationInvoiceRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the CustAutomationInvoice record.
+    /// </summary>
+    /// <returns>CustAutomationInvoice record</returns>
+    public CustAutomationInvoice getCustAutomationInvoiceRecord()
+    {
+        if (!custAutomationInvoiceInternal)
+        {
+            if (collectionAutomationContextInfoContainer != conNull())
+            {
+                Common common = conPeek(collectionAutomationContextInfoContainer, 1);
+                if (common is CustAutomationInvoice)
+                {
+                    custAutomationInvoiceInternal = common;
+                }
+            }
+        }
+        return custAutomationInvoiceInternal;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getCustTableRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the CustTable record.
+    /// </summary>
+    /// <returns>CustTable record</returns>
+    public CustTable getCustTableRecord()
+    {
+        if (!custTableInternal)
+        {
+            custTableInternal = CustTable::find(this.getCustAutomationInvoiceRecord().AccountNum);
+        }
+        return custTableInternal;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getCustTransRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the CustTrans record.
+    /// </summary>
+    /// <returns>CustTrans record</returns>
+    public CustTrans getCustTransRecord()
+    {
+        if (!custTransInternal)
+        {
+            CustAutomationInvoice custAutomationInvoice = this.getCustAutomationInvoiceRecord();
+            custTransInternal = CustTrans::findFromInvoice(custAutomationInvoice.Invoice, custAutomationInvoice.AccountNum);
+        }
+        return custTransInternal;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getDirPartyTableRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the DirPartyTable record.
+    /// </summary>
+    /// <returns>DirPartyTable record</returns>
+    public DirPartyTable getDirPartyTableRecord()
+    {
+        if (!dirPartyTableInternal)
+        {
+            dirPartyTableInternal = DirPartyTable::findRec(this.getCustTableRecord().Party);
+        }
+        return dirPartyTableInternal;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

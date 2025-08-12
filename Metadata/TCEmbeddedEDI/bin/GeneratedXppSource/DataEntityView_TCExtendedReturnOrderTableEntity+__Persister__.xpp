@@ -1,0 +1,718 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.TCExtendedSalesTable_ID(1)
+    #define.TCAppServerList_ID(2)
+    
+    // Data source buffers
+    TCExtendedSalesTable m_TCExtendedSalesTable;
+    TCAppServerList m_TCAppServerList;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('TCExtendedSalesTable'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('TCAppServerList'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(TCAppServerList _tCAppServerList, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_tCAppServerList.isFieldSet(fieldnum(TCAppServerList,Name)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _tCAppServerList) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, TCExtendedSalesTable _tCExtendedSalesTable)
+    {
+        TCAppServerList tCAppServerList_ = _entityCtx.getRuntimeContextByName('TCAppServerList').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('TCAppServerList').conflictDetectionInvoked() || tCAppServerList_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_tCExtendedSalesTable.AppServerRecID != tCAppServerList_.RecId)
+            {
+                _tCExtendedSalesTable.AppServerRecID = tCAppServerList_.RecId;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('TCExtendedSalesTable').getDatabaseOperation();
+        TCExtendedReturnOrderTableEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(TCExtendedReturnOrderTableEntity, AppServerRecID)))
+        {
+            if(!this.validateDataSourceField(dataSourceDBOperation, 'TCExtendedSalesTable.AppServerRecID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, AppServerRecID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [TCExtendedSalesTable].
+            {
+                // handle datasources which are part of extensions and need to be saved before [TCAppServerList]
+                if(!this.preSaveDataSource(_entityCtx, 'TCAppServerList'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCAppServerList');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    TCAppServerList resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        TCAppServerList tCAppServerList_ = _dataSourceCtx.getBuffer();
+                        if((tCAppServerList_.AppServerGUID) || (tCAppServerList_.Name))
+                        {
+                            container dataSourceKeys = ["AppServerGUID", "Name"];
+                            container resolvedRecordValues = [resolvedRecord.AppServerGUID, resolvedRecord.Name];
+                            container dataSourceConflictingValues = [tCAppServerList_.AppServerGUID, tCAppServerList_.Name];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [TCAppServerList].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [TCExtendedSalesTable]
+            if(!this.preSaveDataSource(_entityCtx, 'TCExtendedSalesTable'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCExtendedSalesTable');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [TCExtendedSalesTable].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [TCExtendedSalesTable]
+            if(!this.preSaveDataSource(_entityCtx, 'TCExtendedSalesTable'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCExtendedSalesTable');
+            // deletes data source [TCExtendedSalesTable].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [TCExtendedSalesTable].
+            {
+                // handle datasources which are part of extensions and need to be saved before [TCAppServerList]
+                if(!this.preSaveDataSource(_entityCtx, 'TCAppServerList'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('TCAppServerList');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [TCAppServerList].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCExtendedSalesTable _tCExtendedSalesTable, TCExtendedReturnOrderTableEntity _tCExtendedReturnOrderTableEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, AppServerGuid), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, AppServerGuid), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, AppServerRecID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, AppServerRecID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, BillToID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BillToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, BillToQualifier), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BillToQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ContractNum), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ContractNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, CustPONum), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, CustPONum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, DcID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, DcID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, DepartmentID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, DepartmentID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, EdiOrderCreationDate), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, EdiOrderCreationDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, EDIRequestedShipDate), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, EDIRequestedShipDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ErpOrderCreationDate), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ErpOrderCreationDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, InboundMessageID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, InboundMessageID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, IsLocked), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, IsLocked), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, LockCode), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, LockCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, LockExpiration), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, LockExpiration), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, LockingUserID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, LockingUserID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, MarkForID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, MarkForID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, MarkForQualifier), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, MarkForQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, OrderPurposeCode), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, OrderPurposeCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, OrderTypeCode), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, OrderTypeCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, OrigSalesId), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, OrigSalesId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ProfileID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ProfileID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, RefRecID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, RefRecID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ReleaseNum), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ReleaseNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, RemitToID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, RemitToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ReqShipDateAdjustDays), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ReqShipDateAdjustDays), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ShipLeadTimeDays), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ShipLeadTimeDays), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ShipToID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ShipToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ShipToQualifier), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ShipToQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, StoreID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, StoreID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, VendorID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, VendorID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, WasACKCreated), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, WasACKCreated), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, BuyerID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BuyerID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, BuyerIDQualifier), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BuyerIDQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, PaySvcID), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, PaySvcID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, PaySvcIDQualifier), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, PaySvcIDQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, StoreIDQual), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, StoreIDQual), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, DCIDQual), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, DCIDQual), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _tCExtendedSalesTable, _tCExtendedReturnOrderTableEntity);
+        _tCExtendedSalesTable.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _tCAppServerList, TCExtendedReturnOrderTableEntity _tCExtendedReturnOrderTableEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, TCAppServerList_Name), _tCAppServerList, fieldnum(TCAppServerList, Name), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _tCAppServerList, _tCExtendedReturnOrderTableEntity);
+        _tCAppServerList.trackFieldExternallySet(false);
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCExtendedSalesTable_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #TCAppServerList_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCExtendedSalesTable _tCExtendedSalesTable, TCExtendedReturnOrderTableEntity _tCExtendedReturnOrderTableEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, AppServerGuid), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, AppServerGuid), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, AppServerRecID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, AppServerRecID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BillToID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, BillToID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BillToQualifier), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, BillToQualifier), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ContractNum), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ContractNum), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, CustPONum), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, CustPONum), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, DcID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, DcID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, DepartmentID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, DepartmentID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, EdiOrderCreationDate), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, EdiOrderCreationDate), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, EDIRequestedShipDate), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, EDIRequestedShipDate), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ErpOrderCreationDate), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ErpOrderCreationDate), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, InboundMessageID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, InboundMessageID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, IsLocked), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, IsLocked), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, LockCode), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, LockCode), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, LockExpiration), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, LockExpiration), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, LockingUserID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, LockingUserID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, MarkForID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, MarkForID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, MarkForQualifier), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, MarkForQualifier), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, OrderPurposeCode), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, OrderPurposeCode), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, OrderTypeCode), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, OrderTypeCode), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, OrigSalesId), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, OrigSalesId), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ProfileID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ProfileID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, RefRecID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, RefRecID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ReleaseNum), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ReleaseNum), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, RemitToID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, RemitToID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ReqShipDateAdjustDays), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ReqShipDateAdjustDays), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ShipLeadTimeDays), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ShipLeadTimeDays), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ShipToID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ShipToID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ShipToQualifier), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ShipToQualifier), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, StoreID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, StoreID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, VendorID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, VendorID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, WasACKCreated), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, WasACKCreated), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BuyerID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, BuyerID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BuyerIDQualifier), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, BuyerIDQualifier), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, PaySvcID), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, PaySvcID), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, PaySvcIDQualifier), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, PaySvcIDQualifier), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, StoreIDQual), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, StoreIDQual), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, DCIDQual), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, DCIDQual), false);
+        this.mapDataSourceFieldToEntityField(_tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, RecId), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, EROTRecId), true);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _tCExtendedSalesTable, _tCExtendedReturnOrderTableEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCExtendedReturnOrderTableEntity.fromViewDataSource(_dataSourceCtx.id(), _tCExtendedSalesTable);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _tCAppServerList, TCExtendedReturnOrderTableEntity _tCExtendedReturnOrderTableEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_tCAppServerList, fieldnum(TCAppServerList, Name), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, TCAppServerList_Name), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _tCAppServerList, _tCExtendedReturnOrderTableEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCExtendedReturnOrderTableEntity.fromViewDataSource(_dataSourceCtx.id(), _tCAppServerList);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCExtendedSalesTable_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #TCAppServerList_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCExtendedSalesTable_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #TCAppServerList_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(TCExtendedReturnOrderTableEntity _tCExtendedReturnOrderTableEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, AppServerGuid)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, AppServerRecID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, BillToID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, BillToQualifier)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, ContractNum)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, CustPONum)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, DcID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, DepartmentID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, EdiOrderCreationDate)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, EDIRequestedShipDate)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, ErpOrderCreationDate)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, InboundMessageID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, IsLocked)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, LockCode)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, LockExpiration)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, LockingUserID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, MarkForID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, MarkForQualifier)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, OrderPurposeCode)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, OrderTypeCode)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, OrigSalesId)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, ProfileID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, RefRecID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, ReleaseNum)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, RemitToID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, ReqShipDateAdjustDays)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, ShipLeadTimeDays)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, ShipToID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, ShipToQualifier)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, StoreID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, VendorID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, WasACKCreated)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, BuyerID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, BuyerIDQualifier)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, PaySvcID)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, PaySvcIDQualifier)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, StoreIDQual)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, DCIDQual)))
+        {
+            return true;
+        }
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, EROTRecId)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCExtendedReturnOrderTableEntity, 'TCExtendedSalesTable', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(TCExtendedReturnOrderTableEntity _tCExtendedReturnOrderTableEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCExtendedReturnOrderTableEntity.isFieldSet(fieldnum(TCExtendedReturnOrderTableEntity, TCAppServerList_Name)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCExtendedReturnOrderTableEntity, 'TCAppServerList', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCExtendedSalesTable_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #TCAppServerList_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, TCExtendedReturnOrderTableEntity _tCExtendedReturnOrderTableEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, TCExtendedSalesTable _tCExtendedSalesTable)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, AppServerGuid), 'TCExtendedReturnOrderTableEntity.AppServerGuid', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, AppServerGuid), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, BillToID), 'TCExtendedReturnOrderTableEntity.BillToID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BillToID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, BillToQualifier), 'TCExtendedReturnOrderTableEntity.BillToQualifier', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BillToQualifier), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ContractNum), 'TCExtendedReturnOrderTableEntity.ContractNum', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ContractNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, CustPONum), 'TCExtendedReturnOrderTableEntity.CustPONum', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, CustPONum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, DcID), 'TCExtendedReturnOrderTableEntity.DcID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, DcID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, DepartmentID), 'TCExtendedReturnOrderTableEntity.DepartmentID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, DepartmentID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, EdiOrderCreationDate), 'TCExtendedReturnOrderTableEntity.EdiOrderCreationDate', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, EdiOrderCreationDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, EDIRequestedShipDate), 'TCExtendedReturnOrderTableEntity.EDIRequestedShipDate', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, EDIRequestedShipDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ErpOrderCreationDate), 'TCExtendedReturnOrderTableEntity.ErpOrderCreationDate', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ErpOrderCreationDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, InboundMessageID), 'TCExtendedReturnOrderTableEntity.InboundMessageID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, InboundMessageID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, IsLocked), 'TCExtendedReturnOrderTableEntity.IsLocked', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, IsLocked), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, LockCode), 'TCExtendedReturnOrderTableEntity.LockCode', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, LockCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, LockExpiration), 'TCExtendedReturnOrderTableEntity.LockExpiration', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, LockExpiration), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, LockingUserID), 'TCExtendedReturnOrderTableEntity.LockingUserID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, LockingUserID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, MarkForID), 'TCExtendedReturnOrderTableEntity.MarkForID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, MarkForID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, MarkForQualifier), 'TCExtendedReturnOrderTableEntity.MarkForQualifier', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, MarkForQualifier), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, OrderPurposeCode), 'TCExtendedReturnOrderTableEntity.OrderPurposeCode', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, OrderPurposeCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, OrderTypeCode), 'TCExtendedReturnOrderTableEntity.OrderTypeCode', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, OrderTypeCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, OrigSalesId), 'TCExtendedReturnOrderTableEntity.OrigSalesId', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, OrigSalesId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ProfileID), 'TCExtendedReturnOrderTableEntity.ProfileID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ProfileID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, RefRecID), 'TCExtendedReturnOrderTableEntity.RefRecID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, RefRecID), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ReleaseNum), 'TCExtendedReturnOrderTableEntity.ReleaseNum', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ReleaseNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, RemitToID), 'TCExtendedReturnOrderTableEntity.RemitToID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, RemitToID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ReqShipDateAdjustDays), 'TCExtendedReturnOrderTableEntity.ReqShipDateAdjustDays', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ReqShipDateAdjustDays), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ShipLeadTimeDays), 'TCExtendedReturnOrderTableEntity.ShipLeadTimeDays', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ShipLeadTimeDays), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ShipToID), 'TCExtendedReturnOrderTableEntity.ShipToID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ShipToID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, ShipToQualifier), 'TCExtendedReturnOrderTableEntity.ShipToQualifier', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ShipToQualifier), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, StoreID), 'TCExtendedReturnOrderTableEntity.StoreID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, StoreID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, VendorID), 'TCExtendedReturnOrderTableEntity.VendorID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, VendorID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, WasACKCreated), 'TCExtendedReturnOrderTableEntity.WasACKCreated', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, WasACKCreated), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, BuyerID), 'TCExtendedReturnOrderTableEntity.BuyerID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BuyerID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, BuyerIDQualifier), 'TCExtendedReturnOrderTableEntity.BuyerIDQualifier', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BuyerIDQualifier), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, PaySvcID), 'TCExtendedReturnOrderTableEntity.PaySvcID', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, PaySvcID), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, PaySvcIDQualifier), 'TCExtendedReturnOrderTableEntity.PaySvcIDQualifier', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, PaySvcIDQualifier), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, StoreIDQual), 'TCExtendedReturnOrderTableEntity.StoreIDQual', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, StoreIDQual), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCExtendedReturnOrderTableEntity, fieldnum(TCExtendedReturnOrderTableEntity, DCIDQual), 'TCExtendedReturnOrderTableEntity.DCIDQual', _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, DCIDQual), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _tCExtendedReturnOrderTableEntity, _dataSourceCtx, _tCExtendedSalesTable) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #TCExtendedSalesTable_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCExtendedSalesTable _tCExtendedSalesTable, TCExtendedSalesTable _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, AppServerGuid), _matchingRecord, fieldnum(TCExtendedSalesTable, AppServerGuid), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, AppServerRecID), _matchingRecord, fieldnum(TCExtendedSalesTable, AppServerRecID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BillToID), _matchingRecord, fieldnum(TCExtendedSalesTable, BillToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BillToQualifier), _matchingRecord, fieldnum(TCExtendedSalesTable, BillToQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ContractNum), _matchingRecord, fieldnum(TCExtendedSalesTable, ContractNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, CustPONum), _matchingRecord, fieldnum(TCExtendedSalesTable, CustPONum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, DcID), _matchingRecord, fieldnum(TCExtendedSalesTable, DcID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, DepartmentID), _matchingRecord, fieldnum(TCExtendedSalesTable, DepartmentID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, EdiOrderCreationDate), _matchingRecord, fieldnum(TCExtendedSalesTable, EdiOrderCreationDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, EDIRequestedShipDate), _matchingRecord, fieldnum(TCExtendedSalesTable, EDIRequestedShipDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ErpOrderCreationDate), _matchingRecord, fieldnum(TCExtendedSalesTable, ErpOrderCreationDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, InboundMessageID), _matchingRecord, fieldnum(TCExtendedSalesTable, InboundMessageID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, IsLocked), _matchingRecord, fieldnum(TCExtendedSalesTable, IsLocked), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, LockCode), _matchingRecord, fieldnum(TCExtendedSalesTable, LockCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, LockExpiration), _matchingRecord, fieldnum(TCExtendedSalesTable, LockExpiration), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, LockingUserID), _matchingRecord, fieldnum(TCExtendedSalesTable, LockingUserID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, MarkForID), _matchingRecord, fieldnum(TCExtendedSalesTable, MarkForID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, MarkForQualifier), _matchingRecord, fieldnum(TCExtendedSalesTable, MarkForQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, OrderPurposeCode), _matchingRecord, fieldnum(TCExtendedSalesTable, OrderPurposeCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, OrderTypeCode), _matchingRecord, fieldnum(TCExtendedSalesTable, OrderTypeCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, OrigSalesId), _matchingRecord, fieldnum(TCExtendedSalesTable, OrigSalesId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ProfileID), _matchingRecord, fieldnum(TCExtendedSalesTable, ProfileID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, RefRecID), _matchingRecord, fieldnum(TCExtendedSalesTable, RefRecID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ReleaseNum), _matchingRecord, fieldnum(TCExtendedSalesTable, ReleaseNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, RemitToID), _matchingRecord, fieldnum(TCExtendedSalesTable, RemitToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ReqShipDateAdjustDays), _matchingRecord, fieldnum(TCExtendedSalesTable, ReqShipDateAdjustDays), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ShipLeadTimeDays), _matchingRecord, fieldnum(TCExtendedSalesTable, ShipLeadTimeDays), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ShipToID), _matchingRecord, fieldnum(TCExtendedSalesTable, ShipToID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, ShipToQualifier), _matchingRecord, fieldnum(TCExtendedSalesTable, ShipToQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, StoreID), _matchingRecord, fieldnum(TCExtendedSalesTable, StoreID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, VendorID), _matchingRecord, fieldnum(TCExtendedSalesTable, VendorID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, WasACKCreated), _matchingRecord, fieldnum(TCExtendedSalesTable, WasACKCreated), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BuyerID), _matchingRecord, fieldnum(TCExtendedSalesTable, BuyerID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, BuyerIDQualifier), _matchingRecord, fieldnum(TCExtendedSalesTable, BuyerIDQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, PaySvcID), _matchingRecord, fieldnum(TCExtendedSalesTable, PaySvcID), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, PaySvcIDQualifier), _matchingRecord, fieldnum(TCExtendedSalesTable, PaySvcIDQualifier), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, StoreIDQual), _matchingRecord, fieldnum(TCExtendedSalesTable, StoreIDQual), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCExtendedSalesTable, fieldnum(TCExtendedSalesTable, DCIDQual), _matchingRecord, fieldnum(TCExtendedSalesTable, DCIDQual), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCExtendedReturnOrderTableEntity), _tCExtendedSalesTable, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TCAppServerList _tCAppServerList, TCAppServerList _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCAppServerList, fieldnum(TCAppServerList, Name), _matchingRecord, fieldnum(TCAppServerList, Name), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCExtendedReturnOrderTableEntity), _tCAppServerList, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #TCExtendedSalesTable_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #TCAppServerList_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #TCAppServerList_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS2(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'TCExtendedSalesTable', m_TCExtendedSalesTable, this.getDataSourceId('TCExtendedSalesTable'), this.getDataSourceRuntimeId('TCExtendedSalesTable'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'TCAppServerList', m_TCAppServerList, this.getDataSourceId('TCAppServerList'), this.getDataSourceRuntimeId('TCAppServerList'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS2(TCAppServerList _originalRecord, TCAppServerList _updatedRecord)
+    {
+        if (_originalRecord.Name != _updatedRecord.Name)
+        {
+            return true;
+        }
+        return false;
+    }
+    private TCExtendedSalesTable LookForUniqueKeyMatch_DS1(TCExtendedReturnOrderTableEntity _tCExtendedReturnOrderTableEntity, TCExtendedSalesTable _tCExtendedSalesTable)
+    {
+        TCExtendedSalesTable tCExtendedSalesTable_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                tCExtendedSalesTable_
+        where
+            tCExtendedSalesTable_.RefRecID == _tCExtendedSalesTable.RefRecID
+        ;
+        
+        if (tCExtendedSalesTable_)
+        {
+            return tCExtendedSalesTable_;
+        }
+        
+        return tCExtendedSalesTable_;
+    }
+    private TCAppServerList LookForUniqueKeyMatch_DS2(TCExtendedReturnOrderTableEntity _tCExtendedReturnOrderTableEntity, TCAppServerList _tCAppServerList)
+    {
+        TCAppServerList tCAppServerList_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        tCAppServerList_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                Name, RecId
+            from
+                tCAppServerList_
+        where
+            tCAppServerList_.Name == _tCAppServerList.Name
+        ;
+        
+        if (tCAppServerList_)
+        {
+            return tCAppServerList_;
+        }
+        
+        return tCAppServerList_;
+    }
+
+}
+

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAWhsLicensePlateLabelBuild_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+[ExtensionOf(classStr(WhsLicensePlateLabelBuild))]
+final class AVAWhsLicensePlateLabelBuild_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>initializeLicensePlateLabelForPrintLabel</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes license plate label for print label.
+    /// </summary>
+    /// <param name = "_licensePlateLabel">The license plate label record.</param>
+    protected void initializeLicensePlateLabelForPrintLabel(WHSLicensePlateLabel _licensePlateLabel)
+    {
+        InventNonConformanceTable inventNonConformanceTable;
+        InventDim                 inventDimLoc;
+        InventTable               inventTable;
+        CustVendExternalItem      custVendExternalItem;
+        SalesLine                 salesLine;
+
+        next initializeLicensePlateLabelForPrintLabel(_licensePlateLabel);
+
+        select firstonly InventNonConformanceID from inventNonConformanceTable
+             exists join inventDimLoc
+                where inventDimLoc.inventDimId     == inventNonConformanceTable.InventDimId
+                   &&  inventDimLoc.LicensePlateId == _licensePlateLabel.LicensePlateId;
+
+        _licensePlateLabel.AVAInventNonConformanceID = inventNonConformanceTable.InventNonConformanceID;
+        
+        inventTable = InventTable::find(_licensePlateLabel.ItemId);
+        _licensePlateLabel.AVAProductDescription = inventTable.defaultProductDescription();
+
+        select Description,ExternalItemId,ExternalItemTxt from custVendExternalItem
+              where custVendExternalItem.ItemId       == _licensePlateLabel.ItemId
+                && custVendExternalItem.ModuleType == ModuleInventPurchSalesVendCustGroup::Cust;
+
+        if (custVendExternalItem)
+        {
+            _licensePlateLabel.AVADescription     =  custVendExternalItem.Description;
+            _licensePlateLabel.AVAExternalItemId  =  custVendExternalItem.ExternalItemId;
+            _licensePlateLabel.AVAExternalItemTxt = custVendExternalItem.ExternalItemTxt;
+        }
+
+        select firstonly LineCreationSequenceNumber from salesLine
+                where salesLine.SalesId == _licensePlateLabel.OrderNum
+            &&   salesLine.LineNum ==  _licensePlateLabel.LineNum;
+
+        if (salesLine)
+        {
+            _licensePlateLabel.AVALineCreationSequenceNumber =  salesLine.LineCreationSequenceNumber;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

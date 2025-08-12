@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENProdTableEH</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Production order event handler.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 44627: EPICS Integration dated 29/04/2024
+/// </remarks>
+public final class PENProdTableEH
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>ProdTable_onUpdating</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Send business event when production order is updated to released.
+    /// </summary>
+    /// <param name="sender"><c>ProdTable</c> raising the event.</param>
+    /// <param name="e">The arguments of this event</param>
+    [DataEventHandler(tableStr(ProdTable), DataEventType::Updating),
+        SuppressBPWarning("BPParameterNotUsed", "Parameter required by the event interface")]
+    public static void ProdTable_onUpdating(Common sender, DataEventArgs e)
+    {
+        ProdTable           prodTable = sender as ProdTable;
+        boolean             defaultParameterValuesExists;
+        boolean             mesEpicsUnitValueExist;
+        UnitOfMeasureSymbol uom;
+
+        if (ProdParameters::find().PENMESEPICSIntegration == NoYes::Yes
+            && prodTable.orig().ProdStatus != prodTable.ProdStatus && prodTable.ProdStatus == ProdStatus::Released)
+        {
+            // Check for the default parameter values in MES EPICS prodution parameters
+            defaultParameterValuesExists = PENProdTableEH::defaultParameterValuesExists();
+
+            // Check for the MES Epics unit in the Units
+            [mesEpicsUnitValueExist, uom] = PENProdTableEH::mesEpicsUnitValueExists(prodTable);
+
+            if (prodTable.orig().ProdStatus != prodTable.ProdStatus && prodTable.ProdStatus == ProdStatus::Released 
+                && defaultParameterValuesExists && mesEpicsUnitValueExist)
+            {
+                if ((BusinessEventsConfigurationReader::isBusinessEventEnabled(classStr(PENProductionOrderBusinessEvent))))
+                {
+                    PENProductionOrderBusinessEvent::newFromProductionOrder(prodTable).send();
+                    Info(strFmt("@PEN:SendToEpics", prodTable.ProdId));
+                }
+            }
+            else if (prodTable.orig().ProdStatus != prodTable.ProdStatus && prodTable.ProdStatus == ProdStatus::Released && !defaultParameterValuesExists)
+            {
+                throw error("@PEN:DefaultParamError");
+            }
+            else if (prodTable.orig().ProdStatus != prodTable.ProdStatus && prodTable.ProdStatus == ProdStatus::Released && !mesEpicsUnitValueExist)
+            {
+                throw error(strFmt("@PEN:MESEpicUnitError", uom));
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>defaultParameterValuesExists</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks if the default parameters are set in the production parameters
+    /// </summary>
+    /// <returns>true if all the parameters are set otherwise false</returns>
+    public static boolean defaultParameterValuesExists()
+    {
+        boolean         defaultParameterValuesExists;
+        ProdParameters  prodParameters = ProdParameters::find();
+
+        if(prodParameters.PENMESEPICSIntegration == NoYes::Yes)
+        {
+            if (prodParameters.PENMESEPICSUser == null || 
+                prodParameters.PENMESEPICSCustomer == null ||
+                prodParameters.PENMESEPICSTypeCode == null)
+            {
+                defaultParameterValuesExists = false;
+            }
+            else
+            {
+                defaultParameterValuesExists = true;
+            }
+        }
+
+        return defaultParameterValuesExists;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>mesEpicsUnitValueExists</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks if the MES epics unit is set in Units
+    /// </summary>
+    /// <param name = "_prodTable">prodTable</param>
+    /// <returns>true if MES epics unit is set otherwise false</returns>
+    public static container mesEpicsUnitValueExists(ProdTable _prodTable)
+    {
+        container       mesEpicsUnitExists;
+        ProdParameters  prodParameters = ProdParameters::find();
+
+        if (prodParameters.PENMESEPICSIntegration == NoYes::Yes)
+        {
+            UnitOfMeasureSymbol symbol = InventTableModule::find(_prodTable.ItemId, ModuleInventPurchSales::Invent).UnitId;
+
+            PENMESEPICSUnit mesEpicsUnit = UnitOfMeasure::findBySymbol(symbol, true).PENMESEPICSUnit;
+
+            if (mesEpicsUnit == null)
+            {
+                mesEpicsUnitExists += false;
+                mesEpicsUnitExists += symbol;
+            }
+            else
+            {
+                mesEpicsUnitExists += true;
+                mesEpicsUnitExists += symbol;
+            }
+        }
+
+        return mesEpicsUnitExists;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

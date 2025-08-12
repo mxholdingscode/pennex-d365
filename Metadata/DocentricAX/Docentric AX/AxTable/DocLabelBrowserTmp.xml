@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxTable xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocLabelBrowserTmp</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using DM = Docentric.AX.Dynamics.Metadata;
+using DMM = Docentric.AX.Dynamics.Metadata.Model;
+using Docentric.AX.Framework.Collections;
+
+/// <summary>
+/// Temporary table used to store the found labels in the Label browser functionality
+/// </summary>
+public class DocLabelBrowserTmp extends common
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>searchLabels</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method calls the .NET class that does the label search
+    /// </summary>
+    /// <param name = "_tmpTable">The temporary table buffer that's used to display the data on the form</param>
+    /// <param name = "_searchText">The text we want to search</param>
+    /// <param name = "_languages">The languages the search will look into. If no languages are specified, search is executed through all available languages.</param>
+    /// <param name = "_matchingCriteria">The search options that will be used in the search</param>    
+    /// <returns>A container with three elements: a boolean that indicates if there are more labels than the maximum allowed number of results. A boolean that indicates if the search was successful. A string with an error message if any error happened during the search.</returns>
+    public static DMM.DocLabelSearchResult searchLabels(
+        DocLabelBrowserTmp _tmpTable,
+        str _searchText,        
+        container _languages,
+        DocLabelFindOptions _matchingCriteria)
+    {        
+        delete_from _tmpTable;
+
+        DMM.DocLabelSearchOptions searchOptions = new DMM.DocLabelSearchOptions();
+
+        // If search text is specified, then we return only the labels matched, otherwise we return all labels
+        searchOptions.SearchText = null;
+
+        if (_searchText)
+        {
+            searchOptions.SearchText = _searchText;
+        }
+
+        // If language is specified, then we return only the labels in that language, otherwise we return all labels
+        if (_languages)
+        {
+            DocStringCollection languagesCollection = new DocStringCollection();
+
+            for (int i = 1; i <= conLen(_languages); i++)
+            {
+                languagesCollection.Add(conPeek(_languages, i));
+            }
+            
+            searchOptions.Languages = languagesCollection;
+        }
+
+        // Define label source format (Binary, Text)
+        searchOptions.PreferredLabelFormatSource = DocGlobalHelper::getDotNetEnumValueForXppEnumValue(
+                                                                       searchOptions.PreferredLabelFormatSource.GetType(),
+                                                                       enumNum(DocLabelFileType),
+                                                                       DocLabelFileType::Text);
+
+        // Define how to match the label text (Contains, StartsWith, ExactMatch)
+        searchOptions.FindOptions = DocGlobalHelper::getDotNetEnumValueForXppEnumValue(
+                                                       searchOptions.FindOptions.GetType(),
+                                                       enumNum(DocLabelFindOptions),
+                                                       _matchingCriteria);     
+
+        // Create the label service
+        DocMetadataService metadataService = DocMetadataService::construct();
+        DM.DocLabelService labelService = new DM.DocLabelService(metadataService);
+        
+        // Execute the search
+        DMM.DocLabelSearchResult labelSearchResult = labelService.FindLabels(searchOptions);
+        DMM.DocLabelCollection foundLabels = labelSearchResult.FoundLabels;        
+                                
+        RecordInsertList labelInsertList = new RecordInsertList(tableNum(DocLabelBrowserTmp), true, true, true, true, true, _tmpTable);
+
+        // Loop through the found labels and insert them into the temporary table using a RecordInsertList
+        for (int i = 0; i < foundLabels.Count; i++)
+        {
+            DMM.DocLabel currentLabel = foundLabels.GetByIndex(i);
+
+            _tmpTable.LanguageId = strLwr(currentLabel.Language);
+            _tmpTable.LabelFileName = currentLabel.LabelFileId;
+            _tmpTable.LabelId = currentLabel.LabelId;
+            _tmpTable.LabelString = currentLabel.LabelText;
+            _tmpTable.GlobalLabelID = currentLabel.ToLabelSearchID();
+            _tmpTable.LabelDescription = currentLabel.Description;
+
+            labelInsertList.add(_tmpTable);
+        }
+
+        labelInsertList.insertDatabase();     
+   
+        return labelSearchResult;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+	<DeveloperDocumentation>@DocentricAX5:LabelBrowserTableTmbDevDescription</DeveloperDocumentation>
+	<Label>@DocentricAX5:LabelBrowser</Label>
+	<SubscriberAccessLevel>
+		<Read>Allow</Read>
+	</SubscriberAccessLevel>
+	<TitleField1>LabelId</TitleField1>
+	<TitleField2>LabelString</TitleField2>
+	<SaveDataPerCompany>No</SaveDataPerCompany>
+	<TableType>TempDB</TableType>
+	<DeleteActions />
+	<FieldGroups>
+		<AxTableFieldGroup>
+			<Name>AutoReport</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoLookup</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoIdentification</Name>
+			<AutoPopulate>Yes</AutoPopulate>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoSummary</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoBrowse</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>Grid</Name>
+			<Label>@SYS40145</Label>
+			<Fields>
+				<AxTableFieldGroupField>
+					<DataField>LabelFileName</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>LanguageId</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>LabelId</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>GlobalLabelId</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>LabelString</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>LabelDescription</DataField>
+				</AxTableFieldGroupField>
+			</Fields>
+		</AxTableFieldGroup>
+	</FieldGroups>
+	<Fields>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldString">
+			<Name>LabelId</Name>
+			<ExtendedDataType>DocLabelId</ExtendedDataType>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldString">
+			<Name>LanguageId</Name>
+			<ExtendedDataType>LanguageId</ExtendedDataType>
+			<HelpText>@DocentricAX5:LabelLanguageHelp</HelpText>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldString">
+			<Name>LabelString</Name>
+			<ExtendedDataType>DocLabelString</ExtendedDataType>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldString">
+			<Name>LabelFileName</Name>
+			<ExtendedDataType>DocLabelFileName</ExtendedDataType>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldString">
+			<Name>GlobalLabelId</Name>
+			<ExtendedDataType>DocGlobalLabelId</ExtendedDataType>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldString">
+			<Name>LabelDescription</Name>
+			<ExtendedDataType>LabelDescription</ExtendedDataType>
+			<HelpText>@DocentricAX5:LabelDescriptionHelp</HelpText>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+		</AxTableField>
+	</Fields>
+	<FullTextIndexes />
+	<Indexes />
+	<Mappings />
+	<Relations />
+	<StateMachines />
+</AxTable>

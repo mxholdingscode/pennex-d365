@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAWhsDocumentRoutingCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class WhsDocumentRouting
+/// </summary>
+[ExtensionOf(classStr(WhsDocumentRouting))]
+final class AVAWhsDocumentRoutingCls_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>replaceFieldNameWithValue</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Replaces the field name with the field value.
+    /// </summary>
+    /// <param name = "_labelStr">The string to perform the replace operation on.</param>
+    /// <param name="_label">Label that contains values to be inserted to the input string.</param>
+    /// <param name = "_tmpField">The field to replace.</param>
+    /// <returns>The string label to replace.</returns>
+    protected str replaceFieldNameWithValue(str _labelStr, WHSLicensePlateLabel _label, TmpSysTableField _tmpField)
+    {
+        str                     strReplace;
+        InventTable             inventTable;
+        CustVendExternalItem    custVendExternalItem;
+        SalesLine               salesLine;
+
+        strReplace = next replaceFieldNameWithValue(_labelStr, _label, _tmpField);
+
+        if (_tmpField.FieldName == fieldStr(WHSLicensePlateLabel, AVAProductDescription))
+        {
+            inventTable = InventTable::find(_label.ItemId);
+
+            strReplace = strReplace(_labelStr, strFmt('$%1$', _tmpField.FieldName), inventTable.defaultProductDescription());
+        }     
+
+        if (_tmpField.FieldName == fieldStr(WHSLicensePlateLabel, AVADescription))
+        {
+            select Description from custVendExternalItem
+              where custVendExternalItem.ItemId       == _label.ItemId
+                && custVendExternalItem.ModuleType == ModuleInventPurchSalesVendCustGroup::Cust;
+
+            strReplace = strReplace(_labelStr, strFmt('$%1$', _tmpField.FieldName), custVendExternalItem.Description);
+        }
+
+        if (_tmpField.FieldName == fieldStr(WHSLicensePlateLabel, AVAExternalItemId))
+        {
+            select ExternalItemId from custVendExternalItem
+              where custVendExternalItem.ItemId       == _label.ItemId
+                && custVendExternalItem.ModuleType == ModuleInventPurchSalesVendCustGroup::Cust;
+
+            strReplace = strReplace(_labelStr, strFmt('$%1$', _tmpField.FieldName), custVendExternalItem.ExternalItemId);
+        }
+
+        if (_tmpField.FieldName == fieldStr(WHSLicensePlateLabel, AVAExternalItemTxt))
+        {
+            select ExternalItemTxt from custVendExternalItem
+              where custVendExternalItem.ItemId       == _label.ItemId
+                && custVendExternalItem.ModuleType == ModuleInventPurchSalesVendCustGroup::Cust;
+
+            strReplace = strReplace(_labelStr, strFmt('$%1$', _tmpField.FieldName), custVendExternalItem.ExternalItemTxt);
+        }
+
+        if (_tmpField.FieldName == fieldStr(WHSLicensePlateLabel, AVALineCreationSequenceNumber))
+        {
+            select firstonly LineCreationSequenceNumber from salesLine
+                where salesLine.SalesId == _label.OrderNum
+                    &&   salesLine.LineNum ==  _label.LineNum;
+
+            strReplace = strReplace(_labelStr, strFmt('$%1$', _tmpField.FieldName), int2Str(salesLine.LineCreationSequenceNumber));
+        }
+
+        return strReplace;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

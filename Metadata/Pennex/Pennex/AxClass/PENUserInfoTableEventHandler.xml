@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENUserInfoTableEventHandler</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Assign default role to user using <c>UserInfo</c> events.
+/// </summary>
+internal class PENUserInfoTableEventHandler
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>UserInfo_onInsert</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Assign default role to user when a new user is created.
+    /// </summary>
+    /// <param name = "sender">The user info table.</param>
+    /// <param name = "e">Part of the event interface. The value is always null.</param>
+    [DataEventHandler(tableStr(UserInfo), DataEventType::Inserted), SuppressBPWarning('BPParameterNotUsed', 'Parameter required by the event interface')]
+    public static void UserInfo_onInsert(Common sender, DataEventArgs e)
+    {
+        UserInfo userInfo = sender as UserInfo;
+
+        if (!userInfo.isTmp())
+        {
+            SecurityRole        role;
+
+            select firstonly firstfast AotName from role 
+                where role.RecID == SystemParameters::find().PENUserDefaultRoleSalesPriceRestriction;
+
+            if(role.AotName)
+            {
+                SysUserManagement::assignUserToRole(role.AotName, userInfo.id);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

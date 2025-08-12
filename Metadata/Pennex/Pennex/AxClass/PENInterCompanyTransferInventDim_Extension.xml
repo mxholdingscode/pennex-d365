@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENInterCompanyTransferInventDim_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for the <c>InterCompanyTransferInventDim</c> class.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 51985: EPICS disposition needs to flow from Extrusion to PEP dated 18/11/2024
+/// </remarks>
+[ExtensionOf(classStr(InterCompanyTransferInventDim))]
+final class PENInterCompanyTransferInventDim_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>initializeInventDimField</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method will update the EPICS disposition code to the new inventory batch created.
+    /// </summary>
+    /// <param name = "_inventDimFieldId">inventDimFieldId</param>
+    /// <param name = "_inventDim">inventDim</param>
+    /// <param name = "_fromDataAreaId">fromDataAreaId</param>
+    /// <param name = "_fromInventDim">fromInventDim</param>
+    /// <param name = "_itemId">itemId</param>
+    protected void initializeInventDimField(
+        FieldId                       _inventDimFieldId,
+        InventDim                     _inventDim,
+        DataAreaId                    _fromDataAreaId,
+        InventDim                     _fromInventDim,
+        ItemId                        _itemId
+        )
+    {
+        next initializeInventDimField(_inventDimFieldId, _inventDim, _fromDataAreaId, _fromInventDim, _itemId);
+
+        if (_inventDimFieldId == fieldNum(InventDim, InventBatchId))
+        {
+            InventBatch fromInventBatch;
+            changeCompany(_fromDataAreaId)
+            {
+                fromInventBatch = InventBatch::find(_fromInventDim.inventBatchId, _itemId);
+            }
+
+            InventBatch inventBatch;
+            ttsbegin;
+            select firstonly forupdate inventBatch
+                where inventBatch.PdsVendBatchId == fromInventBatch.inventBatchId;
+            inventBatch.PENMESEPICSDispositionCode = fromInventBatch.PENMESEPICSDispositionCode;
+            inventBatch.update();
+            ttscommit;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,1727 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocEntAssetWorkOrderFullReportDSP</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The DocEntAssetTmpWorkOrderFullReportDSP class is a DSP class for the EntAssetTmpWorkOrderFullReport report.
+/// </summary>
+public class DocEntAssetWorkOrderFullReportDSP extends DocDataSourceProviderSrsReporting
+{
+    const str labelWorkOrder = literalStr("@EnterpriseAssetManagementAppSuite:EntAsset7");
+    const str labelWorkOrderPool = literalStr("@EnterpriseAssetManagementAppSuite:EntAsset817");
+    const str labelReplaceInstallAssetAtLocation = literalStr("@EnterpriseAssetManagementAppSuite:ReplaceInstallObject");
+    const str labelAssetImage =  literalStr("@EnterpriseAssetManagementAppSuite:EntAsset131");
+    const str labelAssetAddress = literalStr("@EnterpriseAssetManagementAppSuite:EntAsset1353");
+    const str labelAssetCounters = literalStr("@EnterpriseAssetManagementAppSuite:EntAsset132");
+    const str labelAssetNotes = literalStr("@EnterpriseAssetManagementAppSuite:EntAsset1326");
+    const str labelAssetAttributes = literalStr("@EnterpriseAssetManagementAppSuite:EntAsset930");
+    const str labelNotes = literalStr("@SYS40182");
+    const str labelFaults = literalStr("@EnterpriseAssetManagementAppSuite:EntAsset770");
+    const str labelTools = literalStr("@SYS24039");
+    const str labelSchedule = literalStr("@SYS6793");
+    const str labelJournals = literalStr("@SYS316520");
+    const str labelForecast = literalStr("@SYS102639");
+    const str labelHours = literalStr("@SYS1151");
+    const str labelItems = literalStr("@SYS50258");
+    const str labelExpense = literalStr("@SYS84540");
+    const str labelPurchase = literalStr("@SYS53872");
+    const str labelMaintenanceChecklist = literalStr("@EnterpriseAssetManagementAppSuite:EntAsset109");
+
+    // Variables for placeholder values
+    // Work order Id, Worker
+    str placeholderWorkOrderId;
+    str placeholderWorker;
+
+    // Placeholder id constants
+    #define.WorkOrderId('WorkOrderId')
+    #define.Worker('Worker')
+
+    boolean isMultipleWorkOrderIds, isMultipleWorkers;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>description</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the class description.
+    /// </summary>
+    /// <returns>The class description</returns>
+    public ClassDescription description()
+    {
+        return 'Work order report DSP';
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addCustomLabels</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This overridden method adds additional custom labels to the DDSP to use them in template designer.
+    /// Learn more: https://ax.docentric.com/d365-how-to-manuals/d365-miscellaneous/d365-how-to-add-missing-labels-to-multilingual-reports/
+    /// </summary>
+    /// <param name = "_labelMap">Label map</param>
+    protected void addCustomLabels(Map _labelMap)
+    {
+        super(_labelMap);
+
+        // Header
+        _labelMap.insert(literalStr("@EnterpriseAssetManagementAppSuite:EntAsset357"), 'Work order report');
+        _labelMap.insert(literalStr("@SYS5250"), 'Page');
+        _labelMap.insert(literalStr("@SYS26401"), 'of');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>generateXmlDataSource</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This is an overridden method that enables you to make structured XML data source
+    /// that is easier to work with when designing templates, or
+    /// when you develop a new custom SSRS report from scratch without using
+    /// temporary tables and the RDP data provider logic to fill them.
+    /// </summary>
+    /// <param name="_recordBuilder">An instance of the record builder</param>
+    protected void generateXmlDataSource(DocXmlRecordBuilder _recordBuilder)
+    {
+        // Standard mechanism is replaced by custom DDSP generation
+        // super(_recordBuilder);
+
+        DocXmlRecord topRecord = _recordBuilder.topRecord();
+
+        EntAssetTmpWorkOrderFullReportTable fullReportTable = this.getReportDataTableContext(tableStr(EntAssetTmpWorkOrderFullReportTable));
+        this.processReportTable(fullReportTable, topRecord);
+
+        // If this is design time, add fake work order with all possible objects
+        if (!this.isRuntime())
+        {
+            fullReportTable = this.prepareSampleData();
+            this.processReportTable(fullReportTable, topRecord);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processReportTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Iterates over rows in _fullReportTable until whole report is processed by processWorkOrders.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_topRecord">Top record of report builder</param>
+    protected void processReportTable(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _topRecord)
+    {
+        // Iterate while we have rows. In general, this loop will execute once.
+        // But if there will be a change in structure (new rows), we will catch, log and then skip those unknown lines.
+        while (_fullReportTable)
+        {
+            this.processWorkOrders(_fullReportTable, _topRecord);
+
+            // Catch, log and then skip unknown lines
+            if (_fullReportTable)
+            {
+                this.reportUnknownRecordAndAdvance(_fullReportTable, funcName());
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processWorkOrders</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=WorkOrder and iterates all proceeding rows by matching field WorkOrderId
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_topRecord">Top record of report builder</param>
+    protected void processWorkOrders(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _topRecord)
+    {
+        while (this.tryMatchHeadingAndAdvance(_fullReportTable, labelWorkOrder))
+        {
+            str workOrderId = _fullReportTable.WorkOrderID;
+
+            //-- Store custom placeholders' values
+            if (placeholderWorkOrderId != workOrderId)
+            {
+                isMultipleWorkOrderIds = placeholderWorkOrderId != '';
+                placeholderWorkOrderId = workOrderId;
+            }
+
+            if (placeholderWorker != _fullReportTable.Column7)
+            {
+                isMultipleWorkers = placeholderWorker != '';
+                placeholderWorker = _fullReportTable.Column7;
+            }
+
+            DocXmlRecord workOrder = this.addWorkOrder(_fullReportTable, _topRecord);
+            next _fullReportTable;
+
+            // Iterate while we have matching work orders. In general, this loop will execute once.
+            // But if there will be a change in structure (new rows), we will catch, log and then skip those unknown lines.
+            while (_fullReportTable.WorkOrderID == workOrderId)
+            {
+                this.processWorkOrderPool(_fullReportTable, workOrder);
+
+                this.processWorkOrderLine(_fullReportTable, workOrder);
+
+                // Catch, log and then skip unknown lines
+                if (_fullReportTable.WorkOrderID == workOrderId)
+                {
+                    this.reportUnknownRecordAndAdvance(_fullReportTable, funcName());
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addWorkOrder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_topRecord">Top record of report builder</param>
+    /// <returns>Created record for work order</returns>
+    protected DocXmlRecord addWorkOrder(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _topRecord)
+    {
+        DocXmlRecord record = _topRecord.addChildCalculatedRecord('WorkOrder', labelWorkOrder);
+
+        record.addCalculatedField('WorkOrderId', _fullReportTable.column1, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset1341"));
+        record.addCalculatedField('Description', _fullReportTable.Column2, literalStr("@SYS13566"));
+        record.addCalculatedField('WorkOrderType', _fullReportTable.Column3, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset12"));
+        record.addCalculatedField('ServiceLevel',  _fullReportTable.Column4, literalStr("@EnterpriseAssetManagementAppSuite:ServiceLevel"));
+        record.addCalculatedField('StartDateAndTime', _fullReportTable.Column5, literalStr("@SYS34405"));
+        record.addCalculatedField('EndDateAndTime', _fullReportTable.Column6, literalStr("@SYS34406"));
+        record.addCalculatedField('Worker', _fullReportTable.Column7, literalStr("@SYS80745"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processWorkOrderPool</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=WorkOrderPool and iterates all proceeding rows by matching field Heading
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrder">Record for current work order</param>
+    protected void processWorkOrderPool(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrder)
+    {
+        if (this.tryMatchHeadingAndAdvance(_fullReportTable, labelWorkOrderPool))
+        {
+            int heading = _fullReportTable.Heading;
+            while (heading == _fullReportTable.Heading)
+            {
+                this.addWorkOrderPool(_fullReportTable, _workOrder);
+                next _fullReportTable;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addWorkOrderPool</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order pool.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrder">Record for current work order</param>
+    /// <returns>Created record for work order pool</returns>
+    protected DocXmlRecord addWorkOrderPool(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrder)
+    {
+        DocXmlRecord record = _workOrder.addChildCalculatedRecord('WorkOrderPool', labelWorkOrderPool);
+
+        record.addCalculatedField('PoolId', _fullReportTable.column1, literalStr("@SYS129778"));
+        record.addCalculatedField('Name', _fullReportTable.Column2, literalStr("@SYS133966"));
+        record.addCalculatedField('SortOrder', _fullReportTable.Column3, literalStr("@SYS26478"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processWorkOrderLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.column1=LineNumber and iterates all proceeding rows by matching field Heading
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrder">Record for current work order</param>
+    protected void processWorkOrderLine(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrder)
+    {
+        // Work order line have dynamic HeadingString, so we are matching it by Column1
+        while (_fullReportTable.column1 == "@SYS27207")
+        {
+            // After matching, proceed manually
+            next _fullReportTable;
+
+            // PageChangeID is incremented BEFORE adding WorkOrder and AFTER adding WorkOrderLine.
+            // That is why it is unique for each work order line in report.
+            int pageChangeID = _fullReportTable.PageChangeID;
+
+            DocXmlRecord workOrderLine = this.addWorkOrderLine(_fullReportTable, _workOrder);
+            next _fullReportTable;
+
+            // Iterate while we have matching work order items. In general, this loop will execute once.
+            // But if there will be a change in structure (new lines), we will catch, log and then skip those unknown lines.
+            while (_fullReportTable.pageChangeID == pageChangeID)
+            {
+                this.processAssetReplaceInstallAtLocation(_fullReportTable, workOrderLine);
+
+                this.processAssetImage(_fullReportTable, workOrderLine);
+
+                this.processAssetAddress(_fullReportTable, workOrderLine);
+
+                this.processAssetCounters(_fullReportTable, workOrderLine);
+
+                this.processAssetNotes(_fullReportTable, workOrderLine);
+
+                this.processAssetAttributes(_fullReportTable, workOrderLine);
+
+                this.processWorkOrderLineNotes(_fullReportTable, workOrderLine);
+
+                this.processAssetFaults(_fullReportTable, workOrderLine);
+
+                this.processTools(_fullReportTable, workOrderLine);
+
+                this.processSchedule(_fullReportTable, workOrderLine);
+
+                this.processJournals(_fullReportTable, workOrderLine);
+
+                this.processForecast(_fullReportTable, workOrderLine);
+
+                this.processPurchase(_fullReportTable, workOrderLine);
+
+                this.processMaintenanceChecklist(_fullReportTable, workOrderLine);
+
+                // Catch, log and then skip unknown lines
+                if (_fullReportTable.pageChangeID == pageChangeID)
+                {
+                    this.reportUnknownRecordAndAdvance(_fullReportTable, funcName());
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addWorkOrderLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrder">Record for current work order</param>
+    /// <returns>Created record for work order line</returns>
+    protected DocXmlRecord addWorkOrderLine(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrder)
+    {
+        DocXmlRecord record = _workOrder.addChildCalculatedRecord('WorkOrderLine');
+
+        record.addCalculatedField('LineHeading', _fullReportTable.HeadingString); // @EnterpriseAssetManagementAppSuite:EntAsset1352 = Lines for %1 - %2
+        record.addCalculatedField('LineNumber', _fullReportTable.column1, literalStr("@SYS27207"));
+        record.addCalculatedField('AssetId', _fullReportTable.Column2, literalStr("@EnterpriseAssetManagementAppSuite:EntAssetObjectID"));
+        record.addCalculatedField('AssetType', _fullReportTable.Column3, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset4"));
+        record.addCalculatedField('Location', _fullReportTable.Column4, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset299"));
+        record.addCalculatedField('MaintenanceJobType', _fullReportTable.Column5, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset25"));
+        record.addCalculatedField('MaintenanceJobTypeVariant', _fullReportTable.Column6, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset2005"));
+        record.addCalculatedField('Trade', _fullReportTable.Column7, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset1997"));
+        record.addCalculatedField('MaintenanceDowntimeActivities', _fullReportTable.Column8, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset1481"));
+        record.addCalculatedField('ScheduledStart', _fullReportTable.Column9, literalStr("@SYS8273"));
+        record.addCalculatedField('ScheduledEnd', _fullReportTable.Column10, literalStr("@SYS2264"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processAssetReplaceInstallAtLocation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=ReplaceInstallAssetAtLocation and adds data from next row.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processAssetReplaceInstallAtLocation(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        if (this.tryMatchHeadingAndAdvance(_fullReportTable, labelReplaceInstallAssetAtLocation))
+        {
+            this.addAssetReplaceInstallAtLocation(_fullReportTable, _workOrderLine);
+            next _fullReportTable;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addAssetReplaceInstallAtLocation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line replace/install location.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line replace/install location</returns>
+    protected DocXmlRecord addAssetReplaceInstallAtLocation(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        DocXmlRecord record = _workOrderLine.addChildCalculatedRecord('ReplaceInstallAssetAtLocation', labelReplaceInstallAssetAtLocation);
+
+        record.addCalculatedField('AssetId', _fullReportTable.column1, literalStr("@EnterpriseAssetManagementAppSuite:EntAssetObjectID"));
+        record.addCalculatedField('AssetName', _fullReportTable.Column2, literalStr("@EnterpriseAssetManagementAppSuite:ObjectName"));
+        record.addCalculatedField('AssetType', _fullReportTable.Column3, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset4"));
+        record.addCalculatedField('FromLocationId', _fullReportTable.Column4, literalStr("@EnterpriseAssetManagementAppSuite:FromlocationID"));
+        record.addCalculatedField('FromLocationName', _fullReportTable.Column5, literalStr("@EnterpriseAssetManagementAppSuite:FromlocationName"));
+        record.addCalculatedField('ToLocationId', _fullReportTable.Column6, literalStr("@EnterpriseAssetManagementAppSuite:ToLocationID"));
+        record.addCalculatedField('ToLocationName', _fullReportTable.Column7, literalStr("@EnterpriseAssetManagementAppSuite:ToLocationName"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processAssetImage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=AssetImage and adds data from next row.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processAssetImage(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        if (this.tryMatchHeadingAndAdvance(_fullReportTable, labelAssetImage))
+        {
+            this.addAssetImage(_fullReportTable, _workOrderLine);
+            next _fullReportTable;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addAssetImage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line image.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line image</returns>
+    protected DocXmlRecord addAssetImage(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        DocXmlRecord record = _workOrderLine.addChildCalculatedRecord('AssetImage', labelAssetImage);
+
+        record.addCalculatedField('AssetImage', _fullReportTable.Image, labelAssetImage);
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processAssetAddress</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=AssetAddress and adds data from next row.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processAssetAddress(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        if (this.tryMatchHeadingAndAdvance(_fullReportTable, labelAssetAddress))
+        {
+            this.addAssetAddress(_fullReportTable, _workOrderLine);
+            next _fullReportTable;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addAssetAddress</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line address.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line address</returns>
+    protected DocXmlRecord addAssetAddress(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        DocXmlRecord record = _workOrderLine.addChildCalculatedRecord('AssetAddress', labelAssetAddress);
+
+        record.addCalculatedField('AssetAddress', _fullReportTable.column1, labelAssetAddress);
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processAssetCounters</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=AssetCounters and iterates all proceeding rows by matching field Heading
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processAssetCounters(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        int heading = _fullReportTable.Heading;
+        if (this.tryMatchHeadingAndAdvance(_fullReportTable, labelAssetCounters))
+        {
+            while (heading == _fullReportTable.Heading)
+            {
+                this.addAssetCounters(_fullReportTable, _workOrderLine);
+                next _fullReportTable;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addAssetCounters</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line counter.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line counter</returns>
+    protected DocXmlRecord addAssetCounters(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        DocXmlRecord record = _workOrderLine.addChildCalculatedRecord('AssetCounters', labelAssetCounters);
+
+        record.addCalculatedField('Counter', _fullReportTable.column1, literalStr("@SYS23730"));
+        record.addCalculatedField('Registered', _fullReportTable.Column2, literalStr("@SYS50316"));
+        record.addCalculatedField('Unit', _fullReportTable.Column3, literalStr("@SYS190813"));
+        record.addCalculatedField('AggregatedValue', _fullReportTable.Column4, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset42"));
+        record.addCalculatedField('Totals', _fullReportTable.Column5, literalStr("@SYS8311"));
+        record.addCalculatedField('TotalAggregate', _fullReportTable.Column6, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset1852"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processAssetNotes</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=AssetNotes and adds data from next row.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processAssetNotes(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        if (this.tryMatchHeadingAndAdvance(_fullReportTable, labelAssetNotes))
+        {
+            this.addAssetNotes(_fullReportTable, _workOrderLine);
+            next _fullReportTable;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addAssetNotes</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line asset note.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line asset note</returns>
+    protected DocXmlRecord addAssetNotes(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        DocXmlRecord record = _workOrderLine.addChildCalculatedRecord('AssetNotes', labelAssetNotes);
+
+        record.addCalculatedField('AssetNotes', _fullReportTable.column1, labelAssetNotes);
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processAssetAttributes</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=AssetAttributes and iterates all proceeding rows by matching field Heading
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processAssetAttributes(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        int heading = _fullReportTable.Heading;
+        if (this.tryMatchHeadingAndAdvance(_fullReportTable, labelAssetAttributes))
+        {
+            while (heading == _fullReportTable.Heading)
+            {
+                this.addAssetAttributes(_fullReportTable, _workOrderLine);
+                next _fullReportTable;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addAssetAttributes</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line asset attribute.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line asset attribute</returns>
+    protected DocXmlRecord addAssetAttributes(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        DocXmlRecord record = _workOrderLine.addChildCalculatedRecord('AssetAttributes', labelAssetAttributes);
+
+        record.addCalculatedField('Type', _fullReportTable.column1, literalStr("@SYS1201"));
+        record.addCalculatedField('Description', _fullReportTable.Column2, literalStr("@SYS104939"));
+        record.addCalculatedField('Unit', _fullReportTable.Column3, literalStr("@SYS11959"));
+        record.addCalculatedField('Value', _fullReportTable.Column4, literalStr("@SYS41043"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processWorkOrderLineNotes</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=Notes and iterates all proceeding rows by matching field Heading (including blank lines).
+    /// Only fields, selected by appropriate contract's parameters, are filled in.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processWorkOrderLineNotes(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        int heading = _fullReportTable.Heading;
+        if (this.tryMatchHeadingAndAdvance(_fullReportTable, labelNotes))
+        {
+            // There will be 1 notes line and 0 or more empty lines (parameter blankNoteLines)
+            while (heading == _fullReportTable.Heading)
+            {
+                this.addWorkOrderLineNotes(_fullReportTable, _workOrderLine);
+                next _fullReportTable;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addWorkOrderLineNotes</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line attribute.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line note</returns>
+    protected DocXmlRecord addWorkOrderLineNotes(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        str readColumn(boolean _shouldRead, int _columnOffset)
+        {
+            if (!_shouldRead)
+            {
+                return '';
+            }
+
+            switch(_columnOffset)
+            {
+                case 0:
+                    return _fullReportTable.column1;
+                case 1:
+                    return _fullReportTable.Column2;
+                case 2:
+                    return _fullReportTable.Column3;
+                default:
+                    throw error('invalid offset');
+            }
+        }
+
+        boolean wolNotesDescription = this.getParameter('wolNotesDescription').getValueTyped();
+        boolean wolNotesWorker = this.getParameter('WorkOrderReportTable_wolNotesWorker').getValueTyped();
+        boolean wolNotesInternal = this.getParameter('WorkOrderReportTable_wolNotesInternal').getValueTyped();
+
+        DocXmlRecord record = _workOrderLine.addChildCalculatedRecord('Notes', labelNotes);
+
+        record.addCalculatedField('Description', readColumn(wolNotesDescription, 0), literalStr("@SYS86179"));
+        record.addCalculatedField('Employee', readColumn(wolNotesWorker, wolNotesDescription), literalStr("@SYS35880"));
+        record.addCalculatedField('Internal', readColumn(wolNotesInternal, wolNotesDescription + wolNotesWorker), literalStr("@SYS15017"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processAssetFaults</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=Faults and iterates all proceeding rows by matching field Heading (including blank lines).
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processAssetFaults(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        int heading = _fullReportTable.Heading;
+        if (this.tryMatchHeadingAndAdvance(_fullReportTable, labelFaults))
+        {
+            // There will be 0 or more faults lines and 0 or more empty lines (parameter blankFaultLines)
+            while (heading == _fullReportTable.Heading)
+            {
+                this.addAssetFaults(_fullReportTable, _workOrderLine);
+                next _fullReportTable;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addAssetFaults</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line faults.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line faults</returns>
+    protected DocXmlRecord addAssetFaults(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        DocXmlRecord record = _workOrderLine.addChildCalculatedRecord('Faults', labelFaults);
+
+        record.addCalculatedField('FaultDate', _fullReportTable.column1, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset155"));
+        record.addCalculatedField('FaultSymptom', _fullReportTable.Column2, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset64"));
+        record.addCalculatedField('FaultArea', _fullReportTable.Column3, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset65"));
+        record.addCalculatedField('FaultType', _fullReportTable.Column4, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset66"));
+        record.addCalculatedField('FaultCause', _fullReportTable.Column5, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset90"));
+        record.addCalculatedField('FaultRemedy', _fullReportTable.Column6, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset339"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processTools</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=Tools and iterates all proceeding rows by matching field Heading.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processTools(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        int heading = _fullReportTable.Heading;
+        if (this.tryMatchHeadingAndAdvance(_fullReportTable, labelTools))
+        {
+            while (heading == _fullReportTable.Heading)
+            {
+                this.addTools(_fullReportTable, _workOrderLine);
+                next _fullReportTable;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addTools</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line tools.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line tools</returns>
+    protected DocXmlRecord addTools(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        DocXmlRecord record = _workOrderLine.addChildCalculatedRecord('Tools', labelTools);
+
+        record.addCalculatedField('Resource', _fullReportTable.column1, literalStr("@SYS89158"));
+        record.addCalculatedField('Name', _fullReportTable.Column2, literalStr("@SYS117778"));
+        record.addCalculatedField('Group', _fullReportTable.Column3, literalStr("@SYS40804"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processSchedule</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=Schedule and iterates all proceeding rows by matching field Heading.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processSchedule(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        int heading = _fullReportTable.Heading;
+        if (this.tryMatchHeadingAndAdvance(_fullReportTable, labelSchedule))
+        {
+            // Caution: we can come here even when there is no schedule lines - only header!
+            while (heading == _fullReportTable.Heading)
+            {
+                this.addSchedule(_fullReportTable, _workOrderLine);
+                next _fullReportTable;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addSchedule</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line schedule.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line schedule</returns>
+    protected DocXmlRecord addSchedule(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        DocXmlRecord record = _workOrderLine.addChildCalculatedRecord('Schedule', labelSchedule);
+
+        record.addCalculatedField('ScheduleType', _fullReportTable.column1, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset1246"));
+        record.addCalculatedField('ScheduledStart', _fullReportTable.Column2, literalStr("@SYS8273"));
+        record.addCalculatedField('ScheduledEnd', _fullReportTable.Column3, literalStr("@SYS2264"));
+        record.addCalculatedField('Hours', _fullReportTable.Column4, literalStr("@SYS1151"));
+        record.addCalculatedField('Worker', _fullReportTable.Column5, literalStr("@SYS331865"));
+        record.addCalculatedField('Resource', _fullReportTable.Column6, literalStr("@SYS89158"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processJournals</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by beginningOf(_fullReportTable.HeadingString)=Journals.
+    /// Iteration is performed until HeadingString consists of 4 spaces and Hours|Items|Expense.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processJournals(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        // Header for journals section is concatenated string of Journals, new line, 4 spaces and sub-section name.
+        // Compare only the part of string till (and including) new line.
+        LabelType localizedHeadingPrefix = this.translateLabel(labelJournals) + '\r\n';
+        if (!strStartsWith(_fullReportTable.HeadingString, localizedHeadingPrefix))
+        {
+            return;
+        }
+
+        DocXmlRecord journalsRecord = this.addJournals(_fullReportTable, _workOrderLine);
+
+        // Store offset of the remaining header for further comparisons.
+        // Offset consists of 1-based index, header with new line length and 4 spaces.
+        int headerOffset = 1 + strLen(localizedHeadingPrefix) + 4;
+
+        headerOffset = this.processJournalHours(_fullReportTable, headerOffset, journalsRecord);
+
+        headerOffset = this.processJournalItems(_fullReportTable, headerOffset, journalsRecord);
+
+        headerOffset = this.processJournalExpense(_fullReportTable, headerOffset, journalsRecord);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addJournals</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line journals.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line journals</returns>
+    protected DocXmlRecord addJournals(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        DocXmlRecord masterRecord = _workOrderLine.addChildCalculatedRecord('Journals', labelJournals);
+
+        return masterRecord;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processJournalHours</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString offset by _headerOffset with 'Hours' and iterates all proceeding rows by matching field Heading.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_headerOffset">Offset of header in _fullReportTable.HeadingString</param>
+    /// <param name = "_journalsRecord">Record for current work order line journal</param>
+    /// <returns>Updated header offset in case of match</returns>
+    protected int processJournalHours(EntAssetTmpWorkOrderFullReportTable _fullReportTable, int _headerOffset, DocXmlRecord _journalsRecord)
+    {
+        if (!this.tryMatchHeadingAndAdvance(_fullReportTable, labelHours, _headerOffset))
+        {
+            return _headerOffset;
+        }
+
+        int heading = _fullReportTable.Heading;
+        while (heading == _fullReportTable.Heading)
+        {
+            this.addJournalHours(_fullReportTable, _journalsRecord);
+            next _fullReportTable;
+        }
+
+        // New header is offset by 4 spaces.
+        return 1 + 4;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addJournalHours</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line journal hours.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_journalsRecord">Record for current work order line journals</param>
+    /// <returns>Created record for work order line journal hours</returns>
+    protected DocXmlRecord addJournalHours(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _journalsRecord)
+    {
+        DocXmlRecord record = _journalsRecord.addChildCalculatedRecord('Hours', labelHours);
+
+        record.addCalculatedField('VourcherDate', _fullReportTable.column1, literalStr("@SYS16658"));
+        record.addCalculatedField('Voucher', _fullReportTable.Column2, literalStr("@SYS86923"));
+        record.addCalculatedField('ProjectDate', _fullReportTable.Column3, literalStr("@SYS54242"));
+        record.addCalculatedField('Category', _fullReportTable.Column4, literalStr("@SYS69410"));
+        record.addCalculatedField('Worker', _fullReportTable.Column5, literalStr("@SYS331865"));
+        record.addCalculatedField('Description', _fullReportTable.Column6, literalStr("@SYS315926"));
+        record.addCalculatedField('Hours', _fullReportTable.Column7, literalStr("@SYS1151"));
+        record.addCalculatedField('LineProperty', _fullReportTable.Column8, literalStr("@SYS166255"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processJournalItems</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString offset by _headerOffset with 'Items' and iterates all proceeding rows by matching field Heading.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_headerOffset">Offset of header in _fullReportTable.HeadingString</param>
+    /// <param name = "_journalsRecord">Record for current work order line journal</param>
+    /// <returns>Updated header offset in case of match</returns>
+    protected int processJournalItems(EntAssetTmpWorkOrderFullReportTable _fullReportTable, int _headerOffset, DocXmlRecord _journalsRecord)
+    {
+        if (!this.tryMatchHeadingAndAdvance(_fullReportTable, labelItems, _headerOffset))
+        {
+            return _headerOffset;
+        }
+
+        int heading = _fullReportTable.Heading;
+        while (heading == _fullReportTable.Heading)
+        {
+            this.addJournalItems(_fullReportTable, _journalsRecord);
+            next _fullReportTable;
+        }
+
+        // New header is offset by 4 spaces.
+        return 1 + 4;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addJournalItems</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line journal iItems.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_journalsRecord">Record for current work order line journals</param>
+    /// <returns>Created record for work order line journal items</returns>
+    protected DocXmlRecord addJournalItems(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _journalsRecord)
+    {
+        DocXmlRecord record = _journalsRecord.addChildCalculatedRecord('Items', labelItems);
+
+        record.addCalculatedField('Date', _fullReportTable.column1, literalStr("@SYS7402"));
+        record.addCalculatedField('ItemNumber', _fullReportTable.Column2, literalStr("@SYS12836"));
+        record.addCalculatedField('ProductName', _fullReportTable.Column3, literalStr("@SYS59620"));
+        record.addCalculatedField('ProductDimension', _fullReportTable.Column4, literalStr("@SYS133555"));
+        record.addCalculatedField('Quantity', _fullReportTable.Column5, literalStr("@SYS102891"));
+        record.addCalculatedField('LineProperty', _fullReportTable.Column6, literalStr("@SYS166255"));
+        record.addCalculatedField('CostPrice', _fullReportTable.Column7, literalStr("@SYS38495"));
+        record.addCalculatedField('CostAmmount', _fullReportTable.Column8, literalStr("@SYS41302"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processJournalExpense</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString offset by _headerOffset with 'Expense' and iterates all proceeding rows by matching field Heading.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_headerOffset">Offset of header in _fullReportTable.HeadingString</param>
+    /// <param name = "_journalsRecord">Record for current work order line journal</param>
+    /// <returns>Updated header offset in case of match</returns>
+    protected int processJournalExpense(EntAssetTmpWorkOrderFullReportTable _fullReportTable, int _headerOffset, DocXmlRecord _journalsRecord)
+    {
+        if (!this.tryMatchHeadingAndAdvance(_fullReportTable, labelExpense, _headerOffset))
+        {
+            return _headerOffset;
+        }
+
+        int heading = _fullReportTable.Heading;
+        while (heading == _fullReportTable.Heading)
+        {
+            this.addJournalExpense(_fullReportTable, _journalsRecord);
+            next _fullReportTable;
+        }
+
+        // New header is offset by 4 spaces.
+        return 1 + 4;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addJournalExpense</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line journal expense.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_journalsRecord">Record for current work order line journals</param>
+    /// <returns>Created record for work order line journal expense</returns>
+    protected DocXmlRecord addJournalExpense(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _journalsRecord)
+    {
+        DocXmlRecord record = _journalsRecord.addChildCalculatedRecord('Expense', labelExpense);
+
+        record.addCalculatedField('Voucher', _fullReportTable.column1, literalStr("@SYS86923"));
+        record.addCalculatedField('Date', _fullReportTable.Column2, literalStr("@SYS7402"));
+        record.addCalculatedField('Category', _fullReportTable.Column3, literalStr("@SYS81431"));
+        record.addCalculatedField('Worker', _fullReportTable.Column4, literalStr("@SYS181469"));
+        record.addCalculatedField('Description', _fullReportTable.Column5, literalStr("@SYS25589"));
+        record.addCalculatedField('Quantity', _fullReportTable.Column6, literalStr("@SYS98361"));
+        record.addCalculatedField('Currency', _fullReportTable.Column7, literalStr("@SYS333999"));
+        record.addCalculatedField('CostPrice', _fullReportTable.Column8, literalStr("@SYS38495"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processForecast</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by beginningOf(_fullReportTable.HeadingString)=Forecast.
+    /// Iteration is performed until HeadingString consists of 4 spaces and Hours|Items|Expense.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processForecast(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        // Note: forecast items can also be blank lines!
+        // Header for forecast section is concatenated string of Forecast, new line, 4 spaces and sub-section name.
+        // Compare only the part of string till (and including) new line.
+        LabelType localizedHeadingPrefix = this.translateLabel(labelForecast) + '\r\n';
+        if (!strStartsWith(_fullReportTable.HeadingString, localizedHeadingPrefix))
+        {
+            return;
+        }
+
+        DocXmlRecord forecastRecord = this.addForecast(_fullReportTable, _workOrderLine);
+
+        // Store offset of the remaining header for further comparisons.
+        // Offset consists of 1-based index, header with new line length and 4 spaces.
+        int headerOffset = 1 + strLen(localizedHeadingPrefix) + 4;
+
+        headerOffset = this.processForecastHours(_fullReportTable, headerOffset, forecastRecord);
+
+        headerOffset = this.processForecastItems(_fullReportTable, headerOffset, forecastRecord);
+
+        headerOffset = this.processForecastExpense(_fullReportTable, headerOffset, forecastRecord);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addForecast</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line forecast.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line forecast</returns>
+    protected DocXmlRecord addForecast(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        DocXmlRecord masterRecord = _workOrderLine.addChildCalculatedRecord('Forecast', labelForecast);
+
+        return masterRecord;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processForecastHours</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString offset by _headerOffset with 'Hours' and iterates all proceeding rows by matching field Heading.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_headerOffset">Offset of header in _fullReportTable.HeadingString</param>
+    /// <param name = "_forecastRecord">Record for current work order line forecast</param>
+    /// <returns>Updated header offset in case of match</returns>
+    protected int processForecastHours(EntAssetTmpWorkOrderFullReportTable _fullReportTable, int _headerOffset, DocXmlRecord _forecastRecord)
+    {
+        if (!this.tryMatchHeadingAndAdvance(_fullReportTable, labelHours, _headerOffset))
+        {
+            return _headerOffset;
+        }
+
+        int heading = _fullReportTable.Heading;
+        while (heading == _fullReportTable.Heading)
+        {
+            this.addForecastHours(_fullReportTable, _forecastRecord);
+            next _fullReportTable;
+        }
+
+        // New header is offset by 4 spaces.
+        return 1 + 4;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addForecastHours</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line forecast hours.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_forecastRecord">Record for current work order line forecast</param>
+    /// <returns>Created record for work order line forecast hours</returns>
+    protected DocXmlRecord addForecastHours(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _forecastRecord)
+    {
+        DocXmlRecord record = _forecastRecord.addChildCalculatedRecord('Hours', labelHours);
+
+        record.addCalculatedField('Date', _fullReportTable.column1, literalStr("@SYS7402"));
+        record.addCalculatedField('Category', _fullReportTable.Column2, literalStr("@SYS81431"));
+        record.addCalculatedField('Worker', _fullReportTable.Column3, literalStr("@SYS181469"));
+        record.addCalculatedField('Hours', _fullReportTable.Column4, literalStr("@SYS1151"));
+        record.addCalculatedField('LineProperty', _fullReportTable.Column5, literalStr("@SYS166255"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processForecastItems</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString offset by _headerOffset with 'Items' and iterates all proceeding rows by matching field Heading.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_headerOffset">Offset of header in _fullReportTable.HeadingString</param>
+    /// <param name = "_forecastRecord">Record for current work order line forecast</param>
+    /// <returns>Updated header offset in case of match</returns>
+    protected int processForecastItems(EntAssetTmpWorkOrderFullReportTable _fullReportTable, int _headerOffset, DocXmlRecord _forecastRecord)
+    {
+        if (!this.tryMatchHeadingAndAdvance(_fullReportTable, labelItems, _headerOffset))
+        {
+            return _headerOffset;
+        }
+
+        int heading = _fullReportTable.Heading;
+        while (heading == _fullReportTable.Heading)
+        {
+            this.addForecastItems(_fullReportTable, _forecastRecord);
+            next _fullReportTable;
+        }
+
+        // New header is offset by 4 spaces.
+        return 1 + 4;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addForecastItems</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line forecast iItems.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_forecastRecord">Record for current work order line forecast</param>
+    /// <returns>Created record for work order line forecast items</returns>
+    protected DocXmlRecord addForecastItems(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _forecastRecord)
+    {
+        DocXmlRecord record = _forecastRecord.addChildCalculatedRecord('Items', labelItems);
+
+        record.addCalculatedField('Date', _fullReportTable.column1, literalStr("@SYS7402"));
+        record.addCalculatedField('ItemNumber', _fullReportTable.Column2, literalStr("@SYS12836"));
+        record.addCalculatedField('ProductName', _fullReportTable.Column3, literalStr("@SYS59620"));
+        record.addCalculatedField('Quantity', _fullReportTable.Column4, literalStr("@SYS102891"));
+        record.addCalculatedField('Unit', _fullReportTable.Column5, literalStr("@SYS40864"));
+        record.addCalculatedField('ProductDimesion', _fullReportTable.Column6, literalStr("@SYS133555"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processForecastExpense</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString offset by _headerOffset with 'Expense' and iterates all proceeding rows by matching field Heading.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_headerOffset">Offset of header in _fullReportTable.HeadingString</param>
+    /// <param name = "_forecastRecord">Record for current work order line forecast</param>
+    /// <returns>Updated header offset in case of match</returns>
+    protected int processForecastExpense(EntAssetTmpWorkOrderFullReportTable _fullReportTable, int _headerOffset, DocXmlRecord _forecastRecord)
+    {
+        if (!this.tryMatchHeadingAndAdvance(_fullReportTable, labelExpense, _headerOffset))
+        {
+            return _headerOffset;
+        }
+
+        int heading = _fullReportTable.Heading;
+        while (heading == _fullReportTable.Heading)
+        {
+            this.addForecastExpense(_fullReportTable, _forecastRecord);
+            next _fullReportTable;
+        }
+
+        // New header is offset by 4 spaces.
+        return 1 + 4;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addForecastExpense</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line forecast expense.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_forecastRecord">Record for current work order line forecast</param>
+    /// <returns>Created record for work order line forecast expense</returns>
+    protected DocXmlRecord addForecastExpense(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _forecastRecord)
+    {
+        DocXmlRecord record = _forecastRecord.addChildCalculatedRecord('Expense', labelExpense);
+
+        record.addCalculatedField('Date', _fullReportTable.column1, literalStr("@SYS7402"));
+        record.addCalculatedField('Category', _fullReportTable.Column2, literalStr("@SYS81431"));
+        record.addCalculatedField('Worker', _fullReportTable.Column3, literalStr("@SYS181469"));
+        record.addCalculatedField('Quantity', _fullReportTable.Column4, literalStr("@SYS98361"));
+        record.addCalculatedField('LineProperty', _fullReportTable.Column5, literalStr("@SYS166255"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processPurchase</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=Purchase and iterates all proceeding rows by matching field Heading.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processPurchase(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        if (this.tryMatchHeadingAndAdvance(_fullReportTable, labelPurchase))
+        {
+            int heading = _fullReportTable.Heading;
+            while (heading == _fullReportTable.Heading)
+            {
+                this.addPurchase(_fullReportTable, _workOrderLine);
+
+                next _fullReportTable;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addPurchase</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line purchase.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line purchase</returns>
+    protected DocXmlRecord addPurchase(EntAssetTmpWorkOrderFullReportTable _fullReportTable,DocXmlRecord _workOrderLine)
+    {
+        DocXmlRecord record = _workOrderLine.addChildCalculatedRecord('Purchase', labelPurchase);
+
+        record.addCalculatedField('PurchaseOrder', _fullReportTable.column1, literalStr("@SYS25545" ));
+        record.addCalculatedField('LineNumber', _fullReportTable.Column2, literalStr("@SYS87090" ));
+        record.addCalculatedField('ItemNumber', _fullReportTable.Column3, literalStr("@SYS12836" ));
+        record.addCalculatedField('Quantity', _fullReportTable.Column4, literalStr("@SYS177301"));
+        record.addCalculatedField('Unit', _fullReportTable.Column5, literalStr("@SYS40864" ));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processMaintenanceChecklist</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match first row by _fullReportTable.HeadingString=MaintenanceChecklist and iterates all proceeding rows by the following rules:
+    /// * When checklist.Type:
+    /// ** Equals Header, there will be:
+    /// *** An empty line with Columns = 0 and BlankLine = Yes (BlankLine is useless).
+    /// *** A line with HeadingString = checklist.Name, Columns = 0 and Heading incremented.
+    /// ** Anything else than Header:
+    /// *** A line with checklist details
+    /// *** If checklist.Instructions is filled in, additional lines are added:
+    /// **** A line with Columns = 1 and instructions filled in.
+    /// **** An empty line  with Columns = 1 and BlankLine = Yes (BlankLine is useless).
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    protected void processMaintenanceChecklist(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        void safeAdvance()
+        {
+            if (_fullReportTable)
+            {
+                next _fullReportTable;
+                return;
+            }
+
+            this.reportUnknownRecordAndAdvance(_fullReportTable, funcName());
+        }
+
+        /*
+        Note: Headline is added at the beginning only once (method makeChecklistHeadline in DP):
+        * Comparison of HeadingString is there only to ensure that headline is added only once.
+        * _newHeading check is redundant because of previous bullet - executed only once with value True.
+        * HeadingSub is also redundant because of previous bullet.
+        */
+        if (!this.tryMatchHeadingAndAdvance(_fullReportTable, labelMaintenanceChecklist))
+        {
+            return;
+        }
+
+        // Since checklist items can contains "headers", we first add one fake, which will be then hidden on report.
+        DocXmlRecord headingRecord = _workOrderLine.addChildCalculatedRecord('MaintenanceChecklist', labelMaintenanceChecklist);
+
+        int heading = _fullReportTable.Heading;
+        while (heading == _fullReportTable.Heading)
+        {
+            // * When checklist.Type:
+            // ** Equals Header, there will be:
+            if (_fullReportTable.Columns == 0)
+            {
+                // *** An empty line with Columns = 0 and BlankLine = Yes (BlankLine is useless).
+                next _fullReportTable;
+
+                // *** A line with HeadingString = checklist.Name, Columns = 0 and Heading incremented.
+                headingRecord = this.addMaintenanceChecklistHeader(_fullReportTable, _workOrderLine);
+
+                heading = _fullReportTable.Heading;
+
+                safeAdvance();
+            }
+            else // ** Anything else than Header:
+            {
+                DocXmlRecord record = this.addMaintenanceChecklistItem(_fullReportTable, headingRecord);
+
+                next _fullReportTable;
+
+                // *** If checklist.Instructions is filled in, additional lines are added:
+                // **** A line with Columns = 1 and column1 = checklist.Instructions.
+                if (_fullReportTable.Columns == 1)
+                {
+                    this.updateMaintenanceChecklistItem(_fullReportTable, record);
+
+                    next _fullReportTable;
+
+                    // **** An empty line with Columns = 1 and BlankLine = Yes (BlankLine is useless).
+                    safeAdvance();
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addMaintenanceChecklistHeader</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line checklist header.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_workOrderLine">Record for current work order line</param>
+    /// <returns>Created record for work order line checklist header</returns>
+    protected DocXmlRecord addMaintenanceChecklistHeader(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _workOrderLine)
+    {
+        DocXmlRecord  headingRecord = _workOrderLine.addChildCalculatedRecord('MaintenanceChecklist', labelMaintenanceChecklist);
+        headingRecord.addCalculatedField('HeadingString', _fullReportTable.HeadingString);
+
+        return headingRecord;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addMaintenanceChecklistItem</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and returns record for work order line checklist item.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_headingRecord">Record for current work order line checklist header</param>
+    /// <returns>Created record for work order line checklist item</returns>
+    protected DocXmlRecord addMaintenanceChecklistItem(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _headingRecord)
+    {
+        DocXmlRecord record = _headingRecord.addChildCalculatedRecord('ChecklistItem');
+
+        record.addCalculatedField('Line', _fullReportTable.column1, literalStr("@SYS15449"));
+        record.addCalculatedField('Checked', _fullReportTable.Column2, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset2556"));
+        record.addCalculatedField('DateChecked', _fullReportTable.Column3, literalStr("@EnterpriseAssetManagementAppSuite:EntAsset125"));
+        record.addCalculatedField('Worker', _fullReportTable.Column4, literalStr("@SYS4705"));
+        record.addCalculatedField('Value', _fullReportTable.Column5, literalStr("@SYS71361"));
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateMaintenanceChecklistItem</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Populates _checklistItemRecord with Instructions
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_checklistItemRecord">Record for current work order line checklist item</param>
+    protected void updateMaintenanceChecklistItem(EntAssetTmpWorkOrderFullReportTable _fullReportTable, DocXmlRecord _checklistItemRecord)
+    {
+        _checklistItemRecord.addCalculatedField('Instructions', _fullReportTable.column1);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>tryMatchHeadingAndAdvance</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Tries to match _fullReportTable.HeadingString with localized value of _headingLabel.
+    /// In case of match, reader is advanced when current record is also a caption (_fullReportTable.ColumnHeadline).
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_headingLabel">Heading label for comparison.</param>
+    /// <param name = "_position">Number of characters to skip in _fullReportTable.HeadingString (offset).</param>
+    /// <returns>True when _fullReportTable.HeadingString and translated heading match.</returns>
+    private boolean tryMatchHeadingAndAdvance(EntAssetTmpWorkOrderFullReportTable _fullReportTable, LabelType _headingLabel, int _position = 0)
+    {
+        str subHeading = subStr(_fullReportTable.HeadingString, _position, strLen(_fullReportTable.HeadingString));
+        LabelType localizedHeading = this.translateLabel(_headingLabel);
+
+        if (subHeading != localizedHeading)
+        {
+            return false;
+        }
+
+        if (_fullReportTable.ColumnHeadline)
+        {
+            next _fullReportTable;
+        }
+
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>translateLabel</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Translates given label.
+    /// </summary>
+    /// <param name = "_labelId">Label to translate</param>
+    /// <returns>Translated label</returns>
+    private LabelType translateLabel(LabelType _labelId)
+    {
+        return DocLabelHelper::resolveSysLabel(_labelId, this.parmParams().parmDsLanguageId());
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>reportUnknownRecordAndAdvance</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds a warning for current record and then advances reader.
+    /// </summary>
+    /// <param name = "_fullReportTable">RDP (report data provider) table record.</param>
+    /// <param name = "_warningSource">Name of method which issued a warning.</param>
+    private void reportUnknownRecordAndAdvance(EntAssetTmpWorkOrderFullReportTable _fullReportTable, str _warningSource)
+    {
+        DocGlobalHelper::handleWarning(
+            strFmt("@DocentricAX5:WorkOrderReplicaWarningMessage", _fullReportTable.WorkOrderID, _fullReportTable.HeadingString, _fullReportTable.column1),
+            true,
+            _warningSource,
+            false);
+
+        next _fullReportTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overrides the report run settings.
+    /// </summary>
+    /// <param name="_reportRunContext">Report run context.</param>
+    /// <param name="_replaceStandardPlaceholders">Should be standard placeholders replaced.</param>
+    /// <returns> DocPlaceholderManager instance to enable replacing of custom placeholders, if the method is overridden.</returns>
+    [DocPlaceholderAttribute(#WorkOrderId, 'WO - Work order Id'),
+    DocPlaceholderAttribute(#Worker, 'WO - Worker')]
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders = true)
+    {
+        DocPlaceholderManager placeholderManager = super(_reportRunContext, _replaceStandardPlaceholders);
+
+        // Replace custom placeholders:
+        // -- Placeholder @WorkOrderId@
+        placeholderManager.replacePlaceholderInCurrentPrintDest(#WorkOrderId, isMultipleWorkOrderIds ? DocConstantDSP::MULTIPLE : placeholderWorkOrderId);
+
+        // -- Placeholder @Worker@
+        placeholderManager.replacePlaceholderInCurrentPrintDest(#Worker, isMultipleWorkers? DocConstantDSP::MULTIPLE : placeholderWorker);
+
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>prepareSampleData</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Prepares table with dummy work order data.
+    /// </summary>
+    /// <returns>In-memory table with dummy data.</returns>
+    private EntAssetTmpWorkOrderFullReportTable prepareSampleData()
+    {
+        EntAssetTmpWorkOrderFullReportTable tmpTable;
+
+        void insertData(int _columns, str _column1Value = '', str _column2Value = '')
+        {
+            tmpTable.column1 = _column1Value;
+            tmpTable.column2 = _column2Value;
+            tmpTable.Columns = _columns;
+            tmpTable.ColumnHeadline = NoYes::No;
+            tmpTable.insert();
+
+            tmpTable.column1 = '';
+            tmpTable.Column2 = '';
+            tmpTable.Column3 = '';
+            tmpTable.Column4 = '';
+            tmpTable.Column5 = '';
+            tmpTable.Column6 = '';
+            tmpTable.Column7 = '';
+            tmpTable.Column8 = '';
+            tmpTable.Column9 = '';
+            tmpTable.Column10 = '';
+        }
+
+        void insertHeaderLabelAndData(str _headerLabel, int _columns, str _column1Value, str _column1Header = '', str _column2Value = '')
+        {
+            tmpTable.HeadingString = this.translateLabel(_headerLabel);
+            tmpTable.Heading++;
+            tmpTable.Columns = _columns;
+            tmpTable.column1 = _column1Header;
+            tmpTable.ColumnHeadline = NoYes::Yes;
+            tmpTable.insert();
+
+            insertData(_columns, _column1Value, _column2Value);
+        }
+
+        void insertDataWithHeaderLabel(LabelType _headerLabel, int _columns, str _column1Value = '')
+        {
+            tmpTable.HeadingString = this.translateLabel(_headerLabel);
+            tmpTable.Heading++;
+            insertData(_columns, _column1Value);
+        }
+
+        void addBlankLine(int _noOfColumns, str _defaultStr = '')
+        {
+            //Make blank lines
+            switch (_noOfColumns)
+            {
+                case 10:
+                    tmpTable.Column10 = _defaultStr;
+                case 9:
+                    tmpTable.Column9  = _defaultStr;
+                case 8:
+                    tmpTable.Column8  = _defaultStr;
+                case 7:
+                    tmpTable.Column7  = _defaultStr;
+                case 6:
+                    tmpTable.Column6  = _defaultStr;
+                case 5:
+                    tmpTable.Column5  = _defaultStr;
+                case 4:
+                    tmpTable.Column4  = _defaultStr;
+                case 3:
+                    tmpTable.Column3  = _defaultStr;
+                case 2:
+                    tmpTable.Column2  = _defaultStr;
+                case 1:
+                    tmpTable.Column1  = _defaultStr;
+            }
+
+            insertData(_noOfColumns, _defaultStr);
+        }
+
+        void addWorkOrderLine(str _workOrderId, str _lineDescription)
+        {
+            insertHeaderLabelAndData(
+                strFmt("@EnterpriseAssetManagementAppSuite:EntAsset1352", _workOrderId, _lineDescription),
+                9,
+                '1',
+                "@SYS27207");
+
+            // addWorkOrderLineObjectInstall in DP does not specify number of columns, so it takes the previous value 9 from addWorkOrderLineHeader
+            insertHeaderLabelAndData(labelReplaceInstallAssetAtLocation, 9, 'AA-000');
+
+            str base64 = 'iVBORw0KGgoAAAANSUhEUgAAABkAAAAZCAYAAADE6YVjAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAGmSURBVEhLvZQBDYQwDEWxgAYs4AEJaMACDnCAAxSgAAMYwAEednkLXbrRHXAk95OFpFv/b//KCvcHPBJZliWsbduO6DW+iuz77sZxdHVdu6IoTqssS9d1nVvX9ciwkRWZ59mTQNa2rRfTnbDf972rqiqcoSgLpgjVSeIdW6Zp8gWxrK5OIiJA4hPQBbZaQpEIlvwiIBAhLNTWBRFsoQp8fgPhGYbhiCgRbGIzd3lPgIDmCiK5LrCQSbIACYTpHRDXtnsRRpIgXw2SiVOABQTYZwpTNE0T4l5ELjyFiFt7QEQgTMEeAwB8thxOQdsctCoFFEGX1jRqzq8ib3ASydn1Bie7chfPIfy+WpxLc4lHFw+sEebQnf+GPD3G/JAUHY0w4KD+gQCHeCbSytOVDgZWaa4gkntWIKEqFrawD6nEyNFdyL+FkCC6beuBpBpIERAyYvIMaQHidM7SjkQiQJ56BDW4WLoQeyhEE+HEradeABlCEJJ8BQqCXHerYYoAHkWSEKNCPKYbWXQilnGGwnRnGlkRAWT6ovWSQbjq9lJEAzLp5D6c+wDR+yM5KHRTZwAAAABJRU5ErkJggg==';
+            tmpTable.Image = BinData::loadFromBase64(base64);
+            tmpTable.ShowImage = NoYes::Yes;
+            insertDataWithHeaderLabel(labelAssetImage, 0);
+            tmpTable.ShowImage = NoYes::No;
+
+            insertDataWithHeaderLabel(labelAssetAddress, 1, 'Docentric\r\nKranj\r\nSVN');
+
+            insertHeaderLabelAndData(labelAssetCounters, 6, 'Miles');
+            insertData(6, 'Kilometers');
+
+            insertDataWithHeaderLabel(labelAssetNotes, 1, 'Note 1\r\nNote 2');
+
+            insertHeaderLabelAndData(labelAssetAttributes, 4, 'Depth cm');
+            insertData(4, 'Width m');
+
+            tmpTable.Column2 = 'Note 2';
+            tmpTable.Column3 = 'Note 3';
+            insertHeaderLabelAndData(labelNotes, 3, 'Note 1');
+            addBlankLine(3);
+
+            insertHeaderLabelAndData(labelFaults, 6, '1.1.0001');
+            insertData(6, '2.1.0001');
+            addBlankLine(6, '____________________');
+
+            insertHeaderLabelAndData(labelTools, 3, '1000');
+            insertData(3, '2000');
+
+            insertHeaderLabelAndData(labelSchedule, 6, 'Worker');
+            insertData(6, 'Co-Worker');
+
+            insertHeaderLabelAndData(this.translateLabel(labelJournals) + '\r\n    ' + this.translateLabel(labelHours), 8, '1.1.0001');
+            insertData(8, '2.1.0001');
+            insertHeaderLabelAndData('    ' + this.translateLabel(labelItems), 8, '1.1.0001');
+            insertData(8, '2.1.0001');
+            insertHeaderLabelAndData('    ' + this.translateLabel(labelExpense), 8, 'PROJ000000');
+            insertData(8, 'PROJ000001');
+
+            insertHeaderLabelAndData(this.translateLabel(labelForecast) + '\r\n    ' + this.translateLabel(labelHours), 5, '1.1.0001');
+            insertData(5, '2.1.0001');
+            addBlankLine(5, '____________________');
+            insertHeaderLabelAndData('    ' + this.translateLabel(labelItems), 6, '1.1.0001');
+            insertData(6, '2.1.0001');
+            addBlankLine(6, '____________________');
+            insertHeaderLabelAndData('    ' + this.translateLabel(labelExpense), 5, '1.1.0001');
+            insertData(5, '2.1.0001');
+            addBlankLine(5, '____________________');
+
+            insertHeaderLabelAndData(labelPurchase, 5, '00000000');
+            insertData(5, '00000001');
+
+            insertHeaderLabelAndData(labelMaintenanceChecklist, 5, '1,00: Item 1');
+            insertData(5, '2,00: Item 2');
+            // Manual heading contains an extra empty line before actual heading line
+            insertData(0);
+            insertDataWithHeaderLabel('Manual heading', 0);
+            tmpTable.HeadingString = this.translateLabel(labelMaintenanceChecklist);
+            // Item with instructions contains an extra empty line after instructions
+            insertData(5, '3,00: Item 3');
+            insertData(1, 'Instructions text for item 3...');
+            insertData(1);
+            insertData(5, '4,00: Item 4');
+
+            tmpTable.PageChangeID++;
+        }
+
+        void addWorkOrder(str _workOrderId, str _description)
+        {
+            tmpTable.PageChangeID++;
+
+            tmpTable.WorkOrderID = _workOrderId;
+            insertHeaderLabelAndData(labelWorkOrder, 7, _workOrderId, '', _description);
+
+            {
+                insertHeaderLabelAndData(labelWorkOrderPool, 3, 'Pool 1');
+                insertData(3, 'Pool 2');
+
+                addWorkOrderLine(_workOrderId, 'Line 1 description');
+                addWorkOrderLine(_workOrderId, 'Line 2 description');
+            }
+        }
+
+        addWorkOrder('WO-DesignSample', 'Work order design time sample data');
+
+        select tmpTable;
+        return tmpTable;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocDBUpgradeRunAlways</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The DocDBUpgradeRunAlways class contains the upgrade script for the database.
+/// It will be executed for each DB upgrade regardless of the version.
+/// </summary>
+[DocDBUpgrade]
+public class DocDBUpgradeRunAlways
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>enableSendDiagnosticsToAppInsights</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Procedure that is executed regardless of the database version upgrade.
+    /// </summary>
+    /// <param name = "_fromVersion">Upgrading from version</param>
+    /// <param name = "_toVersion">Upgrade to version</param>
+    /// <returns>True if upgrade was completed</returns>
+    [DocDBUpgrade('9.9.9.9')]
+    public static boolean enableSendDiagnosticsToAppInsights(DocDBVersion _fromVersion, DocDBVersion _toVersion)
+    {
+        str msg = '';
+
+        DocDBVersion realNewVersion = DocGlobalHelper::getDocentricAxModelVersion();
+        DocParameters docParameters;
+        boolean hasDBChange = false;
+
+        ttsbegin;
+
+        // Update the UseAppInsight field in the DocParameters table
+        select forupdate docParameters
+            where docParameters.UseAppInsight == false;
+
+        if (docParameters)
+        {
+            docParameters.UseAppInsight = true;
+            docParameters.update();
+
+            msg = "@DocentricAX5:DBUpgradeEnabledSendCollectionDataMsg";
+            hasDBChange = true;
+        }
+
+        if (System.String::IsNullOrEmpty(msg))
+        {
+            msg = 'No change in the database';
+        }
+
+        if (_fromVersion != realNewVersion)
+        {
+            DocUpgradeLog::log(_fromVersion, realNewVersion, Exception::Info, msg);
+        }
+        else if (hasDBChange)
+        {
+            DocUpgradeLog::log('', realNewVersion, Exception::Info, msg);
+        }
+
+        ttscommit;
+
+        return true;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

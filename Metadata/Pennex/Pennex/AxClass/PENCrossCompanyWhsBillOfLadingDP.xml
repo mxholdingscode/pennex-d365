@@ -1,0 +1,581 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENCrossCompanyWhsBillOfLadingDP</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+///    The <c>PENCrossCompanyWHSBillOfLadingDP</c> class declares the variables and tables required for the
+///    <c>PENCrossCompanyWHSBillOfLading</c> report.
+/// </summary>
+[
+    SRSReportParameterAttribute(classStr(PENCrossCompanyWHSBillofLadingContract)),
+    SRSReportQueryAttribute(queryStr(PENCrossCompanyWHSBillOfLadingReportQuery))
+]
+class PENCrossCompanyWhsBillOfLadingDP extends SrsReportDataProviderPreProcessTempDB
+{
+    WHSBillOfLading                     billOfLading;
+    PENCrossCompanyWHSBillOfLadingTmp   whsBillOfLadingTmp;
+    WHSParameters                       whsParameters;
+
+    InventQty                           totalQty;
+    Weight                              totalWeight;
+
+    InventQty                           totalCarrierHandlingQty;
+    InventQty                           totalCarrierPackageQty;
+    Weight                              totalCarrierWeight;
+
+    Integer                             totalNumberOfPages;
+
+    RecordLinkList                      orderList;
+    RecordLinkList                      carrierList;
+    str                                 billOfLadingIdConsolidated;
+
+    #define.FrontPageOrderLines(5)
+    #define.FrontPageCarrierLines(5)
+
+    #define.SupplementPageOrderLines(5)
+    #define.SupplementPageCarrierLines(5)
+
+    #define.CheckedX('X')
+    #define.CircleChar('O')
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getWHSBillOfLadingTmp</Name>
+				<Source><![CDATA[
+    /// <summary>Retrieves the actual data for the report from the temporary table.</summary>
+    /// <returns>The <c>PENCrossCompanyWHSBillOfLadingTmp</c> temporary table.</returns>
+    [SrsReportDataSetAttribute(tableStr(PENCrossCompanyWHSBillOfLadingTmp))]
+    public PENCrossCompanyWHSBillOfLadingTmp getWHSBillOfLadingTmp()
+    {
+        select whsBillOfLadingTmp;
+        return whsBillOfLadingTmp;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>generateBOL</Name>
+				<Source><![CDATA[
+    /// <summary>Generates the Bill Of lading calculations.</summary>
+    /// <param name="_initialize">Whether to initailize the global variables or not.</param>
+    /// <remarks>
+    ///    This method calculates the total quantities for carrier and order. It also calculates the total
+    ///    number of pages for a Bill of lading specified by Bill Of lading ID.
+    /// </remarks>
+    private void generateBOL(boolean _initialize)
+    {
+        WHSBillOfLadingCarrier      billOfLadingCarrier;
+        WHSBillOfLadingOrder        billOfLadingOrder;
+        WHSBillOfLading             childBOL;
+        Counter                     orderPages;
+        Counter                     carrierPages;
+
+        if(_initialize)
+        {
+            totalQty                = 0;
+            totalWeight             = 0;
+            totalCarrierHandlingQty = 0;
+            totalCarrierPackageQty  = 0;
+            totalCarrierWeight      = 0;
+            orderList               = new RecordLinkList();
+            carrierList             = new RecordLinkList();
+        }
+
+        while select crosscompany billOfLadingOrder
+            where billOfLadingOrder.BillOfLadingId == billOfLading.BillOfLadingId
+        {
+            totalQty            += billOfLadingOrder.Qty;
+            totalWeight         += billOfLadingOrder.Weight;
+            orderList.ins(billOfLadingOrder);
+        }
+
+        while select crosscompany billOfLadingCarrier
+            where billOfLadingCarrier.BillOfLadingId == billOfLading.BillOfLadingId
+        {
+            totalCarrierHandlingQty     += billOfLadingCarrier.HandlingQty;
+            totalCarrierPackageQty      += billOfLadingCarrier.PackageQty;
+            totalCarrierWeight          += billOfLadingCarrier.Weight;
+            carrierList.ins(billOfLadingCarrier);
+        }
+
+        if (billOfLading.MasterBOLFlag)
+        {
+            while select crosscompany billOfLadingOrder
+                where billOfLadingOrder.BillOfLadingId != billOfLading.BillOfLadingId
+                exists join childBOL
+                    where childBOL.MasterBillOfLadingId == billOfLading.BillOfLadingId
+                       && childBOL.BillOfLadingId       == billOfLadingOrder.BillOfLadingId
+            {
+                totalQty            += billOfLadingOrder.Qty;
+                totalWeight         += billOfLadingOrder.Weight;
+                orderList.ins(billOfLadingOrder);
+            }
+
+            while select crosscompany billOfLadingCarrier
+                where billOfLadingCarrier.BillOfLadingId != billOfLading.BillOfLadingId
+                exists join childBOL
+                    where childBOL.MasterBillOfLadingId == billOfLading.BillOfLadingId
+                       && childBOL.BillOfLadingId       == billOfLadingCarrier.BillOfLadingId
+            {
+                totalCarrierHandlingQty     += billOfLadingCarrier.HandlingQty;
+                totalCarrierPackageQty      += billOfLadingCarrier.PackageQty;
+                totalCarrierWeight          += billOfLadingCarrier.Weight;
+                carrierList.ins(billOfLadingCarrier);
+            }
+        }
+
+        if (orderList.len() <= #FrontPageOrderLines &&
+            carrierList.len() <= #FrontPageCarrierLines)
+        {
+            totalNumberOfPages  = 1;
+        }
+        else
+        {
+            orderPages          = 1 + orderList.len() div #SupplementPageOrderLines;
+            if ((orderPages - 1) * #SupplementPageOrderLines == orderList.len())
+            {
+                orderPages--;
+            }
+
+            carrierPages        = 1 + carrierList.len() div #SupplementPageCarrierLines;
+            if ((carrierPages - 1) * #SupplementPageCarrierLines == carrierList.len())
+            {
+                carrierPages--;
+            }
+
+            totalNumberOfPages = max(orderPages, carrierPages);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getCurrentPageForOrderAndCarrier</Name>
+				<Source><![CDATA[
+    /// <summary>Gets the current page for order or carrier.</summary>
+    /// <param name="_rowNum">The row number.</param>
+    /// <returns>The current page number.</returns>
+    private int getCurrentPageForOrderAndCarrier(int _rowNum)
+    {
+        int     currentPageNumber = 0;
+        int     row;
+        int     additionalPages;
+        real    additionalPage;
+        int     firstPageStandard;
+        int     supplementPageStandard;
+
+        firstPageStandard = #FrontPageOrderLines;
+        supplementPageStandard = max(#SupplementPageOrderLines,#SupplementPageCarrierLines);
+
+        if (_rowNum + 1 <= firstPageStandard)
+        {
+            currentPageNumber = 1;
+        }
+        else
+        {
+            row = _rowNum + 1 - firstPageStandard;
+            additionalPages = row div supplementPageStandard;
+            additionalPage = row mod supplementPageStandard;
+            if (additionalPage == 0)
+            {
+                currentPageNumber = 1 + additionalPages;
+            }
+            else
+            {
+                currentPageNumber = 1 + additionalPages + 1;
+            }
+        }
+
+        return currentPageNumber;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>insertWHSBillOfLadingTmp</Name>
+				<Source><![CDATA[
+    /// <summary>Inserts the specified records in the temporary table.</summary>
+    /// <param name="_rowNum">The row or record number for the bill of lading ID.</param>
+    /// <param name="_dummyRecordsForCustomer">A Boolean value that specifies whether dummy records should entered for customers or order details.</param>
+    /// <param name="_useNextBillOfLadingOrder">A Boolean value that indicates whether to look for a customer related record link list for the next record.</param>
+    /// <param name="_useNextBillOfLadingCarrier">A Boolean value that indicates whether to look for a carrier related to a record link list for the next record.</param>
+    /// <remarks>This method checks for a particular record and inserts it and also inserts dummy records when it is required.</remarks>
+    private void insertWHSBillOfLadingTmp(int         _rowNum,
+                                          boolean     _dummyRecordsForCustomer,
+                                          boolean     _useNextBillOfLadingOrder,
+                                          boolean     _useNextBillOfLadingCarrier)
+    {
+        this.initializeFromWHSBillOfLadingOrder(_useNextBillOfLadingOrder, _dummyRecordsForCustomer);
+        this.initializeFromWHSBillOfLadingCarrier(_useNextBillOfLadingCarrier);
+        this.initializeShipFromAddress();
+        this.initializeShipToAddress();
+        this.initializeWHSBillOfLadingTmp(_rowNum);
+        this.initializeEMSCodes();
+        this.initializeBillOfLadingFooter();
+
+        whsBillOfLadingTmp.insert();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeBillOfLadingFooter</Name>
+				<Source><![CDATA[
+    /// <summary>Initializes the BOL footer specific fields</summary>
+    private void initializeBillOfLadingFooter()
+    {
+        whsBillOfLadingTmp.FooterMessage = whsParameters.BillOfLadingFooterText;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeEMSCodes</Name>
+				<Source><![CDATA[
+    /// <summary>Initializes the BOL EMS codes</summary>
+    protected void initializeEMSCodes()
+    {
+        WHSShipmentTable    shipmentTable;
+        WHSLoadLine         whsLoadLine;
+        HMIMItemMaterial    itemMaterial;
+
+        whsBillOfLadingTmp.HMIMEMSCodes = HMIMEMS::find(whsParameters.HMIMEMSCode).Description;
+
+        while select EMSCode from itemMaterial
+            group by EMSCode
+            where itemMaterial.EMSCode      !=  ''
+               && itemMaterial.RegCode      ==  WHSShipmentTable::find(billOfLading.ShipmentId).HMIMGetRegCode()
+        join RecId from whsLoadLine
+            where whsLoadLine.ItemId        ==  itemMaterial.ItemId
+        join RecId from shipmentTable
+            where shipmentTable.ShipmentId  ==  billOfLading.ShipmentId
+               && shipmentTable.LoadId      ==  whsLoadLine.LoadId
+        {
+            whsBillOfLadingTmp.HMIMEMSCodes += whsBillOfLadingTmp.HMIMEMSCodes ? ' ' : '';
+            whsBillOfLadingTmp.HMIMEMSCodes += HMIMEMS::find(itemMaterial.EMSCode).Description;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processReport</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Fetches the required data for the <c>WHSBillOfLading</c> report and
+    ///    inserts it into the <c>PENCrossCompanyWHSBillOfLadingTmp</c> temporary table.
+    /// </summary>
+    public void processReport()
+    {
+        #Characters
+
+        QueryRun                queryRun;
+        int                     counterPrimary,counterSecondaryOrder,counterSecondaryCarrier;
+        boolean                 peekCustomer;
+        boolean                 peekCarrier;
+        boolean                 initializeBOL;
+        int                     bolCounter;
+        str                     bolEvenOddsep;
+
+        counterPrimary              =   0;
+        counterSecondaryOrder       =   0;
+        counterSecondaryCarrier     =   0;
+        bolCounter                  =   0;
+        peekCustomer                =   false;
+        peekCarrier                 =   false;
+        initializeBOL               =   true;
+
+        Query initialQuery = this.parmQuery();
+
+        initialQuery.dataSourceTable(tableNum(WHSBillOfLading)).addSortField(fieldNum(WHSBillOfLading, BillOfLadingId), SortOrder::Ascending);
+
+        queryRun = new QueryRun(initialQuery);
+
+        while (queryRun.next())
+        {
+            billOfLading                =   queryRun.get(tableNum(WHSBillOfLading));
+
+            bolCounter++;
+            bolEvenOddsep               =   bolCounter mod 2 ? #comma + System.Environment::NewLine : #comma;
+            billOfLadingIdConsolidated  +=  billOfLadingIdConsolidated ? bolEvenOddsep + billOfLading.BillOfLadingId : billOfLading.BillOfLadingId;
+
+            this.generateBOL(initializeBOL);
+            initializeBOL = false;
+        }
+
+        queryRun.reset();
+
+        while (queryRun.next())
+        {
+            billOfLading = queryRun.get(tableNum(WHSBillOfLading));
+
+            if (counterSecondaryCarrier < carrierList.len())
+            {
+                carrierList.next();// Go To next record in record list
+                peekCarrier = true;
+                counterSecondaryCarrier++;
+            }
+            else
+            {
+                peekCarrier = false;
+            }
+
+            if (counterSecondaryOrder < orderList.len())
+            {
+                orderList.next();// Go To next record in record list
+                peekCustomer = true;
+                counterSecondaryOrder++;
+            }
+            else
+            {
+                peekCustomer = false;
+            }
+
+            changecompany(billOfLading.DataAreaId)
+            {
+                whsParameters = WHSParameters::find();
+                this.insertWHSBillOfLadingTmp(counterPrimary, false, peekCustomer, peekCarrier);
+            }
+            counterPrimary++;
+        }
+
+        PENCrossCompanyWHSBillOfLadingTmp   whsBillOfLadingTmpFirst; 
+
+        this.takeOwnershipOfTempTable(whsBillOfLadingTmpFirst);
+        whsBillOfLadingTmpFirst.linkPhysicalTableInstance(whsBillOfLadingTmp);
+
+        select firstonly whsBillOfLadingTmpFirst;
+
+        update_recordset whsBillOfLadingTmp
+            setting 
+            CarrierCodeFirst             = whsBillOfLadingTmpFirst.CarrierCode,
+            CarrierServiceCodeFirst      = whsBillOfLadingTmpFirst.CarrierServiceCode,
+            NameFirst                    = whsBillOfLadingTmpFirst.Name,
+            TrailerNumberFirst           = whsBillOfLadingTmpFirst.TrailerNumber,
+            SCACFirst                    = whsBillOfLadingTmpFirst.SCAC,
+            ProNumShipmentFirst          = whsBillOfLadingTmpFirst.ProNumShipment,
+            CustAccountFirst             = whsBillOfLadingTmpFirst.CustAccount,
+            SealNumFirst                 = whsBillOfLadingTmpFirst.SealNum,
+            ShipmentIdFirst              = whsBillOfLadingTmpFirst.ShipmentId,
+            NotesFirst                   = whsBillOfLadingTmpFirst.Notes,
+            MasterBillOfLadingIdFirst    = whsBillOfLadingTmpFirst.MasterBillOfLadingId,
+            FreightPrepaidFirst          = whsBillOfLadingTmpFirst.FreightPrepaid,
+            FreightCollectFirst          = whsBillOfLadingTmpFirst.FreightCollect,
+            FreightThirdPartyFirst       = whsBillOfLadingTmpFirst.FreightThirdParty,
+            CompanyNameFirst             = whsBillOfLadingTmpFirst.CompanyName,
+            AddressFirst                 = whsBillOfLadingTmpFirst.Address,
+            TrailerLoadedFirst           = whsBillOfLadingTmpFirst.TrailerLoaded,
+            LoadedByShipperValueFirst    = whsBillOfLadingTmpFirst.LoadedByShipperValue,
+            LoadedByDriverValueFirst     = whsBillOfLadingTmpFirst.LoadedByDriverValue,
+            FreightCountedFirst          = whsBillOfLadingTmpFirst.FreightCounted,
+            CountedByDriver1ValueFirst   = whsBillOfLadingTmpFirst.CountedByDriver1Value,
+            CountedByDriver2ValueFirst   = whsBillOfLadingTmpFirst.CountedByDriver2Value,
+            CountedByShipperValueFirst   = whsBillOfLadingTmpFirst.CountedByShipperValue,
+            ShipFromNameFirst            = whsBillOfLadingTmpFirst.ShipFromName,
+            FromCityFirst                = whsBillOfLadingTmpFirst.FromCity,
+            FromStateFirst               = whsBillOfLadingTmpFirst.FromState,
+            FromStreetFirst              = whsBillOfLadingTmpFirst.FromStreet,
+            FromZipCodeFirst             = whsBillOfLadingTmpFirst.FromZipCode,
+            ShipToNameFirst              = whsBillOfLadingTmpFirst.ShipToName,
+            ToCityFirst                  = whsBillOfLadingTmpFirst.ToCity,
+            ToStateFirst                 = whsBillOfLadingTmpFirst.ToState,
+            ToStreetFirst                = whsBillOfLadingTmpFirst.ToStreet,
+            ToZipCodeFirst               = whsBillOfLadingTmpFirst.ToZipCode,
+            DeliveryNameFirst            = whsBillOfLadingTmpFirst.DeliveryName,
+            BOLCreatedDateTimeFirst      = whsBillOfLadingTmpFirst.BOLCreatedDateTime;
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>returnCheckedXIfTrue</Name>
+				<Source><![CDATA[
+    /// <summary>Will return the designated CheckedX character if condition is true.</summary>
+    /// <param name="_condition">The Boolean value of the condition being evaluated in the caller.</param>
+    /// <returns>A string which will either be the CheckedX character or blank;</returns>
+    /// <remarks>The CheckedX character is used in the bill of lading report as the value populated in checkbox like entities.</remarks>
+    private str returnCheckedXIfTrue(boolean _condition)
+    {
+        return _condition ? #CheckedX : '';
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeWHSBillOfLadingTmp</Name>
+				<Source><![CDATA[
+    /// <summary>Initializes the PENCrossCompanyWHSBillOfLadingTmp record before inserting it into the table.</summary>
+    /// <param name="_rowNum">The row or record number for the bill of lading ID.</param>
+    protected void initializeWHSBillOfLadingTmp(int _rowNum)
+    {
+        whsBillOfLadingTmp.TotalNumberOfPages       = totalNumberOfPages;
+
+        // Fills in the header information fields on the report
+        whsBillOfLadingTmp.CarrierCode                  = billOfLading.CarrierCode;
+        whsBillOfLadingTmp.CarrierServiceCode           = billOfLading.CarrierServiceCode;
+        whsBillOfLadingTmp.Name                         = billOfLading.CarrierName;
+        whsBillOfLadingTmp.TrailerNumber                = billOfLading.TrailerNumber;
+        whsBillOfLadingTmp.scac                         = billOfLading.SCAC;
+        whsBillOfLadingTmp.ProNumShipment               = billOfLading.ProNum;
+        whsBillOfLadingTmp.CustAccount                  = billOfLading.CustAccount;
+        whsBillOfLadingTmp.SealNum                      = billOfLading.SealNum;
+        whsBillOfLadingTmp.ShipmentId                   = billOfLading.ShipmentId;
+        whsBillOfLadingTmp.BillOfLadingId               = billOfLading.BillOfLadingId;
+        whsBillOfLadingTmp.BOLCreatedDateTime           = billOfLading.CreatedDateTime;
+        whsBillOfLadingTmp.BillOfLadingIdConsolidated   = billOfLadingIdConsolidated;
+        whsBillOfLadingTmp.Notes                        = billOfLading.Notes;
+
+        // Fills in fields on Master bill of lading and freight charge terms portion of the report.
+        whsBillOfLadingTmp.MasterBillOfLadingId         = billOfLading.MasterBillOfLadingId;
+        whsBillOfLadingTmp.FreightPrepaid               = this.returnCheckedXIfTrue(billOfLading.FreightChargeTerms == WMSFreightChargeTerms::Prepaid);
+        whsBillOfLadingTmp.FreightCollect               = this.returnCheckedXIfTrue(billOfLading.FreightChargeTerms == WMSFreightChargeTerms::Collect);
+        whsBillOfLadingTmp.FreightThirdParty            = this.returnCheckedXIfTrue(billOfLading.FreightChargeTerms == WMSFreightChargeTerms::ThirdParty);
+        whsBillOfLadingTmp.MasterBillOfLadingId         = this.returnCheckedXIfTrue(billOfLading.MasterBOLFlag == NoYes::Yes);
+
+        // Fills in the fields on the Shipment (Third Party) Header portion of the report
+        LogisticsPostalAddress address                  = LogisticsPostalAddress::findRecId(billOflading.ThirdPartyPostalAddress);
+        
+        whsBillOfLadingTmp.CompanyName                  = billOfLading.displayThirdPartyName();
+        whsBillOfLadingTmp.Address                      = address.Address;
+        // Get page number for order lines and carrier lines
+        whsBillOfLadingTmp.CustLine                     = this.getCurrentPageForOrderAndCarrier(_rowNum);
+        whsBillOfLadingTmp.CountLine                    = whsBillOfLadingTmp.CustLine;
+
+        // Lower section of BOL
+        whsBillOfLadingTmp.TrailerLoaded                = billOfLading.TrailerLoaded;
+        whsBillOfLadingTmp.LoadedByShipperValue         = this.returnCheckedXIfTrue(billOfLading.TrailerLoaded == WMSTrailerLoaded::ByShipper);
+        whsBillOfLadingTmp.LoadedByDriverValue          = this.returnCheckedXIfTrue(billOfLading.TrailerLoaded == WMSTrailerLoaded::ByDriver);
+        whsBillOfLadingTmp.FreightCounted               = billOfLading.FreightCounted;
+        whsBillOfLadingTmp.CountedByShipperValue        = this.returnCheckedXIfTrue(billOfLading.FreightCounted == WMSFreightCounted::ByShipper);
+        whsBillOfLadingTmp.CountedByDriver1Value        = this.returnCheckedXIfTrue(billOfLading.FreightCounted == WMSFreightCounted::ByDriverPallets);
+        whsBillOfLadingTmp.CountedByDriver2Value        = this.returnCheckedXIfTrue(billOfLading.FreightCounted == WMSFreightCounted::ByDriverPieces);
+
+        // Carrier totals
+        whsBillOfLadingTmp.TotalHandlingQty             = totalCarrierHandlingQty;
+        whsBillOfLadingTmp.TotalPackingQty              = totalCarrierPackageQty;
+        whsBillOfLadingTmp.TotalCarrierWeight           = totalCarrierWeight;
+
+        // Order totals
+        whsBillOfLadingTmp.TotalWeight                  = totalWeight;
+        whsBillOfLadingTmp.TotalQty                     = totalQty;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeShipFromAddress</Name>
+				<Source><![CDATA[
+    /// <summary>Initializes the BOL shipping from specific fields</summary>
+    private void initializeShipFromAddress()
+    {
+        // Fills in the fields on the Shipment (Ship from) Header portion of the report
+        LogisticsPostalAddress address  = LogisticsPostalAddress::findRecId(billOfLading.ShippingPostalAddress);
+
+        whsBillOfLadingTmp.ShipFromName = billOfLading.displayShippingName();
+        whsBillOfLadingTmp.FromStreet   = address.Street;
+        whsBillOfLadingTmp.FromCity     = address.City;
+        whsBillOfLadingTmp.FromState    = address.State;
+        whsBillOfLadingTmp.FromZipCode  = address.ZipCode;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeShipToAddress</Name>
+				<Source><![CDATA[
+    /// <summary>Initializes the BOL shipping to specific fields</summary>
+    private void initializeShipToAddress()
+    {
+        // Fills in the fields on the Shipment (Ship to) Header portion of the report
+        LogisticsPostalAddress address  = LogisticsPostalAddress::findRecId(billOflading.DeliveryPostalAddress);
+        
+        whsBillOfLadingTmp.ShipToName   = billOfLading.displayDeliveryName();
+        whsBillOfLadingTmp.ToCity       = address.City;
+        whsBillOfLadingTmp.ToStreet     = address.Street;
+        whsBillOfLadingTmp.ToState      = address.State;
+        whsBillOfLadingTmp.ToZipCode    = address.ZipCode;
+        whsBillOfLadingTmp.DeliveryName = whsBillOfLadingTmp.ShipToName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeFromWHSBillOfLadingCarrier</Name>
+				<Source><![CDATA[
+    /// <summary>Initializes the BOL carrier information specific fields</summary>
+    /// <param name = "_useNextBillOfLadingCarrier">Whether to use the next BOL carrier information or not.</param>
+    private void initializeFromWHSBillOfLadingCarrier(boolean _useNextBillOfLadingCarrier)
+    {
+        if (_useNextBillOfLadingCarrier)
+        {
+            WHSBillOfLadingCarrier billOfLadingCarrier  = carrierList.peek();
+
+            whsBillOfLadingTmp.LineQty                  = billOfLadingCarrier.HandlingQty;
+            whsBillOfLadingTmp.DefaultHandlingType      = billOfLadingCarrier.HandlingType;
+            whsBillOfLadingTmp.Qty                      = billOfLadingCarrier.PackageQty;
+            whsBillOfLadingTmp.PackingType              = billOfLadingCarrier.PackageType;
+            whsBillOfLadingTmp.grossWeight              = billOfLadingCarrier.Weight;
+            whsBillOfLadingTmp.HazardousMaterial        = this.returnCheckedXIfTrue(billOfLadingCarrier.HazardousMaterial);
+            whsBillOfLadingTmp.NmfcName                 = billOfLadingCarrier.Name;
+            whsBillOfLadingTmp.LTLClassCode             = billOfLadingCarrier.LTLClassCode;
+            whsBillOfLadingTmp.nmfcCode                 = billOfLadingCarrier.NMFCCode;
+        }
+        else
+        {
+            whsBillOfLadingTmp.LineQty                  = 0;
+            whsBillOfLadingTmp.DefaultHandlingType      = '';
+            whsBillOfLadingTmp.Qty                      = 0;
+            whsBillOfLadingTmp.PackingType              = '';
+            whsBillOfLadingTmp.grossWeight              = 0;
+            whsBillOfLadingTmp.HazardousMaterial        = '';
+            whsBillOfLadingTmp.NmfcName                 = '';
+            whsBillOfLadingTmp.LTLClassCode             = '';
+            whsBillOfLadingTmp.nmfcCode                 = '';
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeFromWHSBillOfLadingOrder</Name>
+				<Source><![CDATA[
+    /// <summary>Initializes the BOL customer order specific fields</summary>
+    /// <param name = "_useNextBillOfLadingOrder">Whether to use the next BOL carrier information or not.</param>
+    /// <param name = "_dummyRecordsForCustomer">Whether it is dummy record for customer or not.</param>
+    private void initializeFromWHSBillOfLadingOrder(boolean _useNextBillOfLadingOrder,
+                                                    boolean _dummyRecordsForCustomer)
+    {
+        // Fills in Customer Order information field on the report
+        if (_useNextBillOfLadingOrder)
+        {
+            WHSBillOfLadingOrder billOfLadingOrder  = orderList.peek();
+
+            whsBillOfLadingTmp.PurchOrderFormNum    = billOfLadingOrder.OrderNum;
+            whsBillOfLadingTmp.CustOrderPackQty     = billOfLadingOrder.Qty;
+            whsBillOfLadingTmp.CustOrderWeight      = billOfLadingOrder.Weight;
+            whsBillOfLadingTmp.CircleY              = (billOfLadingOrder.OrderNum && billOfLadingOrder.IsPallet)    ? #CircleChar : '';
+            whsBillOfLadingTmp.CircleN              = (billOfLadingOrder.OrderNum && !billOfLadingOrder.IsPallet)   ? #CircleChar : '';
+            whsBillOfLadingTmp.AdditionalInfo       = billOfLadingOrder.AdditionalInfo;
+            whsBillOfLadingTmp.DummyCustomer        = NoYes::No;
+        }
+        else
+        {
+            whsBillOfLadingTmp.PurchOrderFormNum    = '';
+            whsBillOfLadingTmp.CustOrderPackQty     = 0;
+            whsBillOfLadingTmp.CustOrderWeight      = 0;
+            whsBillOfLadingTmp.CircleY              = '';
+            whsBillOfLadingTmp.CircleN              = '';
+            whsBillOfLadingTmp.AdditionalInfo       = '';
+            whsBillOfLadingTmp.DummyCustomer        = _dummyRecordsForCustomer ? NoYes::Yes : NoYes::No;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

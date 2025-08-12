@@ -1,0 +1,1120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVASysTableLookup</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+// This is a framework class. Customizing this class may cause problems with future upgrades to the software.
+using Microsoft.Dynamics.ApplicationPlatform.XppServices.Instrumentation;
+class AVASysTableLookup extends SysTableLookupBase
+{
+    static boolean legacyRawFilterDoubleApplyOnLookup = isFlightEnabled('LegacyRawFilterDoubleApplyOnLookup');
+    AmbiguousReferenceResolver referenceResolver;
+    FormRun                    formRun;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>addLookupControl</Name>
+				<Source><![CDATA[
+    void addLookupControl(FieldId _fieldId, boolean _returnItem, str _methodName)
+    {
+        this.addLookupControl_Internal(_fieldId, _returnItem, _methodName);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addLookupfield</Name>
+				<Source><![CDATA[
+    void addLookupfield(FieldId _fieldId, boolean _returnItem = false)
+    {
+        if (_fieldId)
+        {
+            this.addLookupControl(_fieldId, _returnItem, '');
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmFormRun</Name>
+				<Source><![CDATA[
+    public FormRun parmFormRun(FormRun _formRun = formRun)
+    {
+        formRun = _formRun;
+
+        return formRun;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getReferenceResolver</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get the instance of <c>AmbiguousReferenceResolver</c> used for contextual lookup support.
+    /// </summary>
+    /// <returns>The instance of <c>AmbiguousReferenceResolver</c> used for contextual lookup support.</returns>
+    public AmbiguousReferenceResolver getReferenceResolver()
+    {
+        return referenceResolver;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>OnPerformingFormLookup</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the performFormLookup method is called. A handler can wire in
+    /// their implementation of the the performFormLookup for their control.
+    /// </summary>
+    /// <param name = "callingControl">The control to do lookup on.</param>
+    delegate void OnPerformingFormLookup(FormControl control)
+    {
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>performFormLookup</Name>
+				<Source><![CDATA[
+	void performFormLookup()
+    {
+        FormRealControl     callingRealControl;
+        FormStringControl   callingStringControl;
+        FormIntControl      callingIntControl;
+        FormInt64Control    callingInt64Control;
+        FormDateControl     callingDateControl;
+        
+        if (!callingControl)
+            throw(error(Error::wrongUseOfFunction(funcName())));
+        
+        this.OnPerformingFormLookup(this.callingControl);
+        
+		switch (callingControl.handle())
+        {
+            case classNum(FormRealControl):
+                callingRealControl = callingControl;
+                formRun = this.formRun();
+                callingRealControl.performFormLookup(formRun);
+                break;
+            case classNum(FormStringControl):
+                callingStringControl = callingControl;
+                formRun = this.formRun();
+                callingStringControl.performFormLookup(formRun);
+                break;
+            case classNum(FormIntControl):
+                callingIntControl = callingControl;
+                formRun = this.formRun();
+                callingIntControl.performFormLookup(formRun);
+                break;
+            case classNum(FormInt64Control):
+                callingInt64Control = callingControl;
+                formRun = this.formRun();
+                callingInt64Control.performFormLookup(formRun);
+                break;
+            case classNum(FormDateControl):
+                callingDateControl = callingControl;
+                formRun = this.formRun();
+                callingDateControl.performFormLookup(formRun);
+                break;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVASysTableLookup construct()
+    {
+        return new AVASysTableLookup();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>filterLookupPostRun</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Simulates the code that is performed in the kernel to enable filtering to work correctly in custom
+    /// lookup forms.
+    /// </summary>
+    /// <param name="_isFiltered">
+    /// The value returned from the <see cref="M:SysTableLookup::FilterLookupPreRun" /> method.
+    /// </param>
+    /// <param name="_filterString">
+    /// The filter string that is contained in the lookup control.
+    /// </param>
+    /// <param name="_controlToFilter">
+    /// The control on the lookup form that is bound to the field to filter the value on.
+    /// </param>
+    /// <param name="_formDataSource">
+    /// The <c>FormDataSource</c> value on the lookup form.
+    /// </param>
+    /// <param name="_referenceResolver">
+    /// Optional. Provide an instance of <c>AmbiguousReferenceResolver</c>to opt in to contextual lookup behavior.
+    /// </param>
+    /// <param name="_alternativeFieldControl">
+    /// Optional. The control corresponding to the alternative field mapped by the provided <paramref name="_referenceResolver"/>.
+    /// </param>
+    /// <param name="_addOrderByForAlternativeFieldIfRequired">
+    /// Optional. <c>true</c> if sorting should be applied based on the context resolved by the provided <paramref name="_referenceResolver"/>; otherwise, <c>false</c>.
+    /// </param>
+    /// <remarks>
+    /// This method should be called after the <c>super</c> call in the custom lookup form <c>run</c>
+    /// method.
+    /// </remarks>
+    public static void filterLookupPostRun(boolean _isFiltered,
+                                           str _filterString,
+                                           FormStringControl _controlToFilter,
+                                           FormDataSource _formDataSource,
+                                           FormControlAmbiguousReferenceResolver _referenceResolver = null,
+                                           FormStringControl _alternativeFieldControl = null,
+                                           boolean _addOrderByForAlternativeFieldIfRequired = false)
+    {
+        SysTableLookup::filterLookupPostRunEx(_isFiltered, _filterString, _controlToFilter, _formDataSource, _referenceResolver, _alternativeFieldControl, _addOrderByForAlternativeFieldIfRequired);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>filterLookupPostRunEx</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Simulates the code that is performed in the kernel to enable filtering to work correctly in custom
+    /// lookup forms.
+    /// </summary>
+    /// <param name="_isFiltered">
+    /// The value returned from the <see cref="M:SysTableLookup::FilterLookupPreRun" /> method.
+    /// </param>
+    /// <param name="_filterString">
+    /// The filter string that is contained in the lookup control.
+    /// </param>
+    /// <param name="_controlToFilter">
+    /// The control on the lookup form that is bound to the field to filter the value on.
+    /// </param>
+    /// <param name="_formDataSource">
+    /// The <c>FormDataSource</c> value on the lookup form.
+    /// </param>
+    /// <param name="_referenceResolver">
+    /// Optional. Provide an instance of <c>AmbiguousReferenceResolver</c>to opt in to contextual lookup behavior.
+    /// </param>
+    /// <param name="_alternativeFieldControl">
+    /// Optional. The control corresponding to the alternative field mapped by the provided <paramref name="_referenceResolver"/>.
+    /// </param>
+    /// <param name="_addOrderByForAlternativeFieldIfRequired">
+    /// Optional. <c>true</c> if sorting should be applied based on the context resolved by the provided <paramref name="_referenceResolver"/>; otherwise, <c>false</c>.
+    /// </param>
+    /// <remarks>
+    /// This method should be called after the <c>super</c> call in the custom lookup form <c>run</c>
+    /// method.
+    /// </remarks>
+    public static void filterLookupPostRunEx(boolean _isFiltered,
+                                           str _filterString,
+                                           FormStringControl _controlToFilter,
+                                           FormDataSource _formDataSource,
+                                           AmbiguousReferenceResolver _referenceResolver = null,
+                                           FormStringControl _alternativeFieldControl = null,
+                                           boolean _addOrderByForAlternativeFieldIfRequired = false)
+    {
+        if (_alternativeFieldControl != null)
+        {
+            FormRun formRun = _alternativeFieldControl.formRun();
+            formRun.selectModeAlternativeControl(_alternativeFieldControl);
+        }
+
+        if (_isFiltered)
+        {
+            //The FormDataSource doesn't have a QueryRun since AutoSearch is false
+            //Therefore we need to create one so that the filter call below will succeed.
+            _formDataSource.queryRun(new SysQueryRun(_formDataSource.query()));
+
+            if (_referenceResolver != null)
+            {
+                if (_referenceResolver.isValueMappedToAlternativeField())
+                {
+                    // When the context is in the alternative field leverage the more robust applyUpdatedFilterToLookup instead of calling filter on the control. This allows
+                    // the _alternativeFieldControl to be bound to a data method.
+                    _controlToFilter = null;
+                    SysTableLookup::applyUpdatedFilterToLookup(_formDataSource.formRun(), _filterString);
+                }
+            }
+
+            // Flip AutoSearch back on so that PerformFormLookup (in the kernel) doesn't re-trigger executeQuery.
+            FormDataSource masterDS = _formDataSource.masterObjectSet() as FormDataSource;
+            masterDS.autoSearch(true);
+
+            // For backwards compatability, continue to filter on the provided _controlToFilter instance when not in the alternative field context.
+            if (_controlToFilter != null)
+            {
+                // Escape user input so that their input is taking literally. Append an asterisk to apply the range as a "like".
+                _controlToFilter.filter(SysQueryRangeUtil::literalFilterValue(_filterString) + '*');
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>filterLookupPreRun</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Simulates the code that is performed in the kernel to enable filtering to work correctly in custom
+    /// lookup forms.
+    /// </summary>
+    /// <param name="_lookupControl">
+    /// The control that contains the field value being looked up.
+    /// </param>
+    /// <param name="_controlToFilter">
+    /// The control on the lookup form that is bound to the field to filter the value on.
+    /// </param>
+    /// <param name="_formDataSource">
+    /// The <c>FormDataSource</c> object on the lookup form.
+    /// </param>
+    /// <param name="_listExtraFormDataSources">
+    /// The list of additional <c>FormDataSource</c> objects on the lookup form where the <paramref
+    /// name="autoSearch" /> parameter should be set to false for filtering.
+    /// </param>
+    /// <param name="_recordToPositionTo">
+    /// Optional. The record to position to in the lookup form. This acts as a manual override, allowing
+    /// a record other than one mapping to the lookup control's current value. It also allows sorts
+    /// to be preserved on the lookup form since lookupRecord is used instead of lookupValue.
+    /// </param>
+    /// <returns>
+    /// Whether the value in the control contains a value that should be filtered on.
+    /// </returns>
+    /// <remarks>
+    /// This method should be called before the <c>super</c> method call in the <c>run</c> method custom
+    /// lookup form.
+    /// </remarks>
+    public static boolean filterLookupPreRun(FormStringControl  _lookupControl,
+                                             FormStringControl  _controlToFilter,
+                                             FormDataSource     _formDataSource,
+                                             List               _listExtraFormDataSources   = null,
+                                             Common             _recordToPositionTo = null)
+    {
+        boolean         isFiltered  = false;
+        str             filterValue = _lookupControl.text();
+        ListEnumerator  listEnumerator;
+        FormDataSource  extraFormDataSource;
+        str valueStr = _lookupControl.valueStr();
+        ;
+
+        // Note: Don't perform filtering if ReplaceOnLookup = false, as the generated strings tend not to map to anything in the database.
+        if (strLen(filterValue) != 0 && (_lookupControl.hasChanged() || filterValue != valueStr) && _lookupControl.replaceOnLookup())
+        {
+            // Delay calling executeQuery so that the filter can be applied later on.
+            FormDataSource masterDS = _formDataSource.masterObjectSet() as FormDataSource;
+            masterDS.autoSearch(false);
+
+            if(_listExtraFormDataSources)
+            {
+                listEnumerator = _listExtraFormDataSources.getEnumerator();
+
+                while(listEnumerator && listEnumerator.moveNext())
+                {
+                    extraFormDataSource = listEnumerator.current();
+
+                    if(extraFormDataSource)
+                    {
+                        extraFormDataSource.autoSearch(false);
+                    }
+                }
+            }
+
+            isFiltered = true;
+        }
+        else
+        {
+            if (_recordToPositionTo)
+            {
+                _formDataSource.formRun().args().lookupRecord(_recordToPositionTo);
+            }
+            else if(_controlToFilter)
+            {
+                _formDataSource.formRun().args().lookupTable(_formDataSource.table());
+                _formDataSource.formRun().args().lookupField(_controlToFilter.dataField());
+                _formDataSource.formRun().args().lookupValue(filterValue);
+            }
+        }
+
+        return isFiltered;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>filterLookupPreRun_2DS</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Simulates the code that is performed in the kernel to enable filtering to work correctly in custom
+    ///    lookup forms with two data sources.
+    /// </summary>
+    /// <param name="_lookupControl">
+    ///    The control that contains the field value to look up.
+    /// </param>
+    /// <param name="_controlToFilter">
+    ///    The control on the lookup form that is bound to the field on which to filter the value.
+    /// </param>
+    /// <param name="_formDataSource">
+    ///    The first <c>FormDataSource</c> value on the lookup form.
+    /// </param>
+    /// <param name="_formDataSource2">
+    ///    The second <c>FormDataSource</c> value on the lookup form where the <c>autoSearch</c> parameter
+    ///    should be set to false for filtering.
+    /// </param>
+    /// <param name="_recordToPositionTo">
+    /// Optional. The record to position to in the lookup form. This acts as a manual override, allowing
+    /// a record other than one mapping to the lookup control's current value. It also allows sorts
+    /// to be preserved on the lookup form since lookupRecord is used instead of lookupValue.
+    /// </param>
+    /// <returns>
+    ///    true if the value in the control contains a value on which to filter; otherwise, false.
+    /// </returns>
+    /// <remarks>
+    ///    This method should be called before the <c>super</c> method call in the <c>run</c> method of the
+    ///    custom lookup form.
+    /// </remarks>
+    public static boolean filterLookupPreRun_2DS(FormStringControl  _lookupControl,
+                                                 FormStringControl  _controlToFilter,
+                                                 FormDataSource     _formDataSource,
+                                                 FormDataSource     _formDataSource2,
+                                                 Common             _recordToPositionTo = null)
+    {
+        List listExtraFormDataSources = new List(Types::Class);
+        ;
+        listExtraFormDataSources.addEnd(_formDataSource2);
+
+        return SysTableLookup::filterLookupPreRun(_lookupControl,
+                                                  _controlToFilter,
+                                                  _formDataSource,
+                                                  listExtraFormDataSources,
+                                                  _recordToPositionTo);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>filterLookupPreRun_3DS</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Simulates the code that is performed in the kernel to enable filtering to work correctly in custom
+    ///    lookup forms with three data sources.
+    /// </summary>
+    /// <param name="_lookupControl">
+    ///    The control that contains the field value being looked up.
+    /// </param>
+    /// <param name="_controlToFilter">
+    ///    The control on the lookup form that is bound to the field on which to filter the value.
+    /// </param>
+    /// <param name="_formDataSource">
+    ///    The first <c>FormDataSource</c> value on the lookup form.
+    /// </param>
+    /// <param name="_formDataSource2">
+    ///    The second <c>FormDataSource</c> value on the lookup form.
+    /// </param>
+    /// <param name="_formDataSource3">
+    ///    The third <c>FormDataSource</c> value on the lookup form where the <c>autoSearch</c> parameter
+    ///    should be set to false for filtering.
+    /// </param>
+    /// <param name="_recordToPositionTo">
+    /// Optional. The record to position to in the lookup form. This acts as a manual override, allowing
+    /// a record other than one mapping to the lookup control's current value. It also allows sorts
+    /// to be preserved on the lookup form since lookupRecord is used instead of lookupValue.
+    /// </param>
+    /// <returns>
+    ///    true if the value in the control contains a value that should be filtered on; otherwise, false.
+    /// </returns>
+    /// <remarks>
+    ///    This method should be called before the <c>super</c> method call in the <c>run</c> method of the
+    ///    custom lookup form.
+    /// </remarks>
+    public static boolean filterLookupPreRun_3DS(FormStringControl  _lookupControl,
+                                                 FormStringControl  _controlToFilter,
+                                                 FormDataSource     _formDataSource,
+                                                 FormDataSource     _formDataSource2,
+                                                 FormDataSource     _formDataSource3,
+                                                 Common             _recordToPositionTo = null)
+    {
+        List listExtraFormDataSources = new List(Types::Class);
+        ;
+        listExtraFormDataSources.addEnd(_formDataSource2);
+        listExtraFormDataSources.addEnd(_formDataSource3);
+
+        return SysTableLookup::filterLookupPreRun(_lookupControl,
+                                                  _controlToFilter,
+                                                  _formDataSource,
+                                                  listExtraFormDataSources,
+                                                  _recordToPositionTo);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>filterLookupPreRun_AllDS</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Simulates the code that is executed in the kernel to enable filtering to work correctly in custom
+    /// look up Forms.
+    /// </summary>
+    /// <param name="_lookupControl">
+    /// The control that contains the field value that is being looked up.
+    /// </param>
+    /// <param name="_controlToFilter">
+    /// The control on the look up form that is bound to the field on which to filter the value.
+    /// </param>
+    /// <param name="_primaryDataSource">
+    /// The <c>FormDataSource</c> object on the look up form where the look up should be made.
+    /// </param>
+    /// <param name="_recordToPositionTo">
+    /// Optional. The record to position to in the lookup form. This acts as a manual override, allowing
+    /// a record other than one mapping to the lookup control's current value. It also allows sorts
+    /// to be preserved on the lookup form since lookupRecord is used instead of lookupValue.
+    /// </param>
+    /// <returns>
+    /// A Boolean value that indicates whether the value in the control contains a value on which to filter.
+    /// </returns>
+    /// <remarks>
+    /// This method should be called before the <c>super</c> method is called in the <c>run</c> method in
+    /// the custom look up form.
+    /// </remarks>
+    public static boolean filterLookupPreRun_AllDS(FormStringControl  _lookupControl,
+                                                   FormStringControl  _controlToFilter,
+                                                   FormDataSource     _primaryDataSource,
+                                                   Common             _recordToPositionTo = null)
+    {
+        ListEnumerator  listEnumerator              = _primaryDataSource.formRun().rootFormDataSources().getEnumerator();
+        List            listExtraFormDataSources    = new List(Types::Class);
+
+        while(listEnumerator && listEnumerator.moveNext())
+        {
+            if(listEnumerator.current() != _primaryDataSource)
+            {
+                listExtraFormDataSources.addEnd(listEnumerator.current());
+            }
+        }
+
+        return SysTableLookup::filterLookupPreRun(_lookupControl,
+                                                  _controlToFilter,
+                                                  _primaryDataSource,
+                                                  listExtraFormDataSources,
+                                                  _recordToPositionTo);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>filterSegmentedLookupPreRun</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Simulates the code that is performed in the kernel to enable filtering to work correctly in custom
+    ///    lookup forms.
+    /// </summary>
+    /// <param name="_lookupControl">
+    ///    The control that contains the field value to look up.
+    /// </param>
+    /// <param name="_controlToFilter">
+    ///    The control on the lookup form that is bound to the field on which to filter the value.
+    /// </param>
+    /// <param name="_formDataSource">
+    ///    The form data source on the lookup form.
+    /// </param>
+    /// <param name="_listExtraFormDataSources">
+    ///    The list of additional form data sources on the lookup form where the auto-search parameter should
+    ///    be set to false for filtering.
+    /// </param>
+    /// <param name = "_currentSegmentValue">
+    ///     The text of the current segment to use as the filter.
+    /// </param>
+    /// <param name="_recordToPositionTo">
+    /// Optional. The record to position to in the lookup form. This acts as a manual override, allowing
+    /// a record other than one mapping to the lookup control's current value. It also allows sorts
+    /// to be preserved on the lookup form since lookupRecord is used instead of lookupValue.
+    /// </param>
+    /// <returns>
+    ///    true if the value in the control contains a value that should be filtered on; otherwise, false.
+    /// </returns>
+    /// <remarks>
+    ///    This method should be called before the <c>super</c> method call in the run method of the custom
+    ///    lookup form.
+    /// </remarks>
+    [SysObsolete('This method is obsolete, SegmentedEntryControl should use SegmentedEntryTableLookup::filterSegmentedLookupPreRun().', true, 01\06\2020)]
+    public static boolean filterSegmentedLookupPreRun(FormSegmentedEntryControl  _lookupControl,
+                                                      FormStringControl          _controlToFilter,
+                                                      FormDataSource             _formDataSource,
+                                                      List                       _listExtraFormDataSources = null,
+                                                      str                        _currentSegmentValue = "",
+                                                      Common                     _recordToPositionTo = null)
+    {
+        boolean         isFiltered  = false;
+        str             controlText;
+        str             filterValue;
+        ListEnumerator  listEnumerator;
+        FormDataSource  extraFormDataSource;
+        
+        if (_currentSegmentValue != "")
+        {
+            controlText = _currentSegmentValue;
+        }
+
+        filterValue = strKeep(controlText, '*');
+
+        if (filterValue && _lookupControl.hasChanged())
+        {
+            _formDataSource.autoSearch(false);
+
+            if (_listExtraFormDataSources)
+            {
+                listEnumerator = _listExtraFormDataSources.getEnumerator();
+
+                while (listEnumerator && listEnumerator.moveNext())
+                {
+                    extraFormDataSource = listEnumerator.current();
+
+                    if (extraFormDataSource)
+                    {
+                        extraFormDataSource.autoSearch(false);
+                    }
+                }
+            }
+
+            isFiltered = true;
+        }
+        else
+        {
+            if (_recordToPositionTo)
+            {
+                _formDataSource.formRun().args().lookupRecord(_recordToPositionTo);
+            }
+            else if(_controlToFilter)
+            {
+                _formDataSource.formRun().args().lookupField(_controlToFilter.dataField());
+                _formDataSource.formRun().args().lookupValue(controlText);
+            }
+        }
+
+        return isFiltered;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getCallerControl</Name>
+				<Source><![CDATA[
+    // Used by lookup forms to get the calling control
+    client static FormControl getCallerControl(Args args, boolean throwOnError = true)
+    {
+        FormControl         callerControl;
+        FormRun             caller;
+
+        if (args)
+        {
+            // When constructed from code the control should be inserted in the args.callerFormControl()
+            callerControl = args.callerFormControl();
+
+            // In legacy scenarios the control may have been set through args.caller()
+            if(!callerControl && args.caller())
+            {
+                if (args.caller() is FormControl)
+                {
+                    // In legacy scenarios the control may have been set on args.caller()
+                    callerControl = args.caller();
+                }
+                else if (args.caller() is FormRun)
+                {
+                    callerControl = AVASysTableLookup::getCallerSelectedControl(args.caller());
+                }
+            }
+
+            // In legacy scenarios the control may have been set in the parmObject
+            if (!callerControl && args.parmObject() && args.parmObject() is FormControl)
+            {               
+                callerControl = args.parmObject();
+            }
+        }
+
+        if (throwOnError && !callerControl)
+        {
+            throw(error(Error::wrongUseOfFunction(funcName())));
+        }
+
+        return callerControl;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getCallerStringControl</Name>
+				<Source><![CDATA[
+    // Used by lookup forms to get the calling control
+    client static FormStringControl getCallerStringControl(Args args, boolean throwOnError = true)
+    {
+        FormStringControl   callerControl;
+        FormRun             caller;
+
+        if (args)
+        {
+            // When constructed from code the control should be inserted in the args.callerFormControl()
+            FormControl callerFormControl = args.callerFormControl();
+            if(callerFormControl && callerFormControl is FormStringControl)
+            {
+                callerControl = callerFormControl;
+            }
+
+            // In legacy scenarios the control may have been set through args.caller()
+            if(!callerControl && args.caller())
+            {
+                if(args.caller() is FormStringControl)
+                {
+                    // In legacy scenarios the control may have been set on args.caller()
+                    callerControl = args.caller();
+                }
+                else if (args.caller() is FormRun)
+                {      
+                    FormControl selectedControl = AVASysTableLookup::getCallerSelectedControl(args.caller());
+                    if(selectedControl && selectedControl is FormStringControl) 
+                    {
+                        callerControl = selectedControl;
+                    }
+                }
+            }
+
+            // In legacy scenarios the control may have been set in the parmObject
+            if (!callerControl && args.parmObject() && args.parmObject() is FormStringControl)
+            {
+                callerControl = args.parmObject();
+            }
+        }
+
+        if (throwOnError && !callerControl)
+        {
+            throw(error(Error::wrongUseOfFunction(funcName())));
+        }
+
+        return callerControl;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getCallerSelectedControl</Name>
+				<Source><![CDATA[
+    // Used by lookup forms to get the calling control
+    private static FormControl getCallerSelectedControl(FormRun formRun)
+    {
+        FormStringControl callerControl;
+        if (formRun)
+        {
+            // When the form is assigned on the extended data type the calling formRun is the caller.
+            str callingFormName = formRun.name();
+            str selectedControlName;
+            if (formRun.selectedControl() is FormStringControl)
+            {
+                callerControl = formRun.selectedControl();
+                selectedControlName = callerControl.name();
+            }
+
+            // Note: Using the selectedControl is not reliable, especially in disambiguation cases where
+            // selectedControl may be null. Log a warning telemetry event.
+            SystemRuntimeEventSource::EventWriteSysTableLookupSelectedControlUse(callingFormName, selectedControlName);
+        }
+
+        return callerControl;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>applyCheckFilterValuesToLookup</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Applies a collection of FilterValue instances to the provided QueryBuildDataSource.
+    /// </summary>
+    /// <param name = "_queryBuildDataSource">The QueryBuildDataSource on which to apply the FilterValue instances.</param>
+    /// <param name = "_additionalFilterValues">The collection of FilterValue instances.</param>
+    /// <returns>A boolean value indicating whether the lookup was applied.</returns>
+    private static boolean applyCheckFilterValuesToLookup(QueryBuildDataSource _queryBuildDataSource, List _additionalFilterValues)
+    {
+        boolean filterApplied = false;
+
+        if (_additionalFilterValues != null)
+        {
+            ListEnumerator listEnumerator = _additionalFilterValues.getEnumerator();
+            while (listEnumerator.moveNext())
+            {
+                FilterValue rawFilterValue = listEnumerator.current() as FilterValue;
+                if (rawFilterValue)
+                {
+                    FieldBinding rawBinding = rawFilterValue.fieldBinding();
+                    RelativeFieldBinding rawBindingAsRelativeFieldBinding = rawBinding as RelativeFieldBinding;
+                    FieldBinding adjustedBinding = null;
+                    str targetTableName = tableId2Name(_queryBuildDataSource.table());
+                    if (rawBindingAsRelativeFieldBinding != null)
+                    {
+                        if (rawBindingAsRelativeFieldBinding.relationPath().pathRootTable() == targetTableName)
+                        {
+                            // The binding is relative to this instance. Use it directly.
+                            adjustedBinding = rawBinding;
+                        }
+                        else
+                        {
+                            // It's not relative to this instance. Assume the path is relative to the 'FK table' that the control is bound to, vs. the lookup form which is relative to the 'PK table'. Correct
+                            // this by popping the FK table off the front of the path, which should leave the root on the PK table--the same as the lookup form.
+                            RelationPath relationPath = RelationPath::constructFromPathList(rawBindingAsRelativeFieldBinding.relationPath().pathRootTable(), rawBindingAsRelativeFieldBinding.relationPath().pathAsList());
+                            relationPath.trimPathAtFront();
+                            if (relationPath.pathRootTable() == targetTableName)
+                            {
+                                // The binding was successfully corrected--use it.
+                                adjustedBinding = RelativeFieldBinding::construct(rawBindingAsRelativeFieldBinding.fieldName(), relationPath);
+                            }
+                        }
+                    }
+                    else if (rawBinding.tableName() == targetTableName)
+                    {
+                        adjustedBinding = rawBinding;
+                    }
+
+                    if (adjustedBinding != null)
+                    {
+                        // Successfully mapped the filter's binding to the lookup form. Create a duplicate filter value that's adjusted to use begins-with matching, as that's
+                        // how system-generated filtering is performed on lookups.
+                        SysDictField dictField = SysDictField::newName(adjustedBinding.tableName(), adjustedBinding.fieldName(), adjustedBinding.fieldArrayIndex());
+                        if (dictField.isUserEnabled(AccessType::View, false))
+                        {
+                            // User has access--add the filter
+                            FieldFilterValue filterValue = new FieldFilterValue(adjustedBinding, SysQueryRangeUtil::literalFilterValue(rawFilterValue.value()) + '*');
+                            filterApplied = _queryBuildDataSource.applyFilter(filterValue) || filterApplied;
+                        }
+                    }
+                }
+            }
+        }
+
+        return filterApplied;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getFieldBindingFromFilterValues</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the desired fieldBinding for the referenceGroup by searching the filter values
+    /// </summary>
+    /// <param name = "_additionalFilterValues">The collection of FilterValue instances.</param>
+    /// <param name = "_filterValue">The filter value stirng to search.</param>
+    private static FieldBinding getFieldBindingFromFilterValues(List _additionalFilterValues, str _filterValue)
+    {
+        if (_additionalFilterValues != null)
+        {
+            ListEnumerator listEnumerator = _additionalFilterValues.getEnumerator();
+            while (listEnumerator.moveNext())
+            {
+                FilterValue rawFilterValue = listEnumerator.current() as FilterValue;
+                if (rawFilterValue && rawFilterValue.value() == _filterValue)
+                {
+                    return rawFilterValue.fieldBinding();
+                }
+            }
+        }
+    
+        return null;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>selectModeSourceBinding</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the FieldBinding from the provided <c>FormRun</c> instance's select mode source control.
+    /// </summary>
+    /// <param name="_formRun">
+    /// The FormRun instance running in select mode.
+    /// </param>
+    /// <returns>
+    /// The FieldBinding from the provided <c>FormRun</c> instance's select mode source control.
+    /// </returns>
+    public static FieldBinding selectModeSourceBinding(FormRun _formRun)
+    {
+        FieldBinding fieldBinding = null;
+        FormControl selectModeSource = _formRun.selectModeSource();
+        if (selectModeSource != null)
+        {
+            fieldBinding = selectModeSource.fieldBinding();
+        }
+        return fieldBinding;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>handleUpdatedFilterToLookupApplication</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A delegate that can be used to handle the "search-as-you-type" updates manually.
+    /// </summary>
+    /// <param name = "_formRun">
+    /// The search form's FormRun.
+    /// </param>
+    /// <param name = "_filterValue">
+    /// The new filter value.
+    /// </param>
+    /// <param name = "_wasHandled">
+    /// The event handler result object carrying the information about whether there was an update or not.
+    /// </param>
+    static delegate void handleUpdatedFilterToLookupApplication(FormRun _formRun, str _filterValue, EventHandlerResult _wasHandled)
+    {
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>applyUpdatedFilterToLookup</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the system-generated filters for an already open lookup form.
+    /// </summary>
+    /// <param name = "_formRun">The lookup form that is to have its filters updated.</param>
+    /// <param name = "_filterValue">The updated filter value.</param>
+    public static void applyUpdatedFilterToLookup(FormRun _formRun, str _filterValue)
+    {
+        EventHandlerResult eventHandlerResult = new EventHandlerResult();
+        eventHandlerResult.booleanResult(false);
+        AVASysTableLookup::handleUpdatedFilterToLookupApplication(_formRun, _filterValue, eventHandlerResult);
+        if (eventHandlerResult.booleanResult())
+        {
+            return;
+        }
+
+        // Note: In client-side lookup scenarios there is no FormControl as a select target since the control is client-side only.
+        FormControl lookupTargetControl = _formRun.selectTarget();
+
+        List rawAdditionalFilterValues;
+        FormReferenceGroupControl targetAsReferenceGroupControl = lookupTargetControl as FormReferenceGroupControl;
+        if (targetAsReferenceGroupControl != null)
+        {
+            rawAdditionalFilterValues = targetAsReferenceGroupControl.filterValues();
+        }
+                
+        FieldBinding filterBinding = null;
+        FormControlBoundRelation boundRelation;
+        AmbiguousReferenceResolver referenceResolver = null; 
+        boolean isMappedToAlternativeField = false;
+        if (lookupTargetControl)
+        {
+            referenceResolver = lookupTargetControl.lastReferenceResolver();
+
+            if (referenceResolver != null)
+            {
+                if (referenceResolver.isStringValueMappedToAlternativeField(_filterValue))
+                {
+                    filterBinding = referenceResolver.alternativeFieldMapping();
+                    isMappedToAlternativeField = true;
+                }
+                else
+                {
+                    filterBinding = referenceResolver.pkFieldBinding();
+                }
+
+                boundRelation = referenceResolver.boundRelation();
+            }
+            else
+            {
+                boundRelation = new FormControlBoundRelation(lookupTargetControl);
+                filterBinding = boundRelation.pkFieldBinding();
+            }
+
+            // Override the filterBinding with the fieldBinding of the matched filter field. 
+            if(targetAsReferenceGroupControl != null && (rawAdditionalFilterValues.elements() > 1))
+            {
+                FieldBinding _filterBinding = AVASysTableLookup::getFieldBindingFromFilterValues(rawAdditionalFilterValues, _filterValue);
+                if(_filterBinding != null && !_filterBinding.isNull())
+                {
+                    filterBinding = _filterBinding;
+				} 
+            }
+        }
+
+        if (filterBinding == null || filterBinding.isNull())
+        {
+            // Some controls have no underlying relational metadata. Rather, they have the lookup method overridden and present a custom lookup. Check to see if the select control is filterable
+            // as the select source should represent what is being selected from the lookup (i.e., what the user wants to filter on).
+            filterBinding = SysTableLookup::selectModeSourceBinding(_formRun);
+        }
+        
+        if (filterBinding != null && !filterBinding.isNull())
+        {
+            FormControl selectModeSource = _formRun.selectModeSource();
+
+            FormDataSource targetDS = _formRun.findDataSourceForSelectModeFilterBinding(filterBinding);
+            if (targetDS == null && selectModeSource != null)
+            {
+                // We found a binding but the FormDataSource structure doesn't match what was expected. Fall back to the selectModeSource binding as a last resort
+                filterBinding = SysTableLookup::selectModeSourceBinding(_formRun);
+                if (filterBinding != null && !filterBinding.isNull())
+                {
+                    targetDS = selectModeSource.dataSourceObject();
+                }
+            }
+
+            if (targetDS != null)
+            {
+                FormDataSource masterDS = targetDS.masterObjectSet();
+                // Attempt to filter if it is supported, else attempt to perform initial positioning.
+                if (FormAutoLookupFactory::shouldFilterLookup(_formRun))
+                {
+                    // Reset the QueryRun so that the appropriate filters can be added.
+                    masterDS.queryRun(new QueryRun(masterDS.query()));
+
+                    QueryBuildDataSource qbds = targetDS.queryRunQueryBuildDataSource();
+
+                    if (boundRelation)
+                    {
+                        boundRelation.applyFieldDependenciesToQuery(qbds);
+                        boundRelation.applyInclusionDependenciesToQuery(qbds);
+                    }
+
+                    boolean filterAppliedSuccessfully = AVASysTableLookup::applyCheckFilterValuesToLookup(qbds, rawAdditionalFilterValues);
+                    
+                    SysDictField dictField = SysDictField::newName(filterBinding.tableName(), filterBinding.fieldName(), filterBinding.fieldArrayIndex());
+                    if (dictField.isUserEnabled(AccessType::View, false))
+                    {
+                        if (
+                            legacyRawFilterDoubleApplyOnLookup  // legacy behavior - always apply double
+                            || !filterAppliedSuccessfully       // only apply directly if the call above did not succeed
+                            )
+                        {
+                            // User has access to the field--add the filter and sort.
+                            FieldFilterValue _fieldFilterValueObject = new FieldFilterValue(filterBinding, SysQueryRangeUtil::literalFilterValue(_filterValue) + '*');
+                            if (_fieldFilterValueObject.isLikeSupported())
+                            {
+                                qbds.applyFilter(_fieldFilterValueObject);
+                            }
+                            else
+                            {
+                                qbds.applyFilter(new FieldFilterValue(filterBinding, SysQueryRangeUtil::literalFilterValue(_filterValue)));
+                            }
+                        }
+                        // Clearing the order by instances and adding them back will currently throw an exception for union type queries.
+                        // Deliverable 3738022 will address this.
+                        Query query = masterDS.queryRun().query();
+                        if(!query.isUnionType()) 
+                        {
+                            // Clear all existing order by instances so that we're only sorted by the column that corresponds to the context of the data
+                            // the user is entering. Note that sortClear isn't called as we don't want to affect group by.
+                            query.clearOrderBy();                       
+                            qbds.applyOrderBy(filterBinding, SortOrder::Ascending);
+                        }
+                    }
+
+                    masterDS.research(false);
+
+                    SysTableLookupBase::moveControlForContextualDataEntry(_formRun, selectModeSource, _formRun.selectModeAlternativeControl(), isMappedToAlternativeField);
+                }
+                else
+                {
+                    Args args = _formRun.args();
+                    if(targetAsReferenceGroupControl)
+                    {
+                        // In it is a referencegroup control, leverage the kernel's initial positioning code for referencegroups.
+                        FormAutoLookupFactory::initializeArgsForPositioning(args, targetAsReferenceGroupControl);
+                    }
+                    else
+                    {
+                        // Else update the args directly for initial positioning.
+                        args.lookupTable(selectModeSource.fieldBinding().tableId());
+                        args.lookupField(selectModeSource.fieldBinding().fieldId());
+                        args.lookupValue(_filterValue);
+                    }
+
+                    masterDS.research(false);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>lookupTabChanged</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Applies a filter on the new tab page when it is started.
+    /// </summary>
+    /// <param name="_lookupControl">
+    ///    The control that contains the field value to look up.
+    /// </param>
+    /// <param name="_controlToFilter">
+    ///    The control on the lookup form that is bound to the field on which to filter the value.
+    /// </param>
+    /// <param name="_formDataSource">
+    ///    The <c>FormDataSource</c> value on the lookup form.
+    /// </param>
+    /// <param name="_recordToPositionTo">
+    /// Optional. The record to position to in the lookup form. This acts as a manual override, allowing
+    /// a record other than one mapping to the lookup control's current value. It also allows sorts
+    /// to be preserved on the lookup form since lookupRecord is used instead of lookupValue.
+    /// </param>
+    /// <remarks>
+    ///    This method should typically be called from the <c>tabChanged</c> method of the tab control on the
+    ///    form.
+    /// </remarks>
+    public static void lookupTabChanged(FormStringControl   _lookupControl,
+                                        FormStringControl   _controlToFilter,
+                                        FormDataSource      _formDataSource,
+                                        Common              _recordToPositionTo = null)
+    {
+        boolean filterLookup;
+        ;
+        filterLookup = AVASysTableLookup::filterLookupPreRun(_lookupControl,
+                                                          _controlToFilter,
+                                                          _formDataSource,
+                                                          null,
+                                                          _recordToPositionTo);
+
+        if(filterLookup)
+        {
+            AVASysTableLookup::filterLookupPostRun(filterLookup,
+                                                _lookupControl.text(),
+                                                _controlToFilter,
+                                                _formDataSource);
+        }
+        else
+        {
+            _formDataSource.executeQuery();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>newParameters</Name>
+				<Source><![CDATA[
+    static AVASysTableLookup newParameters(TableId tableId, FormControl callingControl, boolean useLookupValue = true, AmbiguousReferenceResolver _referenceResolver = null)
+    {
+        AVASysTableLookup  sysTableLookup = AVASysTableLookup::construct();
+        ;
+        sysTableLookup.parmTableId(tableId);
+        sysTableLookup.parmCallingControl(callingControl);
+        sysTableLookup.parmUseLookupValue(useLookupValue);
+        if (_referenceResolver)
+        {
+            sysTableLookup.referenceResolver = _referenceResolver;
+        }
+        else if (callingControl != null)
+        {
+            sysTableLookup.referenceResolver = FormControlAmbiguousReferenceResolver::useExistingOrCreate(callingControl);
+        }
+
+        return sysTableLookup;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

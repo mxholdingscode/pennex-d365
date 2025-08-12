@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAProdTableFormDataSourceCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of form datasource   ProdTable
+/// </summary>
+[ExtensionOf(formDataSourceStr(ProdTable, ProdTable))]
+final class AVAProdTableFormDataSourceCls_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>active</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Active method 
+    /// </summary>
+    /// <returns>int</returns>
+    public int active()
+    {
+        int             ret;
+        boolean         isQtyEnabled, isPctEnabled;
+        InventTable     inventTable;
+        FormDataSource  fds = this;
+        ProdTable       prodTable; 
+
+        ret = next active();
+
+        fds.reread();
+
+        prodTable =  fds.cursor();
+
+        fds.object(fieldNum(ProdTable, AVAOverproduction)).enabled((prodTable.ProdStatus == ProdStatus::StartedUp) ? true : false);
+
+        if (prodTable.AVAOverproduction == NoYes::Yes && prodTable.ProdStatus == ProdStatus::StartedUp)
+        {
+            fds.object(fieldNum(ProdTable, AVAOverProductionCalcMethod)).enabled(true);
+        
+            isQtyEnabled = fds.object(fieldNum(ProdTable, AVAQty)).enabled((prodTable.AVAOverProductionCalcMethod == AVAOverproductionLimitType::Quantity) ||   (prodTable.AVAOverProductionCalcMethod == AVAOverproductionLimitType::MaxOfQtyOrPct) ? true : false);
+
+            isPctEnabled = fds.object(fieldNum(ProdTable, AVAPercent)).enabled((prodTable.AVAOverProductionCalcMethod == AVAOverproductionLimitType::Percentage) ||   (prodTable.AVAOverProductionCalcMethod == AVAOverproductionLimitType::MaxOfQtyOrPct) ? true : false);
+
+            if (isQtyEnabled || isPctEnabled)
+            {
+                inventTable = prodTable.inventTable();
+
+                UnitOfMeasure unitOfMeasure = UnitOfMeasure::find(inventTable.inventTableModuleInvent().RecId);
+
+                if (unitOfMeasure)
+                {
+                    prodTable.AVAQty     = decRound(prodTable.AVAQty, unitOfMeasure.DecimalPrecision);
+                    prodTable.AVAPercent = decRound(prodTable.AVAPercent, unitOfMeasure.DecimalPrecision);
+                }
+            }
+        }
+        else
+        {
+            fds.object(fieldNum(ProdTable, AVAOverProductionCalcMethod)).enabled(false);
+            fds.object(fieldNum(ProdTable, AVAQty)).enabled(false);
+            fds.object(fieldNum(ProdTable, AVAPercent)).enabled(false);
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>write</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Write method 
+    /// </summary>
+    void write()
+    {
+        FormDataSource  fds = this;
+        ProdTable       prodTableOrig, prodTable;
+
+        prodTableOrig = fds.cursor();
+
+        prodTableOrig =  prodTableOrig.orig();
+
+        next write();
+
+        fds.reread();
+        prodTable = fds.cursor();
+
+        if (((prodTable.AVAQty
+            && prodTable.AVAQty != prodTableOrig.AVAQty) || (prodTable.AVAPercent
+            && prodTable.AVAPercent != prodTableOrig.AVAPercent) ||
+            (prodTable.AVAOverProductionCalcMethod != prodTableOrig.AVAOverProductionCalcMethod) ||
+            (prodTable.AVAOverproduction != prodTableOrig.AVAOverproduction))
+            && appl.ttsLevel() == 0)
+        {
+            prodTableChangeQtySched::newProdTable(prodTable).runOperation();
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

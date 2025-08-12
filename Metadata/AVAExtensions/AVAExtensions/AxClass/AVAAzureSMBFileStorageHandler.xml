@@ -1,0 +1,776 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAAzureSMBFileStorageHandler</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using Microsoft.WindowsAzure.Storage;
+using Microsoft.WindowsAzure.Storage.Blob;
+using Microsoft.WindowsAzure.Storage.File;
+using System.IO;
+
+/// <summary>
+/// This class helps with the file processing operations using Azure SMB File Storage
+/// </summary>
+/// <remarks>
+/// AzureSMBFileStorageHandler
+/// </remarks>
+class AVAAzureSMBFileStorageHandler
+{
+    UserIdStr               azureAccountName;
+    AVAAzureAccessKey       azureAccountKey;
+    Filename                azureFileShareName, azureDestFileShareName, azureErrorFileShareName;
+    CloudStorageAccount     storageAccount;
+    CloudFileClient         fileClient;
+    CloudFileShare          share, shareDest, shareErrorDest;
+    CloudFileDirectory      currentFileDir, currentFileDirDest, currentFileDirError;
+    System.Uri              uri;
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>parmAccountName</Name>
+				<Source><![CDATA[
+   // CloudBlobClient         fileClient;
+    //CloudBLobs
+
+    /// <summary>
+    /// Gets or sets the value of the parameter AccountName.
+    /// </summary>
+    /// <param name="_azureAccountName">
+    /// The new value of the parameter AccountName; optional.
+    /// </param>
+    /// <returns>
+    ///  The current value of parameter AccountName
+    /// </returns>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public UserIdStr parmAccountName(UserIdStr _azureAccountName = azureAccountName)
+    {
+        azureAccountName = _azureAccountName;
+        return azureAccountName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmAccountKey</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the value of the parameter AccountKey.
+    /// </summary>
+    /// <param name="_azureAccountKey">
+    /// The new value of the parameter AccountKey; optional.
+    /// </param>
+    /// <returns>
+    ///  The current value of parameter AccountKey
+    /// </returns>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public KeyValueLong parmAccountKey(AVAAzureAccessKey _azureAccountKey = azureAccountKey)
+    {
+        azureAccountKey = _azureAccountKey;
+        return azureAccountKey;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmFilePath</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the value of the parameter FileShareName.
+    /// </summary>
+    /// <param name="_azureFileShareName">
+    /// The new value of the parameter FileShareName; optional.
+    /// </param>
+    /// <returns>
+    ///  The current value of parameter FileShareName
+    /// </returns>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public System.Uri parmFilePath(System.Uri _uri = uri)
+    {
+        uri = _uri;
+        return uri;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmFileShareName</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the value of the parameter FileShareName.
+    /// </summary>
+    /// <param name="_azureFileShareName">
+    /// The new value of the parameter FileShareName; optional.
+    /// </param>
+    /// <returns>
+    ///  The current value of parameter FileShareName
+    /// </returns>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public FilePath parmFileShareName(FilePath _azureFileShareName = azureFileShareName)
+    {
+        azureFileShareName = _azureFileShareName;
+        return azureFileShareName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmDestinationFileShareName</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the value of the parameter FileShareName.
+    /// </summary>
+    /// <param name="_azureFileShareName">
+    /// The new value of the parameter FileShareName; optional.
+    /// </param>
+    /// <returns>
+    ///  The current value of parameter FileShareName
+    /// </returns>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public FilePath parmDestinationFileShareName(FilePath _azureDestFileShareName = azureDestFileShareName)
+    {
+        azureDestFileShareName = _azureDestFileShareName;
+        return azureDestFileShareName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmErrorFileShareName</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the value of the parameter FileShareName.
+    /// </summary>
+    /// <param name="_azureFileShareName">
+    /// The new value of the parameter FileShareName; optional.
+    /// </param>
+    /// <returns>
+    ///  The current value of parameter FileShareName
+    /// </returns>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public FilePath parmErrorFileShareName(FilePath _azureErrorFileShareName = azureErrorFileShareName)
+    {
+        azureErrorFileShareName = _azureErrorFileShareName;
+        return azureErrorFileShareName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>openConnection</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method helps to open the connection to azure file storage based on the credentials.
+    /// </summary>
+    /// <returns>
+    /// Boolean; true if connection is successful otherwise false
+    /// </returns>
+    /// <remarks>
+    /// Storage
+    /// </remarks>
+    public boolean openConnection()
+    {
+        boolean ret;
+        var storageCredentials = new Microsoft.WindowsAzure.Storage.Auth.StorageCredentials(azureAccountName, azureAccountKey);
+        
+        storageAccount  = new Microsoft.WindowsAzure.Storage.CloudStorageAccount(storageCredentials, true);
+        fileClient      = storageAccount.CreateCloudFileClient();
+
+        share           = fileClient.GetShareReference(azureFileShareName);
+
+        if (azureDestFileShareName != "" || azureErrorFileShareName != "")
+        {
+            if (azureDestFileShareName != "")
+            {
+                shareDest       = fileClient.GetShareReference(azureDestFileShareName);
+
+                if (share.Exists(null, null) && shareDest.Exists(null, null))
+                {
+                    ret = true;
+                }
+                else
+                {
+                    ret = false;
+                }
+            }
+
+            if (azureErrorFileShareName != "")
+            {
+                shareErrorDest   = fileClient.GetShareReference(azureErrorFileShareName);
+
+                if (share.Exists(null, null) && shareErrorDest.Exists(null, null))
+                {
+                    ret = true;
+                }
+                else
+                {
+                    ret = false;
+                }
+            }
+
+            if (ret)
+            {
+                return true;
+            }
+
+        }
+        else if (share.Exists(null, null))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>closeConnection</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method closes the connection to Azure file storage
+    /// </summary>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public void closeConnection()
+    {
+        storageAccount      = null;
+        share               = null;
+        shareDest           = null;
+        shareErrorDest      = null;
+        currentFileDir      = null;
+        currentFileDirDest  = null;
+        currentFileDirError = null;
+        fileClient          = null;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>resetToRootDirectory</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method resets the current directory path to root directory.
+    /// </summary>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public void resetToRootDirectory()
+    {
+        currentFileDir = share.GetRootDirectoryReference();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>resetToRootDirectoryDest</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method resets the current directory path to root directory.
+    /// </summary>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public void resetToRootDirectoryDest()
+    {
+        currentFileDirDest = shareDest.GetRootDirectoryReference();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>resetToRootErrorDirectoryDest</Name>
+				<Source><![CDATA[
+    public void resetToRootErrorDirectoryDest()
+    {
+        currentFileDirError = shareErrorDest.GetRootDirectoryReference();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setDirectory</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method sets the directory reference.
+    /// </summary>
+    /// <param name="_dirName">
+    /// The path of the file on azure.
+    /// </param>
+    /// <returns>
+    /// Boolean; true if directory reference is successful set otherwise false
+    /// </returns>
+    /// <remarks>
+    /// SIS_IHS Kyriba Azure Storage
+    /// </remarks>
+    public boolean setDirectory(FilePath    _dirName)
+    {
+        currentFileDir = currentFileDir.GetDirectoryReference(_dirName);
+
+        if (currentFileDir.Exists(null, null))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setDirectoryDest</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method sets the directory reference.
+    /// </summary>
+    /// <param name="_dirName">
+    /// The path of the file on azure.
+    /// </param>
+    /// <returns>
+    /// Boolean; true if directory reference is successful set otherwise false
+    /// </returns>
+    /// <remarks>
+    /// SIS_IHS Kyriba Azure Storage
+    /// </remarks>
+    public boolean setDirectoryDest(Filename    _dirName)
+    {
+        currentFileDirDest = currentFileDirDest.GetDirectoryReference(_dirName);
+
+        if (currentFileDirDest.Exists(null, null))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setDirectoryErrorDest</Name>
+				<Source><![CDATA[
+    public boolean setDirectoryErrorDest(Filename   _dirName)
+    {
+        currentFileDirError = currentFileDirError.GetDirectoryReference(_dirName);
+
+        if (currentFileDirError.Exists(null, null))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>downloadFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method downloads the file from azure file storage.
+    /// </summary>
+    /// <param name="_localFileName">
+    /// The complete name of the local file path where file is to be downloaded.
+    /// </param>
+    /// <param name="_remotefileName">
+    /// The name of the file on Azure storage server
+    /// </param>
+    /// <returns>
+    /// Boolean; true if file downloaded successfully else false
+    /// </returns>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public boolean downloadFile(Filename   _localFileName, Filename    _remotefileName)
+    {
+        if (!currentFileDir)
+            return false;
+
+        CloudFile file = currentFileDir.GetFileReference(_remotefileName);
+
+        if (file.Exists(null, null))
+        {
+            file.DownloadToFile(_localFileName, System.IO.FileMode::CreateNew, null, null, null);
+            file = null;
+            return true;
+        }
+
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>downloadText</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method downloads the text of file from azure file storage.
+    /// </summary>
+    /// <param name="_remotefileName">
+    /// Name of the file on Azure storage server
+    /// </param>
+    /// <returns>
+    /// String; Content of the file
+    /// </returns>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public str downloadText(Filename    _remotefileName)
+    {
+        CloudFile file = currentFileDir.GetFileReference(_remotefileName);
+        System.String   fileContentNet;
+        str             fileContent;
+
+        if (!currentFileDir)
+            return '';
+
+        if (file.Exists(null, null))
+        {
+            fileContentNet = file.DownloadText(null, null, null, null);
+            fileContent = fileContentNet;
+            file = null;
+        }
+
+        return fileContent;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>downloadStream</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method downloads the stream of file from azure file storage.
+    /// </summary>
+    /// <param name="_remotefileName">
+    /// Name of the file on Azure storage server
+    /// </param>
+    /// <returns>
+    /// String; Content of the file
+    /// </returns>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public System.IO.MemoryStream downloadStream(Filename    _remotefileName)
+    {
+        CloudFile               file = currentFileDir.GetFileReference(_remotefileName);
+        System.IO.MemoryStream  fileContent = new System.IO.MemoryStream();
+
+        if (file)
+        {
+            this.parmFilePath(file.Uri);
+        }
+
+        if (!currentFileDir)
+            return fileContent;
+
+        if (file.Exists(null, null))
+        {
+            file.DownloadToStream(fileContent, null, null, null);
+            file = null;
+        }
+
+        return fileContent;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>uploadFromStream</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method uploads the file to azure file storage.
+    /// </summary>
+    /// <param name="_textStream">
+    /// Data Stream of type System.IO.MemoryStream
+    /// </param>
+    /// <param name="_remotefileName">
+    /// The name of the file on Azure storage server
+    /// </param>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public void uploadFromStream(MemoryStream   _textStream, Filename   _remotefileName)
+    {
+        if (!currentFileDir)
+            return;
+
+        CloudFile file = currentFileDir.GetFileReference(_remotefileName);
+
+        file.UploadFromStream(_textStream, null, null, null);
+        file = null;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>uploadText</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method uploads the file to azure file storage.
+    /// </summary>
+    /// <param name="_text">
+    /// Raw text to upload
+    /// </param>
+    /// <param name="_remotefileName">
+    /// The name of the file on Azure storage server
+    /// </param>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public void uploadText(str   _text, Filename   _remotefileName)
+    {
+        if (!currentFileDir)
+            return;
+
+        CloudFile file = currentFileDir.GetFileReference(_remotefileName);
+
+        file.UploadText(_text, null, null, null, null);
+        file = null;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getFileList</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method gets the list of the files from azure file storage.
+    /// </summary>
+    /// <returns>
+    /// List; name of the files
+    /// </returns>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public List getFileList()
+    {
+        List    fileList = new List(Types::String);
+
+        if (!currentFileDir)
+            return fileList;
+
+        System.Collections.IEnumerable list = currentFileDir.ListFilesAndDirectories(null, null);
+        System.Collections.IEnumerator enum = list.GetEnumerator();
+
+        while (enum.MoveNext())
+        {
+            IListFileItem item = enum.Current;
+            if (item is CloudFile)
+            {
+                CloudFile file = item as CloudFile;
+                fileList.addEnd(file.Name);
+            }
+        }
+
+        return fileList;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>deleteFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method deletes file from azure file storage.
+    /// </summary>
+    /// <param name="_remotefileName">
+    /// Name of the file on Azure storage server
+    /// </param>
+    /// <returns>
+    /// Boolean; true if file deleted successfully else false
+    /// </returns>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    public boolean deleteFile(Filename  _remoteFileName)
+    {
+        System.Boolean  retValNet;
+        boolean         retVal;
+
+        if (!currentFileDir)
+            return false;
+
+        CloudFile file = currentFileDir.GetFileReference(_remotefileName);
+
+        retValNet   = file.DeleteIfExists(null, null, null);
+        retVal      = retValNet;
+        file        = null;
+
+        return retVal;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>moveFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method moves and deletes file from azure file storage.
+    /// </summary>
+    /// <param name="_remotefileName">
+    /// Name of the file on Azure storage server
+    /// </param>
+    /// <returns>
+    /// Boolean; true if file deleted successfully else false
+    /// </returns>
+    /// <remarks>
+    /// Azure Storage
+    /// </remarks>
+    /// <PENRemarks: Reasoning for decorating with 'Replaceable' attribute>
+    /// Bug 45441
+    /// Decorating with 'Replaceable' attribute will allow the extenders to wrap it using CoC, and the execution of the next can be skipped.
+    /// Here the code is essentially downloading the text content of the souce file and uploading it directly to the destination file.
+    /// It has several limitations and potential problems (e.g. Loss of file format, Corrupted content, Performance, Memory usage, Network usage, Concurrency etc.).
+    /// Instead, we can use the 'StartCopy' method in our extension to leverages server-side operation to copy the file directly within Azure Storage without the need to download and upload the entire file content.
+    /// </PENRemarks: Reasoning for decorating with 'Replaceable' attribute>
+    [Replaceable]
+    public boolean moveFile(Filename  _remoteFileName)
+    {
+        System.Boolean  retValNet;
+        boolean         retVal;
+
+        if (!currentFileDir)
+            return false;
+
+        CloudFile file = currentFileDir.GetFileReference(_remotefileName);
+        CloudFile destFile = currentFileDirDest.GetFileReference(_remoteFileName);
+
+        
+        destFile.UploadText(file.DownloadText(null, null, null, null), null, null, null, null);
+        destFile = null;
+
+        retValNet   = file.DeleteIfExists(null, null, null);
+        retVal      = retValNet;
+        file        = null;
+
+        return retVal;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>moveErrorFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Move error file 
+    /// </summary>
+    /// <param name = "_remoteFileName">_remoteFileName</param>
+    /// <returns>boolean</returns>
+    /// <PENRemarks: Reasoning for decorating with 'Replaceable' attribute>
+    /// Bug 45441
+    /// Decorating with 'Replaceable' attribute will allow the extenders to wrap it using CoC, and the execution of the next can be skipped.
+    /// Here the code is essentially downloading the text content of the souce file and uploading it directly to the destination file.
+    /// It has several limitations and potential problems (e.g. Loss of file format, Corrupted content, Performance, Memory usage, Network usage, Concurrency etc.).
+    /// Instead, we can use the 'StartCopy' method in our extension to leverages server-side operation to copy the file directly within Azure Storage without the need to download and upload the entire file content.
+    /// </PENRemarks: Reasoning for decorating with 'Replaceable' attribute>
+    [Replaceable]
+    public boolean moveErrorFile(Filename  _remoteFileName)
+    {
+        System.Boolean  retValNet;
+        boolean         retVal;
+
+        if (!currentFileDir)
+            return false;
+
+        CloudFile file = currentFileDir.GetFileReference(_remotefileName);
+        CloudFile destFile = currentFileDirError.GetFileReference(_remoteFileName);
+
+        
+        destFile.UploadText(file.DownloadText(null, null, null, null), null, null, null, null);
+        destFile = null;
+
+        retValNet   = file.DeleteIfExists(null, null, null);
+        retVal      = retValNet;
+        file        = null;
+
+        return retVal;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>generateMemoryStream</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Converts a string line container to memory stream
+    /// </summary>
+    /// <param name = "_conLine">Container of string lines</param>
+    /// <returns>Memory stream of all lines in the container</returns>
+    public static System.IO.MemoryStream generateMemoryStream(container _conLine)
+    {
+        System.IO.MemoryStream      stream = new System.IO.MemoryStream();
+        System.IO.StreamWriter      writer = new System.IO.StreamWriter(stream);
+        int                         cnt = conLen(_conLine);
+
+        for (cnt=1; cnt <= conlen(_conLine); cnt++)
+        {
+            writer.WriteLine(conPeek(_conLine, cnt));
+        }
+
+        writer.Flush();
+        stream.Position = 0;
+
+        return stream;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>fileCheckForCSV</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks whether the uploaded file is .csv format
+    /// </summary>
+    /// <param name = "_fileName">Filename</param>
+    /// <returns>Returns true if it is .csv, else false.</returns>
+    public static boolean fileCheckForCSV(Filename _fileName)
+    {
+        #file
+        if (conpeek(fileNameSplit(_fileName),3) == #csv)
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>fileCheckForXML</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks whether the uploaded file is .xml format
+    /// </summary>
+    /// <param name = "_fileName">Filename</param>
+    /// <returns>Returns true if it is .xml, else false.</returns>
+    public static boolean fileCheckForXML(Filename _fileName)
+    {
+        #file
+        if (conpeek(fileNameSplit(_fileName),3) == #xml)
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

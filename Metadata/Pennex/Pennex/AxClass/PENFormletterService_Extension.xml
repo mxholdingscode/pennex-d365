@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENFormletterService_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// COC of class <c> FormletterService. </c>
+/// Purpose 1: Wrapping the logic in printJournal method to handle Pennex specific printing requirements as per enhancement 44987
+/// </summary>
+/// <remarks>
+/// N Developed by PwC_AP for Enhancement 44987: Commodity Pricing Downstream Extension dated 03/06/2024
+/// </remarks>
+[ExtensionOf(classStr(FormletterService))]
+final class PENFormletterService_Extension
+{
+    internal boolean printFormLetter_PEN;
+    internal boolean usePrintManagement_PEN;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>printJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Prints the reports for the created journals.
+    /// COC of method <c> printJournal() </c>
+    /// </summary>
+    /// <remarks>
+    /// N Developed by PwC_AP for Enhancement 44987: Commodity Pricing Downstream Extension dated 03/06/2024
+    /// </remarks>
+    protected void printJournal()
+    {
+        boolean                 origParmPrintFormletter;
+        boolean                 origParmUsePrintManagement;
+
+        boolean                 origPrintFormletter;
+        boolean                 origUsePrintManagement;
+
+        //Considering Pennex specific printing parameters along with the standard printing parameters in the form letter
+        if (journalList.elements() > 0)
+        {
+            this.setPrintingParameters_PEN();
+
+            if(printFormLetter_PEN)
+            {
+                if (formLetterContract != null)
+                {
+                    origParmPrintFormletter     = formLetterContract.parmPrintFormletter();
+                    origParmUsePrintManagement  = formLetterContract.parmUsePrintManagement();
+
+                    formLetterContract.parmPrintFormletter(origParmPrintFormletter || printFormLetter_PEN);
+                    formLetterContract.parmUsePrintManagement(origParmUsePrintManagement || usePrintManagement_PEN);
+                }
+                else
+                {
+                    origPrintFormletter     = formLetter.printFormLetter();
+                    origUsePrintManagement  = formLetter.usePrintManagement();
+
+                    formLetter.printFormLetter(origPrintFormletter || printFormLetter_PEN);
+                    formLetter.usePrintManagement(origUsePrintManagement || usePrintManagement_PEN);
+                }
+            }
+        }
+
+        next printJournal();
+
+        //Resetting back the original printing parameters for the next journal
+        if(printFormLetter_PEN)
+        {
+            if (formLetterContract != null)
+            {
+                formLetterContract.parmPrintFormletter(origParmPrintFormletter);
+                formLetterContract.parmUsePrintManagement(origParmUsePrintManagement);
+            }
+            else
+            {
+                formLetter.printFormLetter(origPrintFormletter);
+                formLetter.usePrintManagement(origUsePrintManagement);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setPrintingParameters_PEN</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Set the Pennex printing parameters based on the Pennex specific printing requirements.
+    /// </summary>
+    /// <remarks>
+    /// N Developed by PwC_AP for Enhancement 44987: Commodity Pricing Downstream Extension dated 03/06/2024
+    /// </remarks>
+    internal void setPrintingParameters_PEN()
+    {
+        this.printFormLetter_PEN    = false;
+        this.usePrintManagement_PEN = false;
+
+        if(this.parmFormletterType() == FormletterType::Sales && this.parmDocumentStatus() == DocumentStatus::Confirmation)
+        {
+            boolean isSendingSalesOrderConfirmationRequired_PEN = this.isSendingSalesOrderConfirmationRequired_PEN();
+            this.printFormLetter_PEN    = isSendingSalesOrderConfirmationRequired_PEN;
+            this.usePrintManagement_PEN = isSendingSalesOrderConfirmationRequired_PEN;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isSendingSalesOrderConfirmationRequired_PEN</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Determines whether sales order confirmation document should be printed after posting as per Pennex specific printing requirements.
+    /// </summary>
+    /// <remarks>
+    /// N Developed by PwC_AP for Enhancement 44987: Commodity Pricing Downstream Extension dated 03/06/2024
+    /// </remarks>
+    /// <returns>True if the sales order confirmation document should be printed after posting as per Pennex specific printing requirements, otherwise false.
+    /// </returns>
+    internal boolean isSendingSalesOrderConfirmationRequired_PEN()
+    {
+        boolean ret = false;
+
+        if(formletterParmTable.TableId == tableNum(SalesParmTable))
+        {
+            SalesParmTable  salesParmTablePEN   = formletterParmTable as SalesParmTable;
+            SalesTable      salesTableCheckPEN  = salesParmTablePEN.salesTable();
+            if(salesTableCheckPEN)
+            {
+                boolean         isCPESO         = (select count(RecId) from salesLine
+                                                where salesLine.SalesId == salesTableCheckPEN.SalesId
+                                                && salesLine.AVACommodityPricing == NoYes::No).RecId == 0;
+
+                ret = salesTableCheckPEN.PENSendSOConfirmation && isCPESO;
+            }
+        }
+        
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,653 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENMESEPICSProdOrderJournalCreationBatchProcessing</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Service class to process production order start, journal creation and posting for Picklist, route Card, RAF and End RAF.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 44627: EPICS Integration dated 16/05/2024
+/// </remarks>
+public class PENMESEPICSProdOrderJournalCreationBatchProcessing extends SysOperationServiceBase
+{
+    //RecId  inboundRec;
+
+    #define.newLine('\n')
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>processJourCreation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Processes the journal creation and posting for Picklist, Route card and End RAF.
+    /// </summary>
+    public void processJourCreation()
+    {
+        System.Exception systemException;
+        Microsoft.Dynamics.Ax.Xpp.InfoException infoEx;
+        Microsoft.Dynamics.Ax.Xpp.DuplicateKeyException duplicateEx;
+        Microsoft.Dynamics.Ax.Xpp.ErrorException errorEx;
+        Microsoft.Dynamics.Ax.Xpp.DeadlockException deadLockEx;
+        Microsoft.Dynamics.Ax.Xpp.UpdateConflictException updateConflictEx;
+        Microsoft.Dynamics.Ax.Xpp.WarningException warningEx;
+
+        PENMESEPICSIntegrationInbound integrationInbound;
+
+        // Process staging records to start production order, create picklist, route card, RAF and End RAF journals.
+        while select integrationInbound
+            order by integrationInbound.ProdId
+            where integrationInbound.SysMessageState == SysMessageState::Queued
+            && integrationInbound.ProdId != strMin()
+        {
+            changecompany (integrationInbound.DataAreaId)
+            {
+                try
+                {
+                    PENMESEPICSIntegrationHelper helper = new PENMESEPICSIntegrationHelper();
+
+                    ProdStatus prodStatus = ProdTable::find(integrationInbound.ProdId).ProdStatus;
+
+                    // Validates the parameter and staging table records
+                    boolean validParams = helper.validateStagingRecords(integrationInbound);
+
+                    if (validParams)
+                    {
+                        switch(integrationInbound.ProdOrderOperation)
+                        {
+                            case PENProdOrderOperation::PickList:
+                                if (prodStatus == ProdStatus::StartedUp || prodStatus == ProdStatus::ReportedFinished) // N Developed by Deepika for Bug 51015: Route card journal cannot be created for production order as the status of the production order is Reported as finished dated 13/08/2024
+                                {
+                                    ttsbegin;
+                                    ProdJournalTable  prodJourTable = helper.createPickListJournals(integrationInbound);
+                                    this.updateProcessedMsg(strFmt("@PEN:PicklistPost", prodJourTable.JournalId, integrationInbound.ProdId), integrationInbound);
+                                    ttscommit;
+                                }
+                                else
+                                {
+                                    // N Developed by Deepika for Task 45711 dated 11/06/2024
+                                    this.updateErrorMsg(strFmt("@PEN:PicklistCreate", integrationInbound.ProdId, prodStatus), integrationInbound);
+                                }
+                                break;
+
+                            case PENProdOrderOperation::RouteCard:
+                                if (prodStatus == ProdStatus::StartedUp || prodStatus == ProdStatus::ReportedFinished) // N Developed by Deepika for Bug 51015: Route card journal cannot be created for production order as the status of the production order is Reported as finished dated 13/08/2024
+                                {
+                                    ttsbegin;
+                                    ProdJournalTable  prodJourTable = helper.createRouteCardJournals(integrationInbound);
+                                    this.updateProcessedMsg(strFmt("@PEN:RouteCardPost", prodJourTable.JournalId, integrationInbound.ProdId), integrationInbound);
+                                    ttscommit;
+                                }
+                                else
+                                {
+                                    // N Developed by Deepika for Task 45711 dated 11/06/2024
+                                    this.updateErrorMsg(strFmt("@PEN:RouteCardJourCreate", integrationInbound.ProdId, prodStatus), integrationInbound);
+                                }
+                                break;
+
+                            case PENProdOrderOperation::UpdateRAF:
+                                if (prodStatus == ProdStatus::StartedUp)
+                                {
+                                    ttsbegin;
+                                    RecId pickList, routeCard, raf;
+                                    // Checks if there are any pending picklist, route card and RAF journals to be posted for the production order
+                                    [pickList, routeCard, raf] = helper.checkIfPickListRouteCardRAFJournalsArePosted(integrationInbound);
+                                    
+                                    if (!pickList && !routeCard && !raf)
+                                    {
+                                        // NS Developed by Deepika for Task 45711 dated 11/06/2024
+                                        str processedMessage;
+                                        boolean batchReset;
+
+                                        if (integrationInbound.BatchNum) // N Developed by Deepika for Bug 46025: RAF end is failing in integration when end flag is checked
+                                        {
+                                            batchReset = helper.resetBatchDisposition(integrationInbound);
+                                        
+                                            if (batchReset)
+                                            {
+                                                processedMessage = processedMessage + strFmt("@PEN:BatchDisposition", integrationInbound.BatchNum) + #newLine;
+                                            }
+                                            else
+                                            {
+                                                processedMessage = processedMessage + strFmt("@PEN:BatchAvailDisposition", integrationInbound.BatchNum) + #newLine;
+                                            }
+                                        }
+                                        // NE Developed by Deepika for Task 45711 dated 11/06/2024
+
+                                        ProdJournalTable  prodJourTable = helper.createEndRAFJournal(integrationInbound);
+                                        if (prodJourTable)
+                                        {
+                                            processedMessage = processedMessage + strFmt("@PEN:EndRAFPost", prodJourTable.JournalId, integrationInbound.ProdId) + #newLine;
+                                        }
+                                        else
+                                        {
+                                            processedMessage = processedMessage + strFmt("@PEN:EndRAFJournalNotPosted", integrationInbound.ProdId) + #newLine;
+                                        }
+
+                                        if (processedMessage)
+                                        {
+                                            this.updateProcessedMsg(processedMessage, integrationInbound);
+                                        }
+                                    }
+                                    else 
+                                    {
+                                        str errorMesage;
+                                        if (pickList)
+                                        {
+                                            errorMesage = errorMesage + strFmt("@PEN:PickListJournalCount", pickList) + #newLine;
+                                        }
+                                        if (routeCard)
+                                        {
+                                            errorMesage = errorMesage + strFmt("@PEN:RouteCardJournalCount", routeCard) + #newLine;
+                                        }
+                                        if (raf)
+                                        {
+                                            errorMesage = errorMesage + strFmt("@PEN:RAFJournalCount", raf) + #newLine;
+                                        }
+
+                                        if (errorMesage)
+                                        {
+                                            this.updateErrorMsg(errorMesage, integrationInbound);
+                                        }
+                                    }
+                                    ttscommit;
+                                }
+                                // NS Developed by Deepika for Task 45711 dated 11/06/2024
+                                else if (prodStatus == ProdStatus::ReportedFinished)
+                                {
+                                    ttsbegin;
+                                    // NS Developed by Deepika for Bug 46025: RAF end is failing in integration when end flag is checked
+                                    if (!integrationInbound.BatchNum && !integrationInbound.EndRAF)
+                                    {
+                                        throw error ("@PEN:NothingToProcess");
+                                    }
+                                    // NE Developed by Deepika for Bug 46025: RAF end is failing in integration when end flag is checked
+
+                                    str processedMessage;
+                                    boolean batchReset;
+
+                                    if (integrationInbound.BatchNum) // N Developed by Deepika for Bug 46025: RAF end is failing in integration when end flag is checked
+                                    {
+                                        batchReset = helper.resetBatchDisposition(integrationInbound);
+                                    
+                                        if (batchReset)
+                                        {
+                                            processedMessage = processedMessage + strFmt("@PEN:BatchDisposition", integrationInbound.BatchNum) + #newLine;
+                                        }
+                                        else
+                                        {
+                                            processedMessage = processedMessage + strFmt("@PEN:BatchAvailDisposition", integrationInbound.BatchNum) + #newLine;
+                                        }
+                                    }
+
+                                    if (integrationInbound.EndRAF) // N Developed by Deepika for Bug 51629 dated 05/09/2024
+                                    {
+                                        processedMessage = processedMessage + strFmt("@PEN:ProdOrderRAF", integrationInbound.ProdId, prodStatus) + #newLine;
+                                    }
+                                    if (processedMessage)
+                                    {
+                                        this.updateProcessedMsg(processedMessage, integrationInbound);
+                                    }
+                                    ttscommit;
+                                }
+                                // NE Developed by Deepika for Task 45711 dated 11/06/2024
+                                break;
+                        }
+                    }
+                    if (validParams && integrationInbound.ReadyToProcess == NoYes::Yes)
+                    {
+                        switch(integrationInbound.ProdOrderOperation)
+                        {
+                            case PENProdOrderOperation::StartPO:
+                                if (prodStatus == ProdStatus::Released)
+                                {
+                                    ttsbegin;
+                                    helper.startProductionOrder(integrationInbound);
+                                    this.updateProcessedMsg(strFmt("@PEN:ProdOrdSuccess", integrationInbound.ProdId), integrationInbound);
+                                    ttscommit;
+                                }
+                                else if (prodStatus == ProdStatus::StartedUp)
+                                {
+                                    this.updateProcessedMsg(strFmt("@PEN:ProdOrdStarted", integrationInbound.ProdId), integrationInbound);
+                                }
+                                break;
+
+                            case PENProdOrderOperation::RAF:
+                                if (prodStatus == ProdStatus::StartedUp)
+                                {
+                                    ttsbegin;
+                                    ProdJournalId  journalId = helper.createRAFJournals(integrationInbound);
+                                    this.updateProcessedMsg(strFmt("@PEN:RAFPostSuccess", journalId, integrationInbound.ProdId), integrationInbound);
+                                    ttscommit;
+                                }
+                                else
+                                {
+                                    // N Developed by Deepika for Task 45711 dated 11/06/2024
+                                    this.updateErrorMsg(strFmt("@PEN:RAFJourCreate", integrationInbound.ProdId, prodStatus), integrationInbound);
+                                }
+                                break;
+                        }
+                    }
+                }
+                catch (warningEx)
+                {
+                    str errorMsg = warningEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+                    
+                    continue;
+                }
+                catch (errorEx)
+                {
+                    str errorMsg = errorEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+                    
+                    continue;
+                }
+                catch (infoEx)
+                {
+                    str errorMsg = infoEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+
+                    continue;
+                }
+                catch (updateConflictEx)
+                {
+                    str errorMsg = updateConflictEx.Message;
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+                    
+                    continue;
+                }
+                catch (duplicateEx)
+                {
+                    str errorMsg = duplicateEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+                    
+                    continue;
+                }
+                catch (deadLockEx)
+                {
+                    str errorMsg = deadLockEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+                    
+                    continue;
+                }
+                catch (systemException)
+                {
+                    str errorMsg = systemException.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+
+                    continue;
+                }
+            }
+        }  
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>errorMessage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for inbound staging record
+    /// </summary>
+    /// <param name = "_inboundRec">inbound staging record</param>
+    /// <returns>inbound staging record</returns>
+    //public RecId parmInboundRec(RecId _inboundRec = inboundRec)
+    //{
+    //    inboundRec = _inboundRec;
+    //    return inboundRec;
+    //}
+
+    /// <summary>
+    /// Reprocesses the start production order, journal creation and posting for Picklist, Route card, RAF and End RAF.
+    /// </summary>
+    /*public void reProcessJourCreation()
+    {
+        System.Exception systemException;
+        Microsoft.Dynamics.Ax.Xpp.InfoException infoEx;
+        Microsoft.Dynamics.Ax.Xpp.DuplicateKeyException duplicateEx;
+        Microsoft.Dynamics.Ax.Xpp.ErrorException errorEx;
+        Microsoft.Dynamics.Ax.Xpp.DeadlockException deadLockEx;
+        Microsoft.Dynamics.Ax.Xpp.UpdateConflictException updateConflictEx;
+        Microsoft.Dynamics.Ax.Xpp.WarningException warningEx;
+
+        PENMESEPICSIntegrationInbound integrationInbound;
+
+        // Process staging records to start production order create, create picklist, RAF, Route and end RAF journals.
+        // To do - write select statement instead of while select
+        while select integrationInbound
+            order by integrationInbound.ProdId
+            where integrationInbound.SysMessageState == SysMessageState::Queued
+            && integrationInbound.RecId == this.parmInboundRec()
+        {
+            changecompany (integrationInbound.DataAreaId)
+            {
+                try
+                {
+                    PENMESEPICSIntegrationHelper helper = new PENMESEPICSIntegrationHelper();
+
+                    // Validates the parameter and staging table records
+                    boolean validParams = helper.validateStagingRecords(integrationInbound);
+
+                    if (validParams)
+                    {
+                        switch(integrationInbound.ProdOrderOperation)
+                        {
+                            case PENProdOrderOperation::StartPO:
+                                if (ProdTable::find(integrationInbound.ProdId).ProdStatus == ProdStatus::Released)
+                                {
+                                    ttsbegin;
+                                    helper.startProductionOrder(integrationInbound);
+                                    this.updateProcessedMsg(strFmt("@PEN:ProdOrdSuccess", integrationInbound.ProdId), integrationInbound);
+                                    ttscommit;
+                                }
+                                else if (ProdTable::find(integrationInbound.ProdId).ProdStatus == ProdStatus::StartedUp)
+                                {
+                                    this.updateProcessedMsg(strFmt("@PEN:ProdOrdStarted", integrationInbound.ProdId), integrationInbound);
+                                }
+                                break;
+
+                            case PENProdOrderOperation::PickList:
+                                if (ProdTable::find(integrationInbound.ProdId).ProdStatus == ProdStatus::StartedUp)
+                                {
+                                    ttsbegin;
+                                    ProdJournalTable  prodJourTable = helper.createPickListJournals(integrationInbound);
+                                    this.updateProcessedMsg(strFmt("@PEN:PicklistPost", prodJourTable.JournalId, integrationInbound.ProdId), integrationInbound);
+                                    ttscommit;
+                                }
+                                break;
+
+                            case PENProdOrderOperation::RouteCard:
+                                if (ProdTable::find(integrationInbound.ProdId).ProdStatus == ProdStatus::StartedUp)
+                                {
+                                    ttsbegin;
+                                    ProdJournalTable  prodJourTable = helper.createRouteCardJournals(integrationInbound);
+                                    this.updateProcessedMsg(strFmt("@PEN:RouteCardPost", prodJourTable.JournalId, integrationInbound.ProdId), integrationInbound);
+                                    ttscommit;
+                                }
+                                break;
+                        }
+                    }
+                }
+                catch (warningEx)
+                {
+                    str errorMsg = warningEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+                    
+                    continue;
+                }
+                catch (errorEx)
+                {
+                    str errorMsg = errorEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+                    
+                    continue;
+                }
+                catch (infoEx)
+                {
+                    str errorMsg = infoEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+
+                    continue;
+                }
+                catch (updateConflictEx)
+                {
+                    str errorMsg = updateConflictEx.Message;
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+                    
+                    continue;
+                }
+                catch (duplicateEx)
+                {
+                    str errorMsg = duplicateEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+                    
+                    continue;
+                }
+                catch (deadLockEx)
+                {
+                    str errorMsg = deadLockEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+                    
+                    continue;
+                }
+                catch (systemException)
+                {
+                    str errorMsg = systemException.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, integrationInbound);
+
+                    continue;
+                }
+            }
+        }
+    }*/
+
+    /// <summary>
+    /// Concatinating the error info log messages.
+    /// </summary>
+    /// <returns> returns the error message </returns>
+    public str errorMessage()
+    {
+        SysInfoLogEnumerator    infoLogEnum;
+        SysInfologMessageStruct infoMessageStruct;
+        str                     integrationMessage;
+
+        infoLogEnum = SysInfoLogEnumerator::newData(infolog.infologData());
+
+        while(infoLogEnum.moveNext())
+        {
+            infoMessageStruct = SysInfologMessageStruct::construct(infoLogEnum.currentMessage());
+            integrationMessage = integrationMessage + infoMessageStruct.message() + #newLine;
+        }
+
+        return integrationMessage;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateProcessedMsg</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Update the proceesed message on record once it processed
+    /// </summary>
+    /// <param name = "_message"> _message </param>
+    /// <param name = "_integrationInbound"> PENMESEPICSIntegrationInbound </param>
+    public void updateProcessedMsg(str _message, PENMESEPICSIntegrationInbound _integrationInbound)
+    {
+        PENMESEPICSIntegrationInbound	integrationInboundUpd, moIntegrationInbound;
+
+        integrationInboundUpd = _integrationInbound;
+
+        switch (_integrationInbound.ProdOrderOperation)
+        {
+            case PENProdOrderOperation::StartPO:
+                ttsbegin;
+                select firstonly forupdate moIntegrationInbound
+                    where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+                    && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::StartPO
+                    && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+                if (moIntegrationInbound)
+                {
+                    moIntegrationInbound.InfologMessage = _message;
+                    moIntegrationInbound.SysMessageState = SysMessageState::Processed;
+                    moIntegrationInbound.update();
+                }
+                ttscommit;
+                break;
+
+            case PENProdOrderOperation::PickList:
+                ttsbegin;
+                select firstonly forupdate moIntegrationInbound
+                    where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+                    && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::PickList
+                    && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+                if (moIntegrationInbound)
+                {
+                    moIntegrationInbound.InfologMessage = _message;
+                    moIntegrationInbound.SysMessageState = SysMessageState::Processed;
+                    moIntegrationInbound.update();
+                }
+                ttscommit;
+                break;
+
+            case PENProdOrderOperation::RouteCard:
+                ttsbegin;
+                select firstonly forupdate moIntegrationInbound
+                    where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+                    && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::RouteCard
+                    && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+                if (moIntegrationInbound)
+                {
+                    moIntegrationInbound.InfologMessage = _message;
+                    moIntegrationInbound.SysMessageState = SysMessageState::Processed;
+                    moIntegrationInbound.update();
+                }
+                ttscommit;
+                break;
+
+            case PENProdOrderOperation::RAF:
+                ttsbegin;
+                select firstonly forupdate moIntegrationInbound
+                    where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+                    && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::RAF
+                    && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+                if (moIntegrationInbound)
+                {
+                    moIntegrationInbound.InfologMessage = _message;
+                    moIntegrationInbound.SysMessageState = SysMessageState::Processed;
+                    moIntegrationInbound.update();
+                }
+                ttscommit;
+                break;
+
+            case PENProdOrderOperation::UpdateRAF:
+                ttsbegin;
+                select firstonly forupdate moIntegrationInbound
+                    where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+                    && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::UpdateRAF
+                    && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+                if (moIntegrationInbound)
+                {
+                    moIntegrationInbound.InfologMessage = _message;
+                    moIntegrationInbound.SysMessageState = SysMessageState::Processed;
+                    moIntegrationInbound.update();
+                }
+                ttscommit;
+                break;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateErrorMsg</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Update the error message for the failed records
+    /// </summary>
+    /// <param name = "_message"> message string </param>
+    /// <param name = "_integrationInbound"> PENMESEPICSIntegrationInbound </param>
+    public void updateErrorMsg(str _message, PENMESEPICSIntegrationInbound	_integrationInbound)
+    {
+        PENMESEPICSIntegrationInbound	integrationInboundUpd, moIntegrationInbound;
+
+        integrationInboundUpd = _integrationInbound;
+        
+        switch (_integrationInbound.ProdOrderOperation)
+        {
+            case PENProdOrderOperation::StartPO:
+                ttsbegin;
+                select firstonly forupdate moIntegrationInbound
+                    where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+                    && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::StartPO
+                    && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+                if (moIntegrationInbound)
+                {
+                    moIntegrationInbound.InfologMessage = _message;
+                    moIntegrationInbound.SysMessageState = SysMessageState::Failed;
+                    moIntegrationInbound.update();
+                }
+                ttscommit;
+                break;
+
+            case PENProdOrderOperation::PickList:
+                ttsbegin;
+                select firstonly forupdate moIntegrationInbound
+                    where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+                    && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::PickList
+                    && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+                if (moIntegrationInbound)
+                {
+                    moIntegrationInbound.InfologMessage = _message;
+                    moIntegrationInbound.SysMessageState = SysMessageState::Failed;
+                    moIntegrationInbound.update();
+                }
+                ttscommit;
+                break;
+
+            case PENProdOrderOperation::RouteCard:
+                ttsbegin;
+
+                select firstonly forupdate moIntegrationInbound
+                    where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+                    && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::RouteCard
+                    && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+                if (moIntegrationInbound)
+                {
+                    moIntegrationInbound.InfologMessage = _message;
+                    moIntegrationInbound.SysMessageState = SysMessageState::Failed;
+                    moIntegrationInbound.update();
+                }
+                ttscommit;
+                break;
+
+            case PENProdOrderOperation::RAF:
+                ttsbegin;
+                select firstonly forupdate moIntegrationInbound
+                    where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+                    && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::RAF
+                    && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+                if (moIntegrationInbound)
+                {
+                    moIntegrationInbound.InfologMessage = _message;
+                    moIntegrationInbound.SysMessageState = SysMessageState::Failed;
+                    moIntegrationInbound.update();
+                }
+                ttscommit;
+                break;
+
+            case PENProdOrderOperation::UpdateRAF:
+                ttsbegin;
+                select firstonly forupdate moIntegrationInbound
+                    where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+                    && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::UpdateRAF
+                    && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+                if (moIntegrationInbound)
+                {
+                    moIntegrationInbound.InfologMessage = _message;
+                    moIntegrationInbound.SysMessageState = SysMessageState::Failed;
+                    moIntegrationInbound.update();
+                }
+                ttscommit;
+                break;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

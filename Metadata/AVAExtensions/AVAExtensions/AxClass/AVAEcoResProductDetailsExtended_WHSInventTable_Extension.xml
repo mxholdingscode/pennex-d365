@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAEcoResProductDetailsExtended_WHSInventTable_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of formd ata source  WHSInventTable
+/// </summary>
+[ExtensionOf(formDataSourceStr(EcoResProductDetailsExtended, WHSInventTable))]
+final class AVAEcoResProductDetailsExtended_WHSInventTable_Extension
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>write</Name>
+				<Source><![CDATA[
+    // Populate group code initially
+    public void write()
+    {
+        WHSInventTable inventTableLoc,inventTableOrig;
+        #OCCRetryCount
+        #define.Update('Update')
+
+        inventTableLoc = this.cursor();
+
+        select firstonly inventTableOrig
+            where inventTableOrig.ItemId == inventTableLoc.ItemId;
+
+        next write();
+
+        try
+        {
+            ttsbegin;
+            if (BusinessEventsConfigurationReader::isBusinessEventEnabled(classStr(AVAItemBusinessEvent)))
+            {
+                if (inventTableLoc.RecVersion != inventTableOrig.RecVersion)
+                {
+                    AVAWhsItemBusinessEventHelper::callBusinessEvents(inventTableLoc.ItemId, #Update);
+                }
+            }
+            ttscommit;
+        }
+        catch (Exception::Deadlock)
+        {
+            if (xSession::currentRetryCount() >= #RetryNum)
+            {
+                throw Exception::Deadlock;
+            }
+            else
+            {
+                retry;
+            }
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch (Exception::DuplicateKeyException)
+        {
+            error("@AVAExtensions:ADuplicateKepErrorFound");
+            ttsabort;
+        }
+        catch (Exception::Error)
+        {
+            ttsabort;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

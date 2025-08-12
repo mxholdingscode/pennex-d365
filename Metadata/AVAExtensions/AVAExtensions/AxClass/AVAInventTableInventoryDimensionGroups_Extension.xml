@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAInventTableInventoryDimensionGroups_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extnesion of class  InventTableInventoryDimensionGroups
+/// </summary>
+[ExtensionOf(classStr(InventTableInventoryDimensionGroups))]
+final class AVAInventTableInventoryDimensionGroups_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setNewDimensionGroupsForItem</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Assigns the product, storage, and tracking dimension groups to an item.
+    /// </summary>
+    protected void setNewDimensionGroupsForItem()
+    {
+        #OCCRetryCount
+        #define.Update('Update')
+        EcoResTrackingDimensionGroupItem ecoResTrackingDimensionGroupItem = EcoResTrackingDimensionGroupItem::findByItem(this.itemDataAreaId, this.itemId, true);
+
+        next setNewDimensionGroupsForItem();
+
+        try
+        {
+            ttsbegin;
+            if (BusinessEventsConfigurationReader::isBusinessEventEnabled(classStr(AVAItemBusinessEvent)))
+            {
+                EcoResTrackingDimensionGroupItem ecoResTrackingDimensionGroupItemLoc = EcoResTrackingDimensionGroupItem::findByItem(this.itemDataAreaId, this.itemId, true);
+
+                if (ecoResTrackingDimensionGroupItemLoc.RecVersion != ecoResTrackingDimensionGroupItem.RecVersion)
+                {
+                    AVAWhsItemBusinessEventHelper::callBusinessEvents(ecoResTrackingDimensionGroupItem.ItemId, #Update);
+                } 
+            }
+            ttscommit;
+        }
+        catch (Exception::Deadlock)
+        {
+            if (xSession::currentRetryCount() >= #RetryNum)
+            {
+                throw Exception::Deadlock;
+            }
+            else
+            {
+                retry;
+            }
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch (Exception::DuplicateKeyException)
+        {
+            error("@AVAExtensions:ADuplicateKepErrorFound");
+            ttsabort;
+        }
+        catch (Exception::Error)
+        {
+            ttsabort;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

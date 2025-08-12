@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENInterCompanyProductReceiptLogCleanup</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>PENInterCompanyProductReceiptLogCleanup</c> class is used to run batch job for deleting intercompany product receipt logs.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Change Request 49164: Receive E01 intercompany item automatically in corresponding location to original E02 location dated 14/03/2025
+/// </remarks>
+public class PENInterCompanyProductReceiptLogCleanup extends SysOperationServiceBase
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>cleanupProductReceiptLog</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Deletes all records from intercompany product receipt log based on the retention period (in days)
+    /// </summary>
+    /// <param name = "_contract">contract</param>
+    public void cleanupProductReceiptLog(PENInterCompanyProductReceiptLogCleanupDataContract _contract)
+    {
+        PENInterCompanyProductReceiptLog    interCompanyProductReceiptLog;
+        int                                 cleanupDays     = _contract.parmCleanupDays();
+        CreatedDateTime                     transactionDate = DateTimeUtil::addDays(DateTimeUtil::utcNow(), -cleanupDays);
+
+        //skip methods to perform set based delete.
+        interCompanyProductReceiptLog.skipDataMethods(true);
+
+        delete_from interCompanyProductReceiptLog
+            where interCompanyProductReceiptLog.CreatedDateTime < transactionDate;
+
+        Info("@SYS9265");
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

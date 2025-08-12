@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENUpdateSOUnitPriceErrorHandler</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>PENUpdateSOUnitPriceErrorHandler</c> class has methods for parsing exception message.
+/// </summary>
+/// <remarks>
+/// N Developed by PwC_AP for Enhancement 44987: Commodity Pricing Downstream Extension dated 31/05/2024
+/// </remarks>
+public class PENUpdateSOUnitPriceErrorHandler
+{
+    static const public str EmptyString = '';
+    static private int      prevLastInfoLogLine;
+
+    str                     errorTxt;
+    RecId                   salesLineRecId;
+
+    #Define.NewLine('\n')
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>parmSalesLineRecId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the value of the parameter sales line recid.
+    /// </summary>
+    /// <param name="_salesLineRecId">
+    /// The new value of the parameter sales line recid; optional.
+    /// </param>
+    /// <returns>
+    /// The current value of parameter sales line recid
+    /// </returns>
+    /// <remarks>
+    /// sales line recid
+    /// </remarks>
+    public RefRecId parmSalesLineRecId(RefRecId _salesLineRecId = salesLineRecId)
+    {
+        salesLineRecId = _salesLineRecId;
+        return salesLineRecId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setCurrInfologLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Sets the current info line. This is a cached value used to know where to start reading error messages from the InfoLog.
+    /// </summary>
+    static public void setCurrInfologLine()
+    {
+        prevLastInfoLogLine = infologLine();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getCLRExceptionMessage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets CLR exception message. 
+    /// </summary>
+    /// <returns>The error message</returns>
+    static public str getCLRExceptionMessage()
+    {
+        System.Exception clrException = ClrInterop::getLastException();
+        if (clrException != null)
+        {
+            ApplicationUnhandledExceptionLogger::logCLRException(clrException);
+            System.Exception clrInnerException = clrException.get_InnerException();
+            if (clrInnerException != null)
+            {
+                return clrInnerException.ToString();
+            }
+
+            return clrException.ToString();
+        }
+
+        return PENUpdateSOUnitPriceErrorHandler::EmptyString;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getCurrExceptionMessage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the catch all exception message.
+    /// </summary>
+    /// <returns>The error message</returns>
+    static public str getCurrExceptionMessage()
+    {
+        str  exceptionMessage;
+
+        // Start from a line when exception line was saved to current (last) line.
+        SysInfologEnumerator enumerator = SysInfologEnumerator::newData(infolog.copy(prevLastInfoLogLine + 1, infologLine()));
+        while (enumerator.moveNext())
+        {
+            SysInfologMessageStruct msgStruct = new SysInfologMessageStruct(enumerator.currentMessage());
+            Exception exception = enumerator.currentException();
+            exceptionMessage += strFmt('%1: %2', exception, msgStruct.message());
+        }
+
+        return exceptionMessage;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>appendErr</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Append error text
+    /// </summary>
+    /// <param name="_errorTxt">_errorTxt</param>
+    public void appendErr(str _errorTxt)
+    {
+        errorTxt += _errorTxt + #NewLine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isError</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Return true or false based on the error
+    /// </summary>
+    /// <returns>true or false</returns>
+    public boolean isError()
+    {
+        return (errorTxt == '') ? false : true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>logText</Name>
+				<Source><![CDATA[
+    /// <summary>Returns infolog text</summary>
+    /// <param name="_conLog">The infolog data container.</param>
+    /// <returns>infolog text</returns>
+    public static SysInfoLogStr logText(InfologData _conLog)
+    {
+        SysInfoLogStr               logText;
+        System.Text.StringBuilder   logStr = new System.Text.StringBuilder();
+        Counter                     i;
+        int                         p;
+        SysInfologEnumerator        sysInfologEnumerator;
+        SysInfologMessageStruct     infoMessageStruct;
+
+        if (_conLog)
+        {
+            sysInfologEnumerator = SysInfologEnumerator::newData(_conLog);
+            while (sysInfologEnumerator.moveNext())
+            {
+                infoMessageStruct = SysInfologMessageStruct::construct(sysInfologEnumerator.currentMessage());
+
+                p = infoMessageStruct.prefixDepth();
+                for (i = 1; i <= p; i++)
+                {
+                    logStr.Append(infoMessageStruct.preFixTextElement(i) + '. ');
+                }
+                logStr.AppendLine(infoMessageStruct.message());
+            }
+            logText = logStr.ToString();
+        }
+        
+
+        return logText;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>write</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Writes the data into the log table
+    /// </summary>
+    public void write()
+    {
+        UserConnection              userConnection;
+        PENUpdateSOUnitPriceLog     log;
+
+        userConnection = new UserConnection();
+
+        try
+        {
+            userConnection.ttsbegin();
+
+            log.setConnection(userConnection);
+
+            log.clear();
+            log.initFromSalesLineRecID(salesLineRecId);
+            log.Error     = errorTxt;
+            if (errorTxt)
+            {
+                InfologData     infologData = infolog.infologData();
+                SysInfoLogStr   infologTxt = PENUpdateSOUnitPriceErrorHandler::logText(infologData);
+                infologTxt  = errorTxt + #newLine + infologTxt;
+                log.Error   = infologTxt;
+            }
+
+            infolog.clear();
+
+            log.insert();
+            
+            userConnection.ttscommit();
+        }
+        finally
+        {
+            userConnection.finalize();
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENCreateFinancialDimensions</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Creates financial dimensions from the ledger account.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 45729: Site and Location Defaults dated 25/07/2024
+/// </remarks>
+public class PENCreateFinancialDimensions
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>createDefaultDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates the financial dimension for the selected dimension enabled for copying
+    /// </summary>
+    /// <param name = "_defaultDimension">default dimension</param>
+    /// <returns>default dimension</returns>
+    public static DimensionDefault createDefaultDimension(RecId _defaultDimension)
+    {
+        DimensionAttribute                  dimAttr;
+        DimensionAttributeValue             dimAttrValue;
+        Counter                             i;
+        DimensionValue                      dimensionValue;
+        DimensionDefault                    dimensionDefault;
+        DimensionAttributeValueSetStorage   valueSetStorage = new DimensionAttributeValueSetStorage();
+        DimensionAttributeValue             dimensionAttributeValue;
+
+        DimensionAttributeValueSetStorage   dimStorage = DimensionAttributeValueSetStorage::find(_defaultDimension);
+
+        for (i = 1 ; i <= dimStorage.elements() ; i++)
+        {
+            select firstonly DisplayValue from dimAttrValue
+                where dimAttrValue.RecId == dimStorage.getValueByIndex(i)
+                join dimAttr
+                where dimAttr.RecId == dimAttrValue.DimensionAttribute;
+
+            if (dimAttr.PENEnableDimension)
+            {
+                dimensionValue = dimAttrValue.DisplayValue;
+
+                dimensionAttributeValue = DimensionAttributeValue::findByDimensionAttributeAndValue(dimAttr, dimensionValue, false, true);
+          
+                valueSetStorage.addItem(dimensionAttributeValue);
+            }
+        }
+
+        dimensionDefault = valueSetStorage.save();
+
+        return dimensionDefault;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

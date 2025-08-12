@@ -1,0 +1,345 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxTable xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocSysTableFieldMethodSelectorTmp</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+public class DocSysTableFieldMethodSelectorTmp extends common
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>fillTableFields</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Fills a DocSysTableFieldMethodSelectorTmp table buffer with all table fields.
+    /// </summary>
+    /// <param name = "_tableFieldMethodTmp">A DocSysTableFieldMethodSelectorTmp table buffer</param>
+    /// <param name = "_docSysTableFieldMethodSelectorParams">An instance of the DocSysTableFieldMethodSelectorParams class</param>
+    public static void fillTableFields(DocSysTableFieldMethodSelectorTmp _tableFieldMethodTmp, DocSysTableFieldMethodSelectorParams _docSysTableFieldMethodSelectorParams)
+    {
+        // Delete existing records
+        delete_from _tableFieldMethodTmp;
+
+        Set tableFieldsSelectedSet = _docSysTableFieldMethodSelectorParams.parmTableFieldsSelectedSet();
+
+        SysDictTable  dictTable = SysDictTable::newTableId(_docSysTableFieldMethodSelectorParams.parmTableId());
+        if (dictTable)
+        {
+            Set fieldsSet = dictTable.fields();
+            SetEnumerator fieldsSetEnumerator = fieldsSet.getEnumerator();
+            while (fieldsSetEnumerator.moveNext())
+            {
+                SysDictField dictField = fieldsSetEnumerator.current();
+                // Exclude invisible fields and fields to which the user has no access
+                if (!dictField.visible() || dictField.rights(true) == AccessType::NoAccess)
+                {
+                    continue;
+                }
+
+                _tableFieldMethodTmp.clear();
+                _tableFieldMethodTmp.TableName = dictTable.name();
+                _tableFieldMethodTmp.TableLabel = dictTable.label();
+                _tableFieldMethodTmp.FieldId = fieldName2Id(dictTable.id(), dictField.name());
+                _tableFieldMethodTmp.FieldName = dictField.name();
+                _tableFieldMethodTmp.FieldLabel = dictField.label();
+                _tableFieldMethodTmp.FieldType = dictField.baseType();
+                if (_docSysTableFieldMethodSelectorParams.parmTableFieldsDynamic())
+                {
+                    _tableFieldMethodTmp.Selected = true;
+                }
+                else
+                {
+                    _tableFieldMethodTmp.Selected = tableFieldsSelectedSet != null && tableFieldsSelectedSet.in(_tableFieldMethodTmp.FieldId);
+                }
+                if (_docSysTableFieldMethodSelectorParams.parmTableFieldsParam() == DocSysQueryFormTableFieldsParam::CanUpdate
+                        || (!_tableFieldMethodTmp.Selected && _docSysTableFieldMethodSelectorParams.parmTableFieldsParam() == DocSysQueryFormTableFieldsParam::CanAdd))
+                {
+                    _tableFieldMethodTmp.SelectedAllowEdit = true;
+                }
+                _tableFieldMethodTmp.insert();
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>fillTableMethods</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Fills a DocSysTableFieldMethodSelectorTmp table buffer with all table display methods.
+    /// </summary>
+    /// <param name = "_tableFieldMethodTmp">A DocSysTableFieldMethodSelectorTmp table buffer</param>
+    /// <param name = "_docSysTableFieldMethodSelectorParams">An instance of the DocSysTableFieldMethodSelectorParams class</param>
+    public static void fillTableMethods(DocSysTableFieldMethodSelectorTmp _tableFieldMethodTmp, DocSysTableFieldMethodSelectorParams _docSysTableFieldMethodSelectorParams)
+    {
+        // Delete existing records
+        delete_from _tableFieldMethodTmp;
+
+        Set tableMethodsSelectedSet = _docSysTableFieldMethodSelectorParams.parmTableMethodsSelectedSet();
+
+        SysDictTable  dictTable = SysDictTable::newTableId(_docSysTableFieldMethodSelectorParams.parmTableId());
+        if (dictTable)
+        {
+            Set methodSet = dictTable.methods();
+            SetEnumerator methodSetEnumerator = methodSet.getEnumerator();
+            while (methodSetEnumerator.moveNext())
+            {
+                SysDictMethod dictMethod = methodSetEnumerator.current();
+                if (dictMethod.displayType() != DisplayFunctionType::None)
+                {
+                    _tableFieldMethodTmp.clear();
+                    _tableFieldMethodTmp.TableName = dictTable.name();
+                    _tableFieldMethodTmp.TableLabel = dictTable.label();
+                    _tableFieldMethodTmp.MethodName = dictMethod.name();
+                    _tableFieldMethodTmp.MethodReturnType = DocGlobalHelper::getMethodReturnType(dictMethod);
+                    _tableFieldMethodTmp.Selected = tableMethodsSelectedSet != null && tableMethodsSelectedSet.in(dictMethod.name());
+                    if (_docSysTableFieldMethodSelectorParams.parmTableMethodsParam() == DocSysQueryFormTableMethodsParam::CanUpdate
+                            || (!_tableFieldMethodTmp.Selected && _docSysTableFieldMethodSelectorParams.parmTableMethodsParam() == DocSysQueryFormTableMethodsParam::CanAdd))
+                    {
+                        _tableFieldMethodTmp.SelectedAllowEdit = true;
+                    }
+                    _tableFieldMethodTmp.insert();
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateSelectedField</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the Selected field in the specified table buffer DocSysTableFieldMethodSelectorTmp
+    /// depending on the specified value.
+    /// </summary>
+    /// <param name = "_docSysTableFieldMethodSelectorTmp">A DocSysTableFieldMethodSelectorTmp table buffer</param>
+    /// <param name = "_selected">Determines whether the records are selected or deselected</param>
+    public static void updateSelectedField(DocSysTableFieldMethodSelectorTmp _docSysTableFieldMethodSelectorTmp, boolean _selected)
+    {
+        update_recordset _docSysTableFieldMethodSelectorTmp
+            setting Selected = _selected
+                where _docSysTableFieldMethodSelectorTmp.SelectedAllowEdit == NoYes::Yes;
+
+        if (FormDataUtil::isFormDataSource(_docSysTableFieldMethodSelectorTmp))
+        {
+            FormDataUtil::getFormDataSource(_docSysTableFieldMethodSelectorTmp).research(true);
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+	<DeveloperDocumentation>@DocentricAX5:DocSysTableFieldMethodSelectorTmpDD</DeveloperDocumentation>
+	<FormRef>DocSysTableFieldMethodSelector</FormRef>
+	<Label>@DocentricAX5:DocSysTableFieldMethodSelectorTmp</Label>
+	<SubscriberAccessLevel>
+		<Read>Allow</Read>
+	</SubscriberAccessLevel>
+	<TitleField1>TableName</TitleField1>
+	<CacheLookup>Found</CacheLookup>
+	<ReplacementKey>TableFieldMethodIdx</ReplacementKey>
+	<SaveDataPerCompany>No</SaveDataPerCompany>
+	<TableType>InMemory</TableType>
+	<DeleteActions />
+	<FieldGroups>
+		<AxTableFieldGroup>
+			<Name>AutoReport</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoLookup</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoIdentification</Name>
+			<AutoPopulate>Yes</AutoPopulate>
+			<Fields>
+				<AxTableFieldGroupField>
+					<DataField>TableName</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>FieldId</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>MethodName</DataField>
+				</AxTableFieldGroupField>
+			</Fields>
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoSummary</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoBrowse</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>TableFields</Name>
+			<Label>@SYS36590</Label>
+			<Fields>
+				<AxTableFieldGroupField>
+					<DataField>Selected</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>FieldId</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>FieldLabel</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>FieldName</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>FieldType</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>TableLabel</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>TableName</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>SelectedAllowEdit</DataField>
+				</AxTableFieldGroupField>
+			</Fields>
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>TableMethods</Name>
+			<Label>@SYS25613</Label>
+			<Fields>
+				<AxTableFieldGroupField>
+					<DataField>Selected</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>MethodName</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>MethodReturnType</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>TableLabel</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>TableName</DataField>
+				</AxTableFieldGroupField>
+				<AxTableFieldGroupField>
+					<DataField>SelectedAllowEdit</DataField>
+				</AxTableFieldGroupField>
+			</Fields>
+		</AxTableFieldGroup>
+	</FieldGroups>
+	<Fields>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldString">
+			<Name>TableName</Name>
+			<AllowEdit>No</AllowEdit>
+			<AllowEditOnCreate>No</AllowEditOnCreate>
+			<ExtendedDataType>TableName</ExtendedDataType>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldString">
+			<Name>TableLabel</Name>
+			<AllowEdit>No</AllowEdit>
+			<AllowEditOnCreate>No</AllowEditOnCreate>
+			<ExtendedDataType>TableLabel</ExtendedDataType>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+			<Label>@SYS8868</Label>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldInt">
+			<Name>FieldId</Name>
+			<AllowEdit>No</AllowEdit>
+			<AllowEditOnCreate>No</AllowEditOnCreate>
+			<ExtendedDataType>FieldId</ExtendedDataType>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldString">
+			<Name>FieldName</Name>
+			<AllowEdit>No</AllowEdit>
+			<AllowEditOnCreate>No</AllowEditOnCreate>
+			<ExtendedDataType>FieldName</ExtendedDataType>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldString">
+			<Name>FieldLabel</Name>
+			<AllowEdit>No</AllowEdit>
+			<AllowEditOnCreate>No</AllowEditOnCreate>
+			<ExtendedDataType>FieldLabel</ExtendedDataType>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+			<Label>@SYS8498</Label>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldEnum">
+			<Name>FieldType</Name>
+			<AllowEdit>No</AllowEdit>
+			<AllowEditOnCreate>No</AllowEditOnCreate>
+			<ExtendedDataType>FieldType</ExtendedDataType>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+			<EnumType>Types</EnumType>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldString">
+			<Name>MethodName</Name>
+			<AllowEdit>No</AllowEdit>
+			<AllowEditOnCreate>No</AllowEditOnCreate>
+			<ExtendedDataType>MethodName</ExtendedDataType>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldEnum">
+			<Name>MethodReturnType</Name>
+			<AllowEdit>No</AllowEdit>
+			<AllowEditOnCreate>No</AllowEditOnCreate>
+			<Label>@DocentricAX5:SysTableMethodReturnType</Label>
+			<EnumType>Types</EnumType>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldEnum">
+			<Name>Selected</Name>
+			<ExtendedDataType>NoYesId</ExtendedDataType>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+			<Label>@SYS2245</Label>
+			<EnumType>NoYes</EnumType>
+		</AxTableField>
+		<AxTableField xmlns=""
+			i:type="AxTableFieldEnum">
+			<Name>SelectedAllowEdit</Name>
+			<AllowEdit>No</AllowEdit>
+			<AllowEditOnCreate>No</AllowEditOnCreate>
+			<ExtendedDataType>NoYesId</ExtendedDataType>
+			<HelpText>@DocentricAX5:SysTableFieldMethodSelectorSelectedAllowEditHelp</HelpText>
+			<IgnoreEDTRelation>Yes</IgnoreEDTRelation>
+			<Label>@DocentricAX5:SysTableFieldMethodSelectorSelectedAllowEdit</Label>
+			<Visible>No</Visible>
+			<EnumType>NoYes</EnumType>
+		</AxTableField>
+	</Fields>
+	<FullTextIndexes />
+	<Indexes>
+		<AxTableIndex>
+			<Name>TableFieldMethodIdx</Name>
+			<AlternateKey>Yes</AlternateKey>
+			<Fields>
+				<AxTableIndexField>
+					<DataField>TableName</DataField>
+				</AxTableIndexField>
+				<AxTableIndexField>
+					<DataField>FieldId</DataField>
+				</AxTableIndexField>
+				<AxTableIndexField>
+					<DataField>MethodName</DataField>
+				</AxTableIndexField>
+			</Fields>
+		</AxTableIndex>
+	</Indexes>
+	<Mappings />
+	<Relations />
+	<StateMachines />
+</AxTable>

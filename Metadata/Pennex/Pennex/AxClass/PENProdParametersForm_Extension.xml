@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENProdParametersForm_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for <f>ProdParameters</f> form.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+/// </remarks>
+[ExtensionOf(formStr(ProdParameters))]
+final class PENProdParametersForm_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>init</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the extrusion and packing controls.
+    /// </summary>
+    public void init()
+    {
+        next init();
+
+        FormDataSource prodParam_ds = ProdParameters_ds;
+
+        prodParam_ds.object(fieldNum(ProdParameters, PENExtrusionOprNum)).registerOverrideMethod(methodStr(FormDataObject, lookup), 
+            formMethodStr(ProdParameters, PENProdParameters_OprNum_OnLookup), this);
+
+        prodParam_ds.object(fieldNum(ProdParameters, PENPackOprNum)).registerOverrideMethod(methodStr(FormDataObject, lookup),
+            formMethodStr(ProdParameters, PENProdParameters_OprNum_OnLookup), this);
+
+        prodParam_ds.object(fieldNum(ProdParameters, PENPackOprNum)).registerOverrideMethod(methodStr(FormDataObject, jumpRef),
+            formMethodStr(ProdParameters, PENJumpRefOprNum), this);
+
+        prodParam_ds.object(fieldNum(ProdParameters, PENExtrusionOprNum)).registerOverrideMethod(methodStr(FormDataObject, jumpRef),
+            formMethodStr(ProdParameters, PENJumpRefOprNum), this);
+
+        // NS Developed by Deepika for Bug 51629 dated 05/09/2024
+        prodParam_ds.object(fieldNum(ProdParameters, PENMESEPICSPressCPickLocation)).registerOverrideMethod(methodStr(FormDataObject, jumpRef),
+            formMethodStr(ProdParameters, PENJumpRefWMSLocation), this);
+
+        prodParam_ds.object(fieldNum(ProdParameters, PENMESEPICSPressCPackLocation)).registerOverrideMethod(methodStr(FormDataObject, jumpRef),
+            formMethodStr(ProdParameters, PENJumpRefWMSLocation), this);
+
+        prodParam_ds.object(fieldNum(ProdParameters, PENMESEPICSPressDPickLocation)).registerOverrideMethod(methodStr(FormDataObject, jumpRef),
+            formMethodStr(ProdParameters, PENJumpRefWMSLocation), this);
+
+        prodParam_ds.object(fieldNum(ProdParameters, PENMESEPICSPressDPackLocation)).registerOverrideMethod(methodStr(FormDataObject, jumpRef),
+            formMethodStr(ProdParameters, PENJumpRefWMSLocation), this);
+        // NE Developed by Deepika for Bug 51629 dated 05/09/2024
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENProdParameters_OprNum_OnLookup</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Lookup for the operation number.
+    /// </summary>
+    /// <param name = "_operNum">Operation number</param>
+    public void PENProdParameters_OprNum_OnLookup(FormIntControl _operNum)
+    {
+        Query                   query = new Query();
+        QueryBuildDataSource    queryBuildDataSource;
+        SysTableLookup          sysTableLookup;
+
+        sysTableLookup = SysTableLookup::newParameters(tableNum(ProdRoute), _operNum);
+        queryBuildDataSource = query.addDataSource(tableNum(ProdRoute));
+
+        sysTableLookup.addLookupField(fieldNum(ProdRoute, OprNum));
+        queryBuildDataSource.addGroupByField(fieldnum(ProdRoute, OprNum));
+        queryBuildDataSource.orderMode(OrderMode::GroupBy);
+
+        sysTableLookup.parmUseLookupValue(false);
+        sysTableLookup.parmQuery(query);
+        sysTableLookup.performFormLookup();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENJumpRefOprNum</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Jump reference for operation number
+    /// </summary>
+    /// <param name = "_operNum">operation number</param>
+    public void PENJumpRefOprNum(FormDataObject _operNum)
+    {
+        Args            args = new Args();
+        MenuFunction    menuFunction;
+        
+        ProdRoute prodRoute;
+
+        select firstonly prodRoute
+            where prodRoute.OprNum == _operNum.getValue();
+
+        args.record(prodRoute);
+        args.lookupRecord(prodRoute);
+
+        menuFunction = new MenuFunction(menuitemDisplayStr(ProdRoute), MenuItemType::Display);
+        menuFunction.run(args);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENJumpRefWMSLocation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Jump reference for wms location id
+    /// </summary>
+    /// <param name = "_location">location id</param>
+    /// <remarks>
+    /// N Developed by Deepika for Bug 51629 dated 05/09/2024
+    /// </remarks>
+    public void PENJumpRefWMSLocation(FormDataObject _location)
+    {
+        Args            args = new Args();
+        MenuFunction    menuFunction;
+
+        WMSLocation wmsLocation;
+        select firstonly wmsLocation
+            where wmsLocation.wMSLocationId == _location.getValue();
+        
+        args.record(wmsLocation);
+        args.lookupRecord(wmsLocation);
+
+        menuFunction = new MenuFunction(menuitemDisplayStr(WHSLocation), MenuItemType::Display);
+        menuFunction.run(args);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAWhsLoadListDPCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class WhsLoadListDP
+/// </summary>
+[ExtensionOf(classStr(WhsLoadListDP))]
+final class AVAWhsLoadListDPCls_Extension
+{
+    public whsShipmentTable whsShipmentTableLoc;
+    public InventTrans  inventTransLoc;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>insertWHSLoadListTmp</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Inserts a temporary record to database for a load line.
+    /// </summary>
+    /// <param name="_workLine">
+    /// The work line that represents the load line.
+    /// </param>
+    public void insertWHSLoadListTmp(WHSWorkLine   _workLine)    
+    {
+        InventTrans         inventTrans;
+        InventTransOrigin   inventTransOrigin = InventTransOrigin::findByInventTransId(_workLine.InventTransId);
+        InventDim           inventDim;
+
+        select inventBatchId from inventDim
+            where inventDim.inventDimId       == inventTransLoc.InventDimId;
+                 
+
+        if (inventDim)
+        {
+            whsLoadListTmp.AVAInventBatchId = inventDim.inventBatchId;
+           
+        }
+
+        next insertWHSLoadListTmp(_workLine);
+
+        whsLoadListTmp.selectForUpdate(true);
+        whsLoadListTmp.ItemId  = inventTransLoc.ItemId;
+        whsLoadListTmp.Name    = inventTransLoc.itemName();
+        whsLoadListTmp.QtyWork = abs(inventTransLoc.Qty);
+        whsLoadListTmp.UnitId  = inventTransLoc.unit();
+        whsLoadListTmp.TargetLicensePlateId = inventDim.LicensePlateId;
+        whsLoadListTmp.wmsLocationIdLine = inventDim.wMSLocationId;
+
+        whsLoadListTmp.update();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>shipmentLocationList</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates a shipment location list, sorts and sends it to process.
+    /// </summary>
+    public void shipmentLocationList() 
+    {
+        WMSLocation             wmsLocation;
+        WHSLocationProfile      whsLocationProfile;
+        WHSLoadLine             whsLoadLine;
+        InventDim               inventDim, inventDimLoc;
+        InventTransOrigin       inventTransOrigin;
+        WHSWorkLine             initialPickWorkLine;
+        WHSTargetLicensePlateId targetLicensePlateId;
+
+        List workIds = new List(Types::String);
+        WHSWorkLine workLineLoc;
+        const str emptyNull = "#Empty/Null";
+        whsShipmentTableLoc = whsShipmentTable;
+       
+        whsShipmentTable = null;
+        whsShipmentTable.ShipmentId = emptyNull;
+
+        next shipmentLocationList();
+
+        whsShipmentTable = whsShipmentTableLoc;
+
+        while select WorkId from workLineLoc
+            group by workLineLoc.WorkId asc
+            where workLineLoc.WorkStatus   != WHSWorkStatus::Cancelled
+                && workLineLoc.WorkStatus  != WHSWorkStatus::Combined
+                && workLineLoc.WorkStatus  != WHSWorkStatus::Skipped
+                && workLineLoc.ShipmentId  == whsShipmentTable.ShipmentId
+        {
+            workIds.addEnd(workLineLoc.WorkId);
+        }
+
+        ListEnumerator workIdsEnumerator = workIds.getEnumerator();
+        while (workIdsEnumerator.moveNext())
+        {
+            str workId = workIdsEnumerator.current();
+
+            while select whsLoadLine
+                where whsLoadLine.LoadId == whsLoadTable.LoadId
+                    && whsLoadLine.Invalid == NoYes::No
+            {
+                select firstonly initialPickWorkLine
+                    where initialPickWorkLine.LoadLineRefRecId == whsLoadLine.RecId
+                        && initialPickWorkLine.WorkId == workId;
+
+                targetLicensePlateId = initialPickWorkLine.whsWorkTable().TargetLicensePlateId;
+
+                while select inventTransLoc
+                    exists join inventTransOrigin
+                     where inventTransOrigin.RecId       == inventTransLoc.InventTransOrigin
+                      && inventTransOrigin.InventTransId == whsLoadLine.InventTransId
+                      && inventTransLoc.StatusIssue      != StatusIssue::OnOrder
+                    exists join inventDimLoc
+                        where inventDimLoc.inventDimId == inventTransLoc.inventDimId
+                            && inventDimLoc.LicensePlateId == targetLicensePlateId
+                {
+                    this.insertWHSLoadListTmp(initialPickWorkLine);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

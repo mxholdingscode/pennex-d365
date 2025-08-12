@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENGenerateInterCompanyProductReceipt</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>PENGenerateInterCompanyProductReceipt</c> class is used to run batch job for posting intercompany product receipts.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Change Request 49164: Receive E01 intercompany item automatically in corresponding location to original E02 location dated 14/03/2025
+/// </remarks>
+class PENGenerateInterCompanyProductReceipt extends SysOperationServiceBase
+{
+    #define.newLine('\n')
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>postInterCompanyProductReceipt</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Posts intercompany product receipts.
+    /// </summary>
+    public void postInterCompanyProductReceipt()
+    {
+        System.Exception systemException;
+        Microsoft.Dynamics.Ax.Xpp.InfoException infoEx;
+        Microsoft.Dynamics.Ax.Xpp.DuplicateKeyException duplicateEx;
+        Microsoft.Dynamics.Ax.Xpp.ErrorException errorEx;
+        Microsoft.Dynamics.Ax.Xpp.DeadlockException deadLockEx;
+        Microsoft.Dynamics.Ax.Xpp.UpdateConflictException updateConflictEx;
+        Microsoft.Dynamics.Ax.Xpp.WarningException warningEx;
+
+        SalesTable              salesTable;
+        CustPackingSlipJour     custPackingSlipJour;
+        
+        if (SalesParameters::find().PENAutomatePRPosting)
+        {
+            while select custPackingSlipJour
+                exists join salesTable
+                where custPackingSlipJour.SalesId == salesTable.SalesId
+                && salesTable.InterCompanyOrder == NoYes::Yes
+            {
+                try
+                {
+                    if (custPackingSlipJour.interCompanyUpdateAllowed())
+                    {
+                        // Post product receipt for intercompany purchase order
+                        custPackingSlipJour.interCompanyUpdate();
+                        this.updateProcessedMsg(strFmt("@PEN:PRPostedSuccessfully", custPackingSlipJour.SalesId, custPackingSlipJour.InterCompanyPurchId), custPackingSlipJour);
+                    }
+                }
+                catch (warningEx)
+                {
+                    str errorMsg = warningEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, custPackingSlipJour);
+                    
+                    continue;
+                }
+                catch (errorEx)
+                {
+                    str errorMsg = errorEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, custPackingSlipJour);
+                    
+                    continue;
+                }
+                catch (infoEx)
+                {
+                    str errorMsg = infoEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, custPackingSlipJour);
+
+                    continue;
+                }
+                catch (updateConflictEx)
+                {
+                    str errorMsg = updateConflictEx.Message;
+                    this.updateErrorMsg(errorMsg, custPackingSlipJour);
+                    
+                    continue;
+                }
+                catch (duplicateEx)
+                {
+                    str errorMsg = duplicateEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, custPackingSlipJour);
+                    
+                    continue;
+                }
+                catch (deadLockEx)
+                {
+                    str errorMsg = deadLockEx.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, custPackingSlipJour);
+                    
+                    continue;
+                }
+                catch (systemException)
+                {
+                    str errorMsg = systemException.Message + #newLine + this.errorMessage();
+                    this.updateErrorMsg(errorMsg, custPackingSlipJour);
+
+                    continue;
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>errorMessage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Concatinating the error info log messages.
+    /// </summary>
+    /// <returns> returns the error message </returns>
+    public str errorMessage()
+    {
+        SysInfoLogEnumerator    infoLogEnum;
+        SysInfologMessageStruct infoMessageStruct;
+        str                     integrationMessage;
+
+        infoLogEnum = SysInfoLogEnumerator::newData(infolog.infologData());
+
+        while(infoLogEnum.moveNext())
+        {
+            infoMessageStruct = SysInfologMessageStruct::construct(infoLogEnum.currentMessage());
+            integrationMessage = integrationMessage + infoMessageStruct.message() + #newLine;
+        }
+
+        return integrationMessage;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateProcessedMsg</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the processed message in intercompany product receipt log table.
+    /// </summary>
+    /// <param name = "_message">message</param>
+    /// <param name = "_custPackingSlipJour">custPackingSlipJour</param>
+    public void updateProcessedMsg(str _message, CustPackingSlipJour _custPackingSlipJour)
+    {
+        PENInterCompanyProductReceiptLog productReceiptLog;
+
+        productReceiptLog = PENInterCompanyProductReceiptLog::find(_custPackingSlipJour.SalesId, _custPackingSlipJour.PackingSlipId, _custPackingSlipJour.InterCompanyPurchId, true);
+
+        ttsbegin;
+        productReceiptLog.InfologMessage = _message;
+        productReceiptLog.SalesId        = _custPackingSlipJour.SalesId;
+        productReceiptLog.PurchId        = _custPackingSlipJour.InterCompanyPurchId;
+        productReceiptLog.PackingSlipId  = _custPackingSlipJour.PackingSlipId;
+        productReceiptLog.MessageState   = PENMessageState::Processed;
+        if (productReceiptLog)
+        {
+            productReceiptLog.update();
+        }
+        else
+        {
+            productReceiptLog.insert();
+        }
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateErrorMsg</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates the failed message in intercompany product receipt log table.
+    /// </summary>
+    /// <param name = "_message">message</param>
+    /// <param name = "_custPackingSlipJour">custPackingSlipJour</param>
+    public void updateErrorMsg(str _message, CustPackingSlipJour _custPackingSlipJour)
+    {
+        PENInterCompanyProductReceiptLog productReceiptLog;
+
+        productReceiptLog = PENInterCompanyProductReceiptLog::find(_custPackingSlipJour.SalesId, _custPackingSlipJour.PackingSlipId, _custPackingSlipJour.InterCompanyPurchId, true);
+
+        ttsbegin;
+        productReceiptLog.InfologMessage = _message;
+        productReceiptLog.SalesId        = _custPackingSlipJour.SalesId;
+        productReceiptLog.PurchId        = _custPackingSlipJour.InterCompanyPurchId;
+        productReceiptLog.PackingSlipId  = _custPackingSlipJour.PackingSlipId;
+        productReceiptLog.MessageState   = PENMessageState::Failed;
+        if (productReceiptLog)
+        {
+            productReceiptLog.update();
+        }
+        else
+        {
+            productReceiptLog.insert();
+        }
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

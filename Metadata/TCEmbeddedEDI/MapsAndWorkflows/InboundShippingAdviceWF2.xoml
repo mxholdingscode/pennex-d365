@@ -1,0 +1,131 @@
+﻿<!-- Module-WHS -->
+<!-- Function-ShipAdvice -->
+<!-- SubFunction-All -->
+<ns0:InboundShippingAdviceWF x:Name="InboundShipAdviceWF" ProcessLevel="PreProcess" KeepGoing="Continue" RegisterPickList="True" 
+							 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/workflow" 
+							 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" 
+							 xmlns:ns0="clr-namespace:TCLibraryWHSWorkFlow.WHS;Assembly=TCLibraryWHSWorkFlow">
+	<ns0:InboundShippingAdviceWF.ShipAdviceProcessor>
+		<ns0:InboundShippingAdvice RegistrationAlreadyDone="False">
+			<ns0:InboundShippingAdvice.KeysToProcess>
+				<x:Array Type="{x:Type p7:String}" xmlns:p7="clr-namespace:System;Assembly=mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+			</ns0:InboundShippingAdvice.KeysToProcess>
+		</ns0:InboundShippingAdvice>
+	</ns0:InboundShippingAdviceWF.ShipAdviceProcessor>
+	<ns0:InboundShippingAdviceWF.LocalService>
+		<ns0:InboundShippingAdviceWFService />
+	</ns0:InboundShippingAdviceWF.LocalService>
+	<ns0:GetInbShpAdvMsgServiceActivity x:Name="GetMsgService" MessageService="{ActivityBind InboundShipAdviceWF,Path=LocalService}" />
+	<CodeActivity x:Name="StartMsg" ExecuteCode="{ActivityBind InboundShipAdviceWF,Path=LogStartMessage}" />
+	<SequenceActivity x:Name="PickListRegistration">
+		<IfElseActivity x:Name="ifElseActivity27">
+			<IfElseBranchActivity x:Name="ifElseBranchActivity53">
+				<IfElseBranchActivity.Condition>
+					<CodeCondition Condition="{ActivityBind InboundShipAdviceWF,Path=ContinueWorkflow}" />
+				</IfElseBranchActivity.Condition>
+				<CodeActivity x:Name="GetPickListDetails" ExecuteCode="{ActivityBind InboundShipAdviceWF,Path=GetPickListLineDetails}" />
+			</IfElseBranchActivity>
+			<IfElseBranchActivity x:Name="ifElseBranchActivity54" />
+		</IfElseActivity>
+		<IfElseActivity x:Name="ifElseActivity3">
+			<IfElseBranchActivity x:Name="ifElseBranchActivity5">
+				<IfElseBranchActivity.Condition>
+					<CodeCondition Condition="{ActivityBind InboundShipAdviceWF,Path=ContinueWorkflow}" />
+				</IfElseBranchActivity.Condition>
+				<ReplicatorActivity InitialChildData="{ActivityBind InboundShipAdviceWF,Path=NormalizedShipAdviceRec.ShipAdviceLineSummaries}" x:Name="PickListItemLoop" ChildInitialized="{ActivityBind InboundShipAdviceWF,Path=PickListItemLoop_ChildInitialized}" ExecutionType="Sequence">
+					<ns0:PickListItemLoopIterationActivity HeaderKeepGoing="{ActivityBind InboundShipAdviceWF,Path=KeepGoing}" NormalizedShipAdviceLineSummaryRec="{x:Null}" PickListDetails="{ActivityBind InboundShipAdviceWF,Path=PickListDetails}" x:Name="PickListItemLoopIteration" EdiMessage="{ActivityBind InboundShipAdviceWF,Path=EdiMessages[0]}" RegisterPickList="{ActivityBind InboundShipAdviceWF,Path=RegisterPickList}" KeepGoing="Continue">
+						<IfElseActivity x:Name="DidItemHaveError">
+							<IfElseBranchActivity x:Name="ItemCanBeRegistered">
+								<IfElseBranchActivity.Condition>
+									<CodeCondition Condition="{ActivityBind PickListItemLoopIteration,Path=IsItemRegisterable}" />
+								</IfElseBranchActivity.Condition>
+								<SequenceActivity x:Name="PickListItemSteps">
+									<IfElseActivity x:Name="ifElseActivity1">
+										<IfElseBranchActivity x:Name="ifElseBranchActivity1">
+											<IfElseBranchActivity.Condition>
+												<CodeCondition Condition="{ActivityBind PickListItemLoopIteration,Path=ContinueWorkflow}" />
+											</IfElseBranchActivity.Condition>
+											<CodeActivity x:Name="MatchToPickListItems" ExecuteCode="{ActivityBind PickListItemLoopIteration,Path=FindMatchingPickListItems}" />
+										</IfElseBranchActivity>
+										<IfElseBranchActivity x:Name="ifElseBranchActivity2" />
+									</IfElseActivity>
+                  					<IfElseActivity x:Name="ifElseActivity46">
+                    					<IfElseBranchActivity x:Name="ifElseBranchActivity91">
+                      						<IfElseBranchActivity.Condition>
+                        						<CodeCondition Condition="{ActivityBind PickListItemLoopIteration,Path=ContinueWorkflow}" />
+                      						</IfElseBranchActivity.Condition>
+                      						<CodeActivity x:Name="DoesItemUseCatchWeights" ExecuteCode="{ActivityBind PickListItemLoopIteration,Path=DetermineIfItemUsesCatchWeights}" />
+                    					</IfElseBranchActivity>
+                    					<IfElseBranchActivity x:Name="ifElseBranchActivity93" />
+                  					</IfElseActivity>
+                  	<IfElseActivity x:Name="ifElseActivity33">
+										<IfElseBranchActivity x:Name="ifElseBranchActivity65">
+											<IfElseBranchActivity.Condition>
+												<CodeCondition Condition="{ActivityBind PickListItemLoopIteration,Path=ContinueWorkflow}" />
+											</IfElseBranchActivity.Condition>
+											<CodeActivity x:Name="IsItemSerialLotTracked" ExecuteCode="{ActivityBind PickListItemLoopIteration,Path=DetermineIfItemIsSerialLotTracked}" />
+										</IfElseBranchActivity>
+										<IfElseBranchActivity x:Name="ifElseBranchActivity66" />
+									</IfElseActivity>
+                  <IfElseActivity x:Name="ifElseActivity133">
+                    <IfElseBranchActivity x:Name="ifElseBranchActivity165">
+                      <IfElseBranchActivity.Condition>
+                        <CodeCondition Condition="{ActivityBind PickListItemLoopIteration,Path=ContinueWorkflow}" />
+                      </IfElseBranchActivity.Condition>
+                      <CodeActivity x:Name="IsItemLicensePlated" ExecuteCode="{ActivityBind PickListItemLoopIteration,Path=DetermineIfItemUsesLicensePlates}" />
+                    </IfElseBranchActivity>
+                    <IfElseBranchActivity x:Name="ifElseBranchActivity166" />
+                  </IfElseActivity>
+                  <IfElseActivity x:Name="ifElseActivity26">
+										<IfElseBranchActivity x:Name="ifElseBranchActivity51">
+											<IfElseBranchActivity.Condition>
+												<CodeCondition Condition="{ActivityBind PickListItemLoopIteration,Path=ContinueWorkflow}" />
+											</IfElseBranchActivity.Condition>
+											<CodeActivity x:Name="RegisterShippedQty" ExecuteCode="{ActivityBind PickListItemLoopIteration,Path=RegisterShippedQuantity}" />
+										</IfElseBranchActivity>
+										<IfElseBranchActivity x:Name="ifElseBranchActivity52" />
+									</IfElseActivity>
+									<IfElseActivity x:Name="ifElseActivity5">
+										<IfElseBranchActivity x:Name="ifElseBranchActivity9">
+											<IfElseBranchActivity.Condition>
+												<CodeCondition Condition="{ActivityBind InboundShipAdviceWF,Path=ContinueWorkflow}" />
+											</IfElseBranchActivity.Condition>
+											<CodeActivity x:Name="ProcessLineCharges" ExecuteCode="{ActivityBind PickListItemLoopIteration,Path=AddChargesToSalesLine}" />
+										</IfElseBranchActivity>
+										<IfElseBranchActivity x:Name="ifElseBranchActivity10" />
+									</IfElseActivity>
+								</SequenceActivity>
+							</IfElseBranchActivity>
+							<IfElseBranchActivity x:Name="ifElseBranchActivity4" />
+						</IfElseActivity>
+					</ns0:PickListItemLoopIterationActivity>
+				</ReplicatorActivity>
+			</IfElseBranchActivity>
+			<IfElseBranchActivity x:Name="ifElseBranchActivity6" />
+		</IfElseActivity>
+		<IfElseActivity x:Name="ifElseActivity4">
+			<IfElseBranchActivity x:Name="ifElseBranchActivity7">
+				<IfElseBranchActivity.Condition>
+					<CodeCondition Condition="{ActivityBind InboundShipAdviceWF,Path=ContinueWorkflow}" />
+				</IfElseBranchActivity.Condition>
+				<CodeActivity x:Name="ProcessHeaderCharges" ExecuteCode="{ActivityBind InboundShipAdviceWF,Path=AddChargesToSalesOrder}" />
+			</IfElseBranchActivity>
+			<IfElseBranchActivity x:Name="ifElseBranchActivity8" />
+		</IfElseActivity>
+		<IfElseActivity x:Name="ifElseActivity2">
+			<IfElseBranchActivity x:Name="ifElseBranchActivity3">
+				<IfElseBranchActivity.Condition>
+					<CodeCondition Condition="{ActivityBind InboundShipAdviceWF,Path=ContinueWorkflow}" />
+				</IfElseBranchActivity.Condition>
+				<CodeActivity x:Name="CancelAnyRemainingItems" ExecuteCode="{ActivityBind InboundShipAdviceWF,Path=CancelRemainingItems}" />
+			</IfElseBranchActivity>
+			<IfElseBranchActivity x:Name="ifElseBranchActivity11" />
+		</IfElseActivity>
+	</SequenceActivity>
+	<CodeActivity x:Name="PromoteLineErrors" ExecuteCode="{ActivityBind InboundShipAdviceWF,Path=PromoteLineLevelErrors}" />
+	<FaultHandlersActivity x:Name="faultHandlersActivity1">
+		<FaultHandlerActivity x:Name="faultHandlerActivity1" FaultType="{x:Type p7:Exception}" xmlns:p7="clr-namespace:System;Assembly=mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+			<CodeActivity x:Name="LogException" ExecuteCode="{ActivityBind InboundShipAdviceWF,Path=LogWFException}" />
+		</FaultHandlerActivity>
+	</FaultHandlersActivity>
+</ns0:InboundShippingAdviceWF>

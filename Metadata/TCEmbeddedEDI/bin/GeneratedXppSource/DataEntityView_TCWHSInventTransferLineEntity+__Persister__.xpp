@@ -1,0 +1,1114 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.InventTransferLine_ID(1)
+    #define.InventDim_ID(2)
+    
+    // Data source buffers
+    InventTransferLine m_InventTransferLine;
+    InventDim m_InventDim;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('InventTransferLine'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('InventDim'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(InventDim _inventDim, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_inventDim.isFieldSet(fieldnum(InventDim,configId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,InventColorId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,InventSizeId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,InventStyleId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,inventBatchId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,inventSerialId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,LicensePlateId)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _inventDim) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, InventTransferLine _inventTransferLine)
+    {
+        InventDim inventDim_ = _entityCtx.getRuntimeContextByName('InventDim').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('InventDim').conflictDetectionInvoked() || inventDim_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_inventTransferLine.InventDimId != inventDim_.inventDimId)
+            {
+                _inventTransferLine.InventDimId = inventDim_.inventDimId;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('InventTransferLine').getDatabaseOperation();
+        TCWHSInventTransferLineEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(TCWHSInventTransferLineEntity, InventDimId)))
+        {
+            if(!this.validateDataSourceField(dataSourceDBOperation, 'InventTransferLine.InventDimId', _inventTransferLine, fieldnum(InventTransferLine, InventDimId), true/*disallowEditOnCreate*/, true/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [InventTransferLine].
+            {
+                // handle datasources which are part of extensions and need to be saved before [InventDim]
+                if(!this.preSaveDataSource(_entityCtx, 'InventDim'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('InventDim');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    InventDim resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        InventDim inventDim_ = _dataSourceCtx.getBuffer();
+                        if((inventDim_.inventDimId) || (inventDim_.SHA1HashHex))
+                        {
+                            container dataSourceKeys = ["inventDimId", "SHA1HashHex"];
+                            container resolvedRecordValues = [resolvedRecord.inventDimId, resolvedRecord.SHA1HashHex];
+                            container dataSourceConflictingValues = [inventDim_.inventDimId, inventDim_.SHA1HashHex];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [InventDim].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [InventTransferLine]
+            if(!this.preSaveDataSource(_entityCtx, 'InventTransferLine'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('InventTransferLine');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [InventTransferLine].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [InventTransferLine]
+            if(!this.preSaveDataSource(_entityCtx, 'InventTransferLine'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('InventTransferLine');
+            // deletes data source [InventTransferLine].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [InventTransferLine].
+            {
+                // handle datasources which are part of extensions and need to be saved before [InventDim]
+                if(!this.preSaveDataSource(_entityCtx, 'InventDim'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('InventDim');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [InventDim].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, InventTransferLine _inventTransferLine, TCWHSInventTransferLineEntity _tCWHSInventTransferLineEntity)
+    {
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('InventTransferOrders')))
+        {
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, AmountValue), _inventTransferLine, fieldnum(InventTransferLine, AmountValue), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPApplyDemandTimeFence), _inventTransferLine, fieldnum(InventTransferLine, ATPApplyDemandTimeFence), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPApplySupplyTimeFence), _inventTransferLine, fieldnum(InventTransferLine, ATPApplySupplyTimeFence), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPBackwardDemandTimeFence), _inventTransferLine, fieldnum(InventTransferLine, ATPBackwardDemandTimeFence), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPBackwardSupplyTimeFence), _inventTransferLine, fieldnum(InventTransferLine, ATPBackwardSupplyTimeFence), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPInclPlannedOrders), _inventTransferLine, fieldnum(InventTransferLine, ATPInclPlannedOrders), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPTimeFence), _inventTransferLine, fieldnum(InventTransferLine, ATPTimeFence), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, AutoReservation), _inventTransferLine, fieldnum(InventTransferLine, AutoReservation), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, CombinedTransferOrderLineDelivery), _inventTransferLine, fieldnum(InventTransferLine, CombinedTransferOrderLineDelivery), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, DeliveryDateControlType), _inventTransferLine, fieldnum(InventTransferLine, DeliveryDateControlType), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, HHTHandheldUserId), _inventTransferLine, fieldnum(InventTransferLine, HHTHandheldUserId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, HHTTransDate), _inventTransferLine, fieldnum(InventTransferLine, HHTTransDate), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, HHTTransTime), _inventTransferLine, fieldnum(InventTransferLine, HHTTransTime), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, Intracode), _inventTransferLine, fieldnum(InventTransferLine, Intracode), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, IntrastatCommodity), _inventTransferLine, fieldnum(InventTransferLine, IntrastatCommodity), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, IntrastatFulfillmentDate_HU), _inventTransferLine, fieldnum(InventTransferLine, IntrastatFulfillmentDate_HU), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, IntrastatSpecMove_CZ), _inventTransferLine, fieldnum(InventTransferLine, IntrastatSpecMove_CZ), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventDimId), _inventTransferLine, fieldnum(InventTransferLine, InventDimId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventDimIdTo_RU), _inventTransferLine, fieldnum(InventTransferLine, InventDimIdTo_RU), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransId), _inventTransferLine, fieldnum(InventTransferLine, InventTransId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransIdReceive), _inventTransferLine, fieldnum(InventTransferLine, InventTransIdReceive), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransIdScrap), _inventTransferLine, fieldnum(InventTransferLine, InventTransIdScrap), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransIdTransitFrom), _inventTransferLine, fieldnum(InventTransferLine, InventTransIdTransitFrom), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransIdTransitTo), _inventTransferLine, fieldnum(InventTransferLine, InventTransIdTransitTo), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ItemId), _inventTransferLine, fieldnum(InventTransferLine, ItemId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, LineAmount_RU), _inventTransferLine, fieldnum(InventTransferLine, LineAmount_RU), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, LineNum), _inventTransferLine, fieldnum(InventTransferLine, LineNum), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, OrigCountryRegionId), _inventTransferLine, fieldnum(InventTransferLine, OrigCountryRegionId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, OrigCountyId), _inventTransferLine, fieldnum(InventTransferLine, OrigCountyId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, OrigStateId), _inventTransferLine, fieldnum(InventTransferLine, OrigStateId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, OverDeliveryPct), _inventTransferLine, fieldnum(InventTransferLine, OverDeliveryPct), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PackedExtensions), _inventTransferLine, fieldnum(InventTransferLine, PackedExtensions), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyReceived), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyReceived), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyReceiveNow), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyReceiveNow), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyRemainReceive), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyRemainReceive), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyRemainShip), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyRemainShip), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyScrapped), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyScrapped), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyShipNow), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyShipNow), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyShipped), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyShipped), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyTransfer), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyTransfer), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsOverrideFEFO), _inventTransferLine, fieldnum(InventTransferLine, PdsOverrideFEFO), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, Port), _inventTransferLine, fieldnum(InventTransferLine, Port), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, Price_RU), _inventTransferLine, fieldnum(InventTransferLine, Price_RU), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PriceUnit_RU), _inventTransferLine, fieldnum(InventTransferLine, PriceUnit_RU), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyReceived), _inventTransferLine, fieldnum(InventTransferLine, QtyReceived), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyReceiveNow), _inventTransferLine, fieldnum(InventTransferLine, QtyReceiveNow), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyRemainReceive), _inventTransferLine, fieldnum(InventTransferLine, QtyRemainReceive), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyRemainShip), _inventTransferLine, fieldnum(InventTransferLine, QtyRemainShip), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyScrapped), _inventTransferLine, fieldnum(InventTransferLine, QtyScrapped), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyShipNow), _inventTransferLine, fieldnum(InventTransferLine, QtyShipNow), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyShipped), _inventTransferLine, fieldnum(InventTransferLine, QtyShipped), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyTransfer), _inventTransferLine, fieldnum(InventTransferLine, QtyTransfer), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ReceiveDate), _inventTransferLine, fieldnum(InventTransferLine, ReceiveDate), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RemainStatus), _inventTransferLine, fieldnum(InventTransferLine, RemainStatus), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailAreaId), _inventTransferLine, fieldnum(InventTransferLine, RetailAreaId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailInfocodeIdEx2), _inventTransferLine, fieldnum(InventTransferLine, RetailInfocodeIdEx2), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailInformationSubcodeIdEx2), _inventTransferLine, fieldnum(InventTransferLine, RetailInformationSubcodeIdEx2), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailReplenishRefRecId), _inventTransferLine, fieldnum(InventTransferLine, RetailReplenishRefRecId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailReplenishRefTableId), _inventTransferLine, fieldnum(InventTransferLine, RetailReplenishRefTableId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ShipDate), _inventTransferLine, fieldnum(InventTransferLine, ShipDate), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, StatisticalValue), _inventTransferLine, fieldnum(InventTransferLine, StatisticalValue), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, StatProcId), _inventTransferLine, fieldnum(InventTransferLine, StatProcId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, TransactionCode), _inventTransferLine, fieldnum(InventTransferLine, TransactionCode), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, TransferId), _inventTransferLine, fieldnum(InventTransferLine, TransferId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, Transport), _inventTransferLine, fieldnum(InventTransferLine, Transport), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, UnderDeliveryPct), _inventTransferLine, fieldnum(InventTransferLine, UnderDeliveryPct), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, UnitId), _inventTransferLine, fieldnum(InventTransferLine, UnitId), 1);
+            
+            this.mapToDataSourceExtensions(_dataSourceCtx, _inventTransferLine, _tCWHSInventTransferLineEntity);
+            _inventTransferLine.trackFieldExternallySet(false);
+        }
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, InventDim _inventDim, TCWHSInventTransferLineEntity _tCWHSInventTransferLineEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, configId), _inventDim, fieldnum(InventDim, configId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventColorId), _inventDim, fieldnum(InventDim, InventColorId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventSizeId), _inventDim, fieldnum(InventDim, InventSizeId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventStyleId), _inventDim, fieldnum(InventDim, InventStyleId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, inventBatchId), _inventDim, fieldnum(InventDim, inventBatchId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, inventSerialId), _inventDim, fieldnum(InventDim, inventSerialId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, LicensePlateId), _inventDim, fieldnum(InventDim, LicensePlateId), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _inventDim, _tCWHSInventTransferLineEntity);
+        _inventDim.trackFieldExternallySet(false);
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #InventTransferLine_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #InventDim_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, InventTransferLine _inventTransferLine, TCWHSInventTransferLineEntity _tCWHSInventTransferLineEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, RecId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ITLRecId), true);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, AmountValue), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, AmountValue), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, ATPApplyDemandTimeFence), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPApplyDemandTimeFence), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, ATPApplySupplyTimeFence), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPApplySupplyTimeFence), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, ATPBackwardDemandTimeFence), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPBackwardDemandTimeFence), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, ATPBackwardSupplyTimeFence), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPBackwardSupplyTimeFence), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, ATPInclPlannedOrders), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPInclPlannedOrders), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, ATPTimeFence), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPTimeFence), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, AutoReservation), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, AutoReservation), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, CombinedTransferOrderLineDelivery), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, CombinedTransferOrderLineDelivery), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, CreatedDateTime), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, CreatedDateTime1), true);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, DeliveryDateControlType), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, DeliveryDateControlType), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, HHTHandheldUserId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, HHTHandheldUserId), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, HHTTransDate), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, HHTTransDate), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, HHTTransTime), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, HHTTransTime), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, Intracode), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, Intracode), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, IntrastatCommodity), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, IntrastatCommodity), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, IntrastatFulfillmentDate_HU), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, IntrastatFulfillmentDate_HU), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, IntrastatSpecMove_CZ), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, IntrastatSpecMove_CZ), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, InventDimId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventDimId), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, InventDimIdTo_RU), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventDimIdTo_RU), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, InventTransId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransId), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, InventTransIdReceive), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransIdReceive), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, InventTransIdScrap), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransIdScrap), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, InventTransIdTransitFrom), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransIdTransitFrom), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, InventTransIdTransitTo), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransIdTransitTo), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, ItemId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ItemId), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, LineAmount_RU), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, LineAmount_RU), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, LineNum), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, LineNum), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, OrigCountryRegionId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, OrigCountryRegionId), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, OrigCountyId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, OrigCountyId), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, OrigStateId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, OrigStateId), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, OverDeliveryPct), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, OverDeliveryPct), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, PackedExtensions), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PackedExtensions), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyReceived), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyReceived), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyReceiveNow), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyReceiveNow), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyRemainReceive), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyRemainReceive), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyRemainShip), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyRemainShip), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyScrapped), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyScrapped), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyShipNow), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyShipNow), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyShipped), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyShipped), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyTransfer), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyTransfer), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, PdsOverrideFEFO), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsOverrideFEFO), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, Port), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, Port), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, Price_RU), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, Price_RU), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, PriceUnit_RU), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PriceUnit_RU), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, QtyReceived), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyReceived), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, QtyReceiveNow), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyReceiveNow), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, QtyRemainReceive), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyRemainReceive), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, QtyRemainShip), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyRemainShip), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, QtyScrapped), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyScrapped), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, QtyShipNow), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyShipNow), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, QtyShipped), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyShipped), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, QtyTransfer), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyTransfer), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, ReceiveDate), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ReceiveDate), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, RemainStatus), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RemainStatus), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, RetailAreaId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailAreaId), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, RetailInfocodeIdEx2), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailInfocodeIdEx2), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, RetailInformationSubcodeIdEx2), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailInformationSubcodeIdEx2), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, RetailReplenishRefRecId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailReplenishRefRecId), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, RetailReplenishRefTableId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailReplenishRefTableId), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, ShipDate), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ShipDate), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, StatisticalValue), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, StatisticalValue), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, StatProcId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, StatProcId), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, TransactionCode), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, TransactionCode), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, TransferId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, TransferId), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, Transport), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, Transport), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, UnderDeliveryPct), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, UnderDeliveryPct), false);
+        this.mapDataSourceFieldToEntityField(_inventTransferLine, fieldnum(InventTransferLine, UnitId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, UnitId), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _inventTransferLine, _tCWHSInventTransferLineEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCWHSInventTransferLineEntity.fromViewDataSource(_dataSourceCtx.id(), _inventTransferLine);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, InventDim _inventDim, TCWHSInventTransferLineEntity _tCWHSInventTransferLineEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, configId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, configId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, InventColorId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventColorId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, InventSizeId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventSizeId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, InventStyleId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventStyleId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, inventBatchId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, inventBatchId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, inventSerialId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, inventSerialId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, LicensePlateId), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, LicensePlateId), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _inventDim, _tCWHSInventTransferLineEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCWHSInventTransferLineEntity.fromViewDataSource(_dataSourceCtx.id(), _inventDim);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #InventTransferLine_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #InventDim_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #InventTransferLine_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #InventDim_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(TCWHSInventTransferLineEntity _tCWHSInventTransferLineEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, ITLRecId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, AmountValue)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, ATPApplyDemandTimeFence)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, ATPApplySupplyTimeFence)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, ATPBackwardDemandTimeFence)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, ATPBackwardSupplyTimeFence)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, ATPInclPlannedOrders)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, ATPTimeFence)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, AutoReservation)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, CombinedTransferOrderLineDelivery)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, CreatedDateTime1)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, DeliveryDateControlType)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, HHTHandheldUserId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, HHTTransDate)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, HHTTransTime)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, Intracode)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, IntrastatCommodity)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, IntrastatFulfillmentDate_HU)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, IntrastatSpecMove_CZ)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, InventDimId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, InventDimIdTo_RU)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, InventTransId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, InventTransIdReceive)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, InventTransIdScrap)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, InventTransIdTransitFrom)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, InventTransIdTransitTo)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, ItemId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, LineAmount_RU)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, LineNum)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, OrigCountryRegionId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, OrigCountyId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, OrigStateId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, OverDeliveryPct)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, PackedExtensions)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyReceived)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyReceiveNow)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyRemainReceive)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyRemainShip)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyScrapped)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyShipNow)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyShipped)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyTransfer)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, PdsOverrideFEFO)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, Port)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, Price_RU)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, PriceUnit_RU)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, QtyReceived)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, QtyReceiveNow)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, QtyRemainReceive)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, QtyRemainShip)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, QtyScrapped)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, QtyShipNow)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, QtyShipped)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, QtyTransfer)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, ReceiveDate)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, RemainStatus)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, RetailAreaId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, RetailInfocodeIdEx2)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, RetailInformationSubcodeIdEx2)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, RetailReplenishRefRecId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, RetailReplenishRefTableId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, ShipDate)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, StatisticalValue)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, StatProcId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, TransactionCode)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, TransferId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, Transport)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, UnderDeliveryPct)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, UnitId)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCWHSInventTransferLineEntity, 'InventTransferLine', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(TCWHSInventTransferLineEntity _tCWHSInventTransferLineEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, configId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, InventColorId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, InventSizeId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, InventStyleId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, inventBatchId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, inventSerialId)))
+        {
+            return true;
+        }
+        if(_tCWHSInventTransferLineEntity.isFieldSet(fieldnum(TCWHSInventTransferLineEntity, LicensePlateId)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCWHSInventTransferLineEntity, 'InventDim', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #InventTransferLine_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #InventDim_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, TCWHSInventTransferLineEntity _tCWHSInventTransferLineEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, InventTransferLine _inventTransferLine)
+    {
+        boolean rtrn = true;
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('InventTransferOrders')))
+        {
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['AT','BE','BG','CY','CZ','DE','DK','EE','GR','ES','FI','FR','GB','HR','HU','IE','IT','LT','LU','LV','MT','NL','PL','PT','RO','SE','SI','SK'], _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, AmountValue), 'TCWHSInventTransferLineEntity.AmountValue', _inventTransferLine, fieldnum(InventTransferLine, AmountValue), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPApplyDemandTimeFence), 'TCWHSInventTransferLineEntity.ATPApplyDemandTimeFence', _inventTransferLine, fieldnum(InventTransferLine, ATPApplyDemandTimeFence), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPApplySupplyTimeFence), 'TCWHSInventTransferLineEntity.ATPApplySupplyTimeFence', _inventTransferLine, fieldnum(InventTransferLine, ATPApplySupplyTimeFence), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPBackwardDemandTimeFence), 'TCWHSInventTransferLineEntity.ATPBackwardDemandTimeFence', _inventTransferLine, fieldnum(InventTransferLine, ATPBackwardDemandTimeFence), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPBackwardSupplyTimeFence), 'TCWHSInventTransferLineEntity.ATPBackwardSupplyTimeFence', _inventTransferLine, fieldnum(InventTransferLine, ATPBackwardSupplyTimeFence), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPInclPlannedOrders), 'TCWHSInventTransferLineEntity.ATPInclPlannedOrders', _inventTransferLine, fieldnum(InventTransferLine, ATPInclPlannedOrders), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ATPTimeFence), 'TCWHSInventTransferLineEntity.ATPTimeFence', _inventTransferLine, fieldnum(InventTransferLine, ATPTimeFence), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, AutoReservation), 'TCWHSInventTransferLineEntity.AutoReservation', _inventTransferLine, fieldnum(InventTransferLine, AutoReservation), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, CombinedTransferOrderLineDelivery), 'TCWHSInventTransferLineEntity.CombinedTransferOrderLineDelivery', _inventTransferLine, fieldnum(InventTransferLine, CombinedTransferOrderLineDelivery), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, DeliveryDateControlType), 'TCWHSInventTransferLineEntity.DeliveryDateControlType', _inventTransferLine, fieldnum(InventTransferLine, DeliveryDateControlType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, HHTHandheldUserId), 'TCWHSInventTransferLineEntity.HHTHandheldUserId', _inventTransferLine, fieldnum(InventTransferLine, HHTHandheldUserId), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, HHTTransDate), 'TCWHSInventTransferLineEntity.HHTTransDate', _inventTransferLine, fieldnum(InventTransferLine, HHTTransDate), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, HHTTransTime), 'TCWHSInventTransferLineEntity.HHTTransTime', _inventTransferLine, fieldnum(InventTransferLine, HHTTransTime), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, Intracode), 'TCWHSInventTransferLineEntity.Intracode', _inventTransferLine, fieldnum(InventTransferLine, Intracode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, IntrastatCommodity), 'TCWHSInventTransferLineEntity.IntrastatCommodity', _inventTransferLine, fieldnum(InventTransferLine, IntrastatCommodity), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['HU'], _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, IntrastatFulfillmentDate_HU), 'TCWHSInventTransferLineEntity.IntrastatFulfillmentDate_HU', _inventTransferLine, fieldnum(InventTransferLine, IntrastatFulfillmentDate_HU), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, IntrastatSpecMove_CZ), 'TCWHSInventTransferLineEntity.IntrastatSpecMove_CZ', _inventTransferLine, fieldnum(InventTransferLine, IntrastatSpecMove_CZ), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['RU'], _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventDimIdTo_RU), 'TCWHSInventTransferLineEntity.InventDimIdTo_RU', _inventTransferLine, fieldnum(InventTransferLine, InventDimIdTo_RU), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransId), 'TCWHSInventTransferLineEntity.InventTransId', _inventTransferLine, fieldnum(InventTransferLine, InventTransId), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransIdReceive), 'TCWHSInventTransferLineEntity.InventTransIdReceive', _inventTransferLine, fieldnum(InventTransferLine, InventTransIdReceive), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransIdScrap), 'TCWHSInventTransferLineEntity.InventTransIdScrap', _inventTransferLine, fieldnum(InventTransferLine, InventTransIdScrap), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransIdTransitFrom), 'TCWHSInventTransferLineEntity.InventTransIdTransitFrom', _inventTransferLine, fieldnum(InventTransferLine, InventTransIdTransitFrom), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, InventTransIdTransitTo), 'TCWHSInventTransferLineEntity.InventTransIdTransitTo', _inventTransferLine, fieldnum(InventTransferLine, InventTransIdTransitTo), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ItemId), 'TCWHSInventTransferLineEntity.ItemId', _inventTransferLine, fieldnum(InventTransferLine, ItemId), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['RU'], _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, LineAmount_RU), 'TCWHSInventTransferLineEntity.LineAmount_RU', _inventTransferLine, fieldnum(InventTransferLine, LineAmount_RU), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, LineNum), 'TCWHSInventTransferLineEntity.LineNum', _inventTransferLine, fieldnum(InventTransferLine, LineNum), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, OrigCountryRegionId), 'TCWHSInventTransferLineEntity.OrigCountryRegionId', _inventTransferLine, fieldnum(InventTransferLine, OrigCountryRegionId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['IT'], _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, OrigCountyId), 'TCWHSInventTransferLineEntity.OrigCountyId', _inventTransferLine, fieldnum(InventTransferLine, OrigCountyId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, OrigStateId), 'TCWHSInventTransferLineEntity.OrigStateId', _inventTransferLine, fieldnum(InventTransferLine, OrigStateId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, OverDeliveryPct), 'TCWHSInventTransferLineEntity.OverDeliveryPct', _inventTransferLine, fieldnum(InventTransferLine, OverDeliveryPct), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PackedExtensions), 'TCWHSInventTransferLineEntity.PackedExtensions', _inventTransferLine, fieldnum(InventTransferLine, PackedExtensions), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyReceived), 'TCWHSInventTransferLineEntity.PdsCWQtyReceived', _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyReceived), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyReceiveNow), 'TCWHSInventTransferLineEntity.PdsCWQtyReceiveNow', _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyReceiveNow), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyRemainReceive), 'TCWHSInventTransferLineEntity.PdsCWQtyRemainReceive', _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyRemainReceive), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyRemainShip), 'TCWHSInventTransferLineEntity.PdsCWQtyRemainShip', _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyRemainShip), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyScrapped), 'TCWHSInventTransferLineEntity.PdsCWQtyScrapped', _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyScrapped), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyShipNow), 'TCWHSInventTransferLineEntity.PdsCWQtyShipNow', _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyShipNow), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyShipped), 'TCWHSInventTransferLineEntity.PdsCWQtyShipped', _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyShipped), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsCWQtyTransfer), 'TCWHSInventTransferLineEntity.PdsCWQtyTransfer', _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyTransfer), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PdsOverrideFEFO), 'TCWHSInventTransferLineEntity.PdsOverrideFEFO', _inventTransferLine, fieldnum(InventTransferLine, PdsOverrideFEFO), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, Port), 'TCWHSInventTransferLineEntity.Port', _inventTransferLine, fieldnum(InventTransferLine, Port), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['RU'], _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, Price_RU), 'TCWHSInventTransferLineEntity.Price_RU', _inventTransferLine, fieldnum(InventTransferLine, Price_RU), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['RU'], _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, PriceUnit_RU), 'TCWHSInventTransferLineEntity.PriceUnit_RU', _inventTransferLine, fieldnum(InventTransferLine, PriceUnit_RU), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyReceived), 'TCWHSInventTransferLineEntity.QtyReceived', _inventTransferLine, fieldnum(InventTransferLine, QtyReceived), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyReceiveNow), 'TCWHSInventTransferLineEntity.QtyReceiveNow', _inventTransferLine, fieldnum(InventTransferLine, QtyReceiveNow), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyRemainReceive), 'TCWHSInventTransferLineEntity.QtyRemainReceive', _inventTransferLine, fieldnum(InventTransferLine, QtyRemainReceive), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyRemainShip), 'TCWHSInventTransferLineEntity.QtyRemainShip', _inventTransferLine, fieldnum(InventTransferLine, QtyRemainShip), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyScrapped), 'TCWHSInventTransferLineEntity.QtyScrapped', _inventTransferLine, fieldnum(InventTransferLine, QtyScrapped), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyShipNow), 'TCWHSInventTransferLineEntity.QtyShipNow', _inventTransferLine, fieldnum(InventTransferLine, QtyShipNow), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyShipped), 'TCWHSInventTransferLineEntity.QtyShipped', _inventTransferLine, fieldnum(InventTransferLine, QtyShipped), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, QtyTransfer), 'TCWHSInventTransferLineEntity.QtyTransfer', _inventTransferLine, fieldnum(InventTransferLine, QtyTransfer), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ReceiveDate), 'TCWHSInventTransferLineEntity.ReceiveDate', _inventTransferLine, fieldnum(InventTransferLine, ReceiveDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RemainStatus), 'TCWHSInventTransferLineEntity.RemainStatus', _inventTransferLine, fieldnum(InventTransferLine, RemainStatus), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailAreaId), 'TCWHSInventTransferLineEntity.RetailAreaId', _inventTransferLine, fieldnum(InventTransferLine, RetailAreaId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailInfocodeIdEx2), 'TCWHSInventTransferLineEntity.RetailInfocodeIdEx2', _inventTransferLine, fieldnum(InventTransferLine, RetailInfocodeIdEx2), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailInformationSubcodeIdEx2), 'TCWHSInventTransferLineEntity.RetailInformationSubcodeIdEx2', _inventTransferLine, fieldnum(InventTransferLine, RetailInformationSubcodeIdEx2), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailReplenishRefRecId), 'TCWHSInventTransferLineEntity.RetailReplenishRefRecId', _inventTransferLine, fieldnum(InventTransferLine, RetailReplenishRefRecId), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, RetailReplenishRefTableId), 'TCWHSInventTransferLineEntity.RetailReplenishRefTableId', _inventTransferLine, fieldnum(InventTransferLine, RetailReplenishRefTableId), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, ShipDate), 'TCWHSInventTransferLineEntity.ShipDate', _inventTransferLine, fieldnum(InventTransferLine, ShipDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['AT','BE','BG','CY','CZ','DE','DK','EE','GR','ES','FI','FR','GB','HR','HU','IE','IT','LT','LU','LV','MT','NL','PL','PT','RO','SE','SI','SK'], _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, StatisticalValue), 'TCWHSInventTransferLineEntity.StatisticalValue', _inventTransferLine, fieldnum(InventTransferLine, StatisticalValue), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, StatProcId), 'TCWHSInventTransferLineEntity.StatProcId', _inventTransferLine, fieldnum(InventTransferLine, StatProcId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, TransactionCode), 'TCWHSInventTransferLineEntity.TransactionCode', _inventTransferLine, fieldnum(InventTransferLine, TransactionCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, TransferId), 'TCWHSInventTransferLineEntity.TransferId', _inventTransferLine, fieldnum(InventTransferLine, TransferId), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, Transport), 'TCWHSInventTransferLineEntity.Transport', _inventTransferLine, fieldnum(InventTransferLine, Transport), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, UnderDeliveryPct), 'TCWHSInventTransferLineEntity.UnderDeliveryPct', _inventTransferLine, fieldnum(InventTransferLine, UnderDeliveryPct), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInventTransferLineEntity, fieldnum(TCWHSInventTransferLineEntity, UnitId), 'TCWHSInventTransferLineEntity.UnitId', _inventTransferLine, fieldnum(InventTransferLine, UnitId), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateDataSourceExtensions(_entityCtx, _tCWHSInventTransferLineEntity, _dataSourceCtx, _inventTransferLine) ? rtrn : false;
+        }
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #InventTransferLine_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, InventTransferLine _inventTransferLine, InventTransferLine _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, AmountValue), _matchingRecord, fieldnum(InventTransferLine, AmountValue), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, ATPApplyDemandTimeFence), _matchingRecord, fieldnum(InventTransferLine, ATPApplyDemandTimeFence), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, ATPApplySupplyTimeFence), _matchingRecord, fieldnum(InventTransferLine, ATPApplySupplyTimeFence), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, ATPBackwardDemandTimeFence), _matchingRecord, fieldnum(InventTransferLine, ATPBackwardDemandTimeFence), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, ATPBackwardSupplyTimeFence), _matchingRecord, fieldnum(InventTransferLine, ATPBackwardSupplyTimeFence), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, ATPInclPlannedOrders), _matchingRecord, fieldnum(InventTransferLine, ATPInclPlannedOrders), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, ATPTimeFence), _matchingRecord, fieldnum(InventTransferLine, ATPTimeFence), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, AutoReservation), _matchingRecord, fieldnum(InventTransferLine, AutoReservation), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, CombinedTransferOrderLineDelivery), _matchingRecord, fieldnum(InventTransferLine, CombinedTransferOrderLineDelivery), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, DeliveryDateControlType), _matchingRecord, fieldnum(InventTransferLine, DeliveryDateControlType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, HHTHandheldUserId), _matchingRecord, fieldnum(InventTransferLine, HHTHandheldUserId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, HHTTransDate), _matchingRecord, fieldnum(InventTransferLine, HHTTransDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, HHTTransTime), _matchingRecord, fieldnum(InventTransferLine, HHTTransTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, Intracode), _matchingRecord, fieldnum(InventTransferLine, Intracode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, IntrastatCommodity), _matchingRecord, fieldnum(InventTransferLine, IntrastatCommodity), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, IntrastatFulfillmentDate_HU), _matchingRecord, fieldnum(InventTransferLine, IntrastatFulfillmentDate_HU), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, IntrastatSpecMove_CZ), _matchingRecord, fieldnum(InventTransferLine, IntrastatSpecMove_CZ), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, InventDimId), _matchingRecord, fieldnum(InventTransferLine, InventDimId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, InventDimIdTo_RU), _matchingRecord, fieldnum(InventTransferLine, InventDimIdTo_RU), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, InventTransId), _matchingRecord, fieldnum(InventTransferLine, InventTransId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, InventTransIdReceive), _matchingRecord, fieldnum(InventTransferLine, InventTransIdReceive), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, InventTransIdScrap), _matchingRecord, fieldnum(InventTransferLine, InventTransIdScrap), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, InventTransIdTransitFrom), _matchingRecord, fieldnum(InventTransferLine, InventTransIdTransitFrom), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, InventTransIdTransitTo), _matchingRecord, fieldnum(InventTransferLine, InventTransIdTransitTo), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, ItemId), _matchingRecord, fieldnum(InventTransferLine, ItemId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, LineAmount_RU), _matchingRecord, fieldnum(InventTransferLine, LineAmount_RU), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, LineNum), _matchingRecord, fieldnum(InventTransferLine, LineNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, OrigCountryRegionId), _matchingRecord, fieldnum(InventTransferLine, OrigCountryRegionId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, OrigCountyId), _matchingRecord, fieldnum(InventTransferLine, OrigCountyId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, OrigStateId), _matchingRecord, fieldnum(InventTransferLine, OrigStateId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, OverDeliveryPct), _matchingRecord, fieldnum(InventTransferLine, OverDeliveryPct), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, PackedExtensions), _matchingRecord, fieldnum(InventTransferLine, PackedExtensions), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyReceived), _matchingRecord, fieldnum(InventTransferLine, PdsCWQtyReceived), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyReceiveNow), _matchingRecord, fieldnum(InventTransferLine, PdsCWQtyReceiveNow), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyRemainReceive), _matchingRecord, fieldnum(InventTransferLine, PdsCWQtyRemainReceive), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyRemainShip), _matchingRecord, fieldnum(InventTransferLine, PdsCWQtyRemainShip), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyScrapped), _matchingRecord, fieldnum(InventTransferLine, PdsCWQtyScrapped), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyShipNow), _matchingRecord, fieldnum(InventTransferLine, PdsCWQtyShipNow), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyShipped), _matchingRecord, fieldnum(InventTransferLine, PdsCWQtyShipped), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, PdsCWQtyTransfer), _matchingRecord, fieldnum(InventTransferLine, PdsCWQtyTransfer), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, PdsOverrideFEFO), _matchingRecord, fieldnum(InventTransferLine, PdsOverrideFEFO), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, Port), _matchingRecord, fieldnum(InventTransferLine, Port), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, Price_RU), _matchingRecord, fieldnum(InventTransferLine, Price_RU), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, PriceUnit_RU), _matchingRecord, fieldnum(InventTransferLine, PriceUnit_RU), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, QtyReceived), _matchingRecord, fieldnum(InventTransferLine, QtyReceived), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, QtyReceiveNow), _matchingRecord, fieldnum(InventTransferLine, QtyReceiveNow), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, QtyRemainReceive), _matchingRecord, fieldnum(InventTransferLine, QtyRemainReceive), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, QtyRemainShip), _matchingRecord, fieldnum(InventTransferLine, QtyRemainShip), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, QtyScrapped), _matchingRecord, fieldnum(InventTransferLine, QtyScrapped), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, QtyShipNow), _matchingRecord, fieldnum(InventTransferLine, QtyShipNow), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, QtyShipped), _matchingRecord, fieldnum(InventTransferLine, QtyShipped), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, QtyTransfer), _matchingRecord, fieldnum(InventTransferLine, QtyTransfer), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, ReceiveDate), _matchingRecord, fieldnum(InventTransferLine, ReceiveDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, RemainStatus), _matchingRecord, fieldnum(InventTransferLine, RemainStatus), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, RetailAreaId), _matchingRecord, fieldnum(InventTransferLine, RetailAreaId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, RetailInfocodeIdEx2), _matchingRecord, fieldnum(InventTransferLine, RetailInfocodeIdEx2), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, RetailInformationSubcodeIdEx2), _matchingRecord, fieldnum(InventTransferLine, RetailInformationSubcodeIdEx2), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, RetailReplenishRefRecId), _matchingRecord, fieldnum(InventTransferLine, RetailReplenishRefRecId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, RetailReplenishRefTableId), _matchingRecord, fieldnum(InventTransferLine, RetailReplenishRefTableId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, ShipDate), _matchingRecord, fieldnum(InventTransferLine, ShipDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, StatisticalValue), _matchingRecord, fieldnum(InventTransferLine, StatisticalValue), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, StatProcId), _matchingRecord, fieldnum(InventTransferLine, StatProcId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, TransactionCode), _matchingRecord, fieldnum(InventTransferLine, TransactionCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, TransferId), _matchingRecord, fieldnum(InventTransferLine, TransferId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, Transport), _matchingRecord, fieldnum(InventTransferLine, Transport), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, UnderDeliveryPct), _matchingRecord, fieldnum(InventTransferLine, UnderDeliveryPct), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventTransferLine, fieldnum(InventTransferLine, UnitId), _matchingRecord, fieldnum(InventTransferLine, UnitId), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCWHSInventTransferLineEntity), _inventTransferLine, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, InventDim _inventDim, InventDim _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, configId), _matchingRecord, fieldnum(InventDim, configId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, InventColorId), _matchingRecord, fieldnum(InventDim, InventColorId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, InventSizeId), _matchingRecord, fieldnum(InventDim, InventSizeId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, InventStyleId), _matchingRecord, fieldnum(InventDim, InventStyleId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, inventBatchId), _matchingRecord, fieldnum(InventDim, inventBatchId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, inventSerialId), _matchingRecord, fieldnum(InventDim, inventSerialId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, LicensePlateId), _matchingRecord, fieldnum(InventDim, LicensePlateId), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCWHSInventTransferLineEntity), _inventDim, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #InventTransferLine_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #InventDim_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+        // Ensure that the entity configuration key is enabled
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('LedgerBasic')))
+        {
+            // Entity configuration key is disabled
+            throw error(strfmt("@ApplicationPlatform:DataEntityConfigKeyDisabled",'LedgerBasic'));
+        }
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('InventTransferOrders')))
+        {
+            // Root data source configuration key is disabled
+            throw error(strfmt("@ApplicationPlatform:DataEntityDataSourceConfigKeyDisabled",'InventTransferLine','InventTransferOrders'));
+        }
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #InventDim_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS2(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'InventTransferLine', m_InventTransferLine, this.getDataSourceId('InventTransferLine'), this.getDataSourceRuntimeId('InventTransferLine'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'InventDim', m_InventDim, this.getDataSourceId('InventDim'), this.getDataSourceRuntimeId('InventDim'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS2(InventDim _originalRecord, InventDim _updatedRecord)
+    {
+        if (_originalRecord.configId != _updatedRecord.configId)
+        {
+            return true;
+        }
+        if (_originalRecord.InventColorId != _updatedRecord.InventColorId)
+        {
+            return true;
+        }
+        if (_originalRecord.InventSizeId != _updatedRecord.InventSizeId)
+        {
+            return true;
+        }
+        if (_originalRecord.InventStyleId != _updatedRecord.InventStyleId)
+        {
+            return true;
+        }
+        if (_originalRecord.inventBatchId != _updatedRecord.inventBatchId)
+        {
+            return true;
+        }
+        if (_originalRecord.inventSerialId != _updatedRecord.inventSerialId)
+        {
+            return true;
+        }
+        if (_originalRecord.LicensePlateId != _updatedRecord.LicensePlateId)
+        {
+            return true;
+        }
+        return false;
+    }
+    private InventTransferLine LookForUniqueKeyMatch_DS1(TCWHSInventTransferLineEntity _tCWHSInventTransferLineEntity, InventTransferLine _inventTransferLine)
+    {
+        InventTransferLine inventTransferLine_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                inventTransferLine_
+        where
+            inventTransferLine_.TransferId == _inventTransferLine.TransferId && inventTransferLine_.LineNum == _inventTransferLine.LineNum
+        ;
+        
+        if (inventTransferLine_)
+        {
+            return inventTransferLine_;
+        }
+        
+        select
+            forUpdate
+            firstOnly
+                inventTransferLine_
+        where
+            inventTransferLine_.InventTransId == _inventTransferLine.InventTransId
+        ;
+        
+        if (inventTransferLine_)
+        {
+            return inventTransferLine_;
+        }
+        
+        select
+            forUpdate
+            firstOnly
+                inventTransferLine_
+        where
+            inventTransferLine_.InventTransIdReceive == _inventTransferLine.InventTransIdReceive
+        ;
+        
+        if (inventTransferLine_)
+        {
+            return inventTransferLine_;
+        }
+        
+        select
+            forUpdate
+            firstOnly
+                inventTransferLine_
+        where
+            inventTransferLine_.InventTransIdTransitTo == _inventTransferLine.InventTransIdTransitTo
+        ;
+        
+        if (inventTransferLine_)
+        {
+            return inventTransferLine_;
+        }
+        
+        select
+            forUpdate
+            firstOnly
+                inventTransferLine_
+        where
+            inventTransferLine_.InventTransIdTransitFrom == _inventTransferLine.InventTransIdTransitFrom
+        ;
+        
+        if (inventTransferLine_)
+        {
+            return inventTransferLine_;
+        }
+        
+        return inventTransferLine_;
+    }
+    private InventDim LookForUniqueKeyMatch_DS2(TCWHSInventTransferLineEntity _tCWHSInventTransferLineEntity, InventDim _inventDim)
+    {
+        InventDim inventDim_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        inventDim_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                configId, InventColorId, InventSizeId, InventStyleId, inventBatchId, inventSerialId, LicensePlateId, inventDimId
+            from
+                inventDim_
+        where
+            inventDim_.RecId == _inventDim.RecId
+        ;
+        
+        if (inventDim_)
+        {
+            return inventDim_;
+        }
+        
+        return inventDim_;
+    }
+
+}
+

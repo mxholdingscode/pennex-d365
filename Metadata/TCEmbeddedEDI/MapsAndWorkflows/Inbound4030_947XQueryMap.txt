@@ -1,0 +1,1593 @@
+﻿(: Module-WHS :)
+(: Function-InventoryAdjustment :)
+(: SubFunction-InventoryAdjustment :)
+(: DocClass-X12_947_4030Class :)
+(: DataEngine-Default :)
+declare function local:fnTrueFalseToNoYesString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="false" code="No"/>
+		<method name="False" code="No"/>
+		<method name="true" code="Yes"/>
+		<method name="True" code="Yes"/>
+	</methodCodes>
+	return data($methodCodes//method[@name=$inCode]/@code)
+};
+declare function local:repeat-string 
+  ( $stringToRepeat as xs:string? ,
+    $count as xs:integer )  as xs:string {
+       
+   string-join((for $i in 1 to $count return $stringToRepeat),
+                        '')
+ } ;
+
+declare function local:pad-integer-to-length 
+  ( $integerToPad as xs:anyAtomicType? ,
+    $length as xs:integer )  as xs:string {
+       
+   if ($length < string-length(string($integerToPad)))
+   then error(xs:QName('local:Integer_Longer_Than_Length'))
+   else concat
+         (local:repeat-string(
+            '0',$length - string-length(string($integerToPad))),
+          string($integerToPad))
+ } ;
+
+declare function local:fnErpChargeCategoryLookupString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="0" code="Fixed"/>
+		<method name="1" code="Pcs"/>
+		<method name="2" code="Percent"/>
+		<method name="3" code="InterCompanyPercent"/>
+	</methodCodes>
+	return data($methodCodes//method[@name=$inCode]/@code)
+};
+declare function local:fnDateToAXString($inDate as xs:date) as xs:string
+{
+  let $yr := local:pad-integer-to-length(fn:year-from-date($inDate),4)
+  let $mn := local:pad-integer-to-length(fn:month-from-date($inDate),2)
+  let $dy := local:pad-integer-to-length(fn:day-from-date($inDate),2)
+  let $str := fn:concat($yr,'-',$mn,'-',$dy)
+
+  return $str
+};
+
+declare function local:fnInvRptPostingTypeLookupString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="0" code="PurchaseOrder"/>
+		<method name="1" code="TransferOrder"/>
+		<method name="2" code="TransferJournal"/>
+		<method name="3" code="ReturnOrder"/>
+	</methodCodes>
+	return data($methodCodes//method[@name=$inCode]/@code)
+};
+let $ReceiptAdviceDataEx := /X12_947_4030Class/TS_947/InventReport/InventReportDataEx
+return
+<TCInInvRptDoc>
+	{
+	if (/X12_947_4030Class/TS_947/InventReport/JournalType/text() = '4') then
+	<TCInvRptHdr>
+		<AreLinesDeletedAfterPosting>No</AreLinesDeletedAfterPosting>
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/JournalName ) then
+				<JournalNameId>
+					{
+					/X12_947_4030Class/TS_947/InventReport/JournalName/text()
+					}
+				</JournalNameId>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/DefaultSite ) then
+				<DefaultInventorySiteId>
+					{
+					/X12_947_4030Class/TS_947/InventReport/DefaultSite/text()
+					}
+				</DefaultInventorySiteId>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/DefaultWarehouse ) then
+				<DefaultWarehouseId>
+					{
+					/X12_947_4030Class/TS_947/InventReport/DefaultWarehouse/text()
+					}
+				</DefaultWarehouseId>
+			else ()
+		}
+		{
+		for $W19Grp in /X12_947_4030Class/TS_947/BaseW19Grp 
+		let $ReceiptLineDetails := $W19Grp/InventReportLines
+		let $curDateTime := fn:current-date()
+		return
+			(
+			for $ReceiptLineDetail in $ReceiptLineDetails 
+			return 
+			<TCInvRptLine>
+				{
+					if( $ReceiptLineDetail/ItemID ) then
+						<ItemNumber>
+							{
+							$ReceiptLineDetail/ItemID/text()
+							}
+						</ItemNumber>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/LineNum ) then
+						<LineNumber>
+							{
+							$ReceiptLineDetail/LineNum/text()
+							}
+						</LineNumber>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/DefaultSite ) then
+						<InventorySiteId>
+							{
+							$ReceiptLineDetail/DefaultSite/text()
+							}
+						</InventorySiteId>
+					else if( /X12_947_4030Class/TS_947/InventReport/DefaultSite ) then
+						<InventorySiteId>
+							{
+							/X12_947_4030Class/TS_947/InventReport/DefaultSite/text()
+							}
+						</InventorySiteId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/DefaultWarehouse ) then
+						<WarehouseId>
+							{
+							$ReceiptLineDetail/DefaultWarehouse/text()
+							}
+						</WarehouseId>
+					else if( /X12_947_4030Class/TS_947/InventReport/DefaultWarehouse ) then
+						<WarehouseId>
+							{
+							/X12_947_4030Class/TS_947/InventReport/DefaultWarehouse/text()
+							}
+						</WarehouseId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/DefaultLocation ) then
+						<WarehouseLocationId>
+							{
+							$ReceiptLineDetail/DefaultLocation/text()
+							}
+						</WarehouseLocationId>
+					else if( /X12_947_4030Class/TS_947/InventReport/DefaultLocation ) then
+						<WarehouseLocationId>
+							{
+							/X12_947_4030Class/TS_947/InventReport/DefaultLocation/text()
+							}
+						</WarehouseLocationId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/Color ) then
+						<ProductColorId>
+							{
+							$ReceiptLineDetail/ItemDetailData/Color/text()
+							}
+						</ProductColorId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/Size ) then
+						<ProductSizeId>
+							{
+							$ReceiptLineDetail/ItemDetailData/Size/text()
+							}
+						</ProductSizeId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/Style ) then
+						<ProductConfigurationId>
+							{
+							$ReceiptLineDetail/ItemDetailData/Style/text()
+							}
+						</ProductConfigurationId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/R2Style ) then
+						<ProductStyleId>
+							{
+							$ReceiptLineDetail/ItemDetailData/R2Style/text()
+							}
+						</ProductStyleId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/LotNumber ) then
+						<ItemBatchNumber>
+							{
+							$ReceiptLineDetail/ItemDetailData/LotNumber/text()
+							}
+						</ItemBatchNumber>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/SerialNumber ) then
+						<ItemSerialNumber>
+							{
+							$ReceiptLineDetail/ItemDetailData/SerialNumber/text()
+							}
+						</ItemSerialNumber>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/InventoryWmsLocation ) then
+						<WarehouseLocationId>
+							{
+							$ReceiptLineDetail/ItemDetailData/InventoryWmsLocation/text()
+							}
+						</WarehouseLocationId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/Qty ) then
+						<CountedQuantity>
+							{
+							$ReceiptLineDetail/Qty/text()
+							}
+						</CountedQuantity>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/CW_Qty ) then
+						<CountedCatchWeightQuantity>
+							{
+							$ReceiptLineDetail/CW_Qty/text()
+							}
+						</CountedCatchWeightQuantity>
+					else ()
+				}
+				{
+					if( /X12_947_4030Class/TS_947/InventReport/PostingDate ) then
+						<CountingDate>
+							{
+							xs:date(substring(/X12_947_4030Class/TS_947/InventReport/PostingDate/text(),1,10))
+							}
+						</CountingDate>
+					else (
+						<CountingDate>
+							{
+							local:fnDateToAXString($curDateTime)
+							}
+						</CountingDate>
+					)
+				}
+				{
+					if( $ReceiptLineDetail/CountingReasonCode ) then
+						<CountingReasonCode>
+							{
+							$ReceiptLineDetail/CountingReasonCode/text()
+							}
+						</CountingReasonCode>
+					else ()
+				}
+			</TCInvRptLine>
+			)
+		}
+		{
+		<TCInvRptExtHdr>
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AppServerGuid ) then
+				<AppServerGuid>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AppServerGuid/text()
+					}
+				</AppServerGuid>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AppServerRecID ) then
+				<AppServerRecID>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AppServerRecID/text()
+					}
+				</AppServerRecID>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/MailboxMessageID ) then
+				<InboundMessageId>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/MailboxMessageID/text()
+					}
+				</InboundMessageId>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/W15/ActionCd ) then
+				<ActionCode>
+					{
+					/X12_947_4030Class/TS_947/W15/ActionCd/text()
+					}
+				</ActionCode>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AdjustmentNumber ) then
+				<AdjustmentNumber>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AdjustmentNumber/text()
+					}
+				</AdjustmentNumber>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/W15/AdjmntNum1 ) then
+				<AdjustmentNumber1>
+					{
+					/X12_947_4030Class/TS_947/W15/AdjmntNum1/text()
+					}
+				</AdjustmentNumber1>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/DocumentDate ) then
+				<DocumentDate>
+					{
+					xs:date(substring(/X12_947_4030Class/TS_947/InventReport/DocumentDate /text(),1,10))
+					}
+				</DocumentDate>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/W15/TransSetPurpCd ) then
+				<PurposeCode>
+					{
+					/X12_947_4030Class/TS_947/W15/TransSetPurpCd/text()
+					}
+				</PurposeCode>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/ProfileID ) then
+				<TradingPartnerID>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/ProfileID/text()
+					}
+				</TradingPartnerID>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/W15/TransSetPurpCd ) then
+				<TypeCode>
+					{
+					/X12_947_4030Class/TS_947/W15/TransSetPurpCd/text()
+					}
+				</TypeCode>
+			else ()
+		}
+			{
+			for $AddrInfoEx in $ReceiptAdviceDataEx/AddrInfoEx 
+			return 
+			<TCInvRptH_EdiAddrs>
+				{
+					if( $AddrInfoEx/AddressTypeCode ) then
+						<AddrId>
+							{
+							$AddrInfoEx/AddressTypeCode/text()
+							}
+						</AddrId>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/AddressName ) then
+						<AddrName>
+							{
+							$AddrInfoEx/AddressName/text()
+							}
+						</AddrName>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/City ) then
+						<City>
+							{
+							$AddrInfoEx/City/text()
+							}
+						</City>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/Contact1 ) then
+						<Contact1>
+							{
+							$AddrInfoEx/Contact1/text()
+							}
+						</Contact1>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/Contact2 ) then
+						<Contact2>
+							{
+							$AddrInfoEx/Contact2/text()
+							}
+						</Contact2>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/Nation ) then
+						<Country>
+							{
+							$AddrInfoEx/Nation/text()
+							}
+						</Country>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/LocationCode ) then
+						<LocCode>
+							{
+							$AddrInfoEx/LocationCode/text()
+							}
+						</LocCode>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/LocationCodeQualifier ) then
+						<LocCodeQual>
+							{
+							$AddrInfoEx/LocationCodeQualifier/text()
+							}
+						</LocCodeQual>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/StreetAddr1 ) then
+						<StAddr1>
+							{
+							$AddrInfoEx/StreetAddr1/text()
+							}
+						</StAddr1>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/StreetAddr2 ) then
+						<StAddr2>
+							{
+							$AddrInfoEx/StreetAddr2/text()
+							}
+						</StAddr2>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/State ) then
+						<State>
+							{
+							$AddrInfoEx/State/text()
+							}
+						</State>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/Zip ) then
+						<Zip>
+							{
+							$AddrInfoEx/Zip/text()
+							}
+						</Zip>
+					else ()
+				}
+			</TCInvRptH_EdiAddrs>
+			}
+			{
+			for $Dates in $ReceiptAdviceDataEx/Dates 
+			return 
+			<TCInvRptH_EdiDates>
+					{
+						if( $Dates/Qualifier ) then
+							<DateQualifier>
+								{
+								$Dates/Qualifier/text()
+								}
+							</DateQualifier>
+						else ()
+					}
+					<EDIDate>
+						{
+						$Dates/RawDate/text()
+						}
+					</EDIDate>
+					{
+						if( $Dates/RawTime ) then
+							<EDITime>
+								{
+								$Dates/RawTime/text()
+								}
+							</EDITime>
+						else ()
+					}
+			</TCInvRptH_EdiDates>
+			}
+			{
+			for $HdrNote in $ReceiptAdviceDataEx/HdrNote 
+			return 
+			<TCInvRptH_EdiNotes>
+				<EdiNote>
+					{
+					$HdrNote/EdiNote/text()
+					}
+				</EdiNote>
+			</TCInvRptH_EdiNotes>
+			}
+			{
+			for $RefData in $ReceiptAdviceDataEx/RefData 
+			return 
+			<TCInvRptH_EdiRefs>
+				<EdiSegmentName>
+					{
+					$RefData/EdiSegmentName/text()
+					}
+				</EdiSegmentName>
+				<RefCode>
+					{
+					$RefData/ReferenceCode/text()
+					}
+				</RefCode>
+				<RefValue1>
+					{
+					$RefData/ReferenceValue1/text()
+					}
+				</RefValue1>
+				<RefValue2>
+					{
+					$RefData/ReferenceValue2/text()
+					}
+				</RefValue2>
+				<RefValue3>
+					{
+					$RefData/ReferenceValue3/text()
+					}
+				</RefValue3>
+				<RefValue4>
+					{
+					$RefData/ReferenceValue4/text()
+					}
+				</RefValue4>
+				<RefValue5>
+					{
+					$RefData/ReferenceValue5/text()
+					}
+				</RefValue5>
+				<RefValue6>
+					{
+					$RefData/ReferenceValue6/text()
+					}
+				</RefValue6>
+			</TCInvRptH_EdiRefs>
+			}
+		</TCInvRptExtHdr>
+	}
+	</TCInvRptHdr>
+	else ()
+	}
+	{
+	if (/X12_947_4030Class/TS_947/InventReport/JournalType/text() = '1') then
+	<TCInvAdjRptHdr>
+		<AreLinesDeletedAfterPosting>No</AreLinesDeletedAfterPosting>
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/JournalName ) then
+				<JournalNameId>
+					{
+					/X12_947_4030Class/TS_947/InventReport/JournalName/text()
+					}
+				</JournalNameId>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/DefaultSite ) then
+				<DefaultInventorySiteId>
+					{
+					/X12_947_4030Class/TS_947/InventReport/DefaultSite/text()
+					}
+				</DefaultInventorySiteId>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/DefaultWarehouse ) then
+				<DefaultWarehouseId>
+					{
+					/X12_947_4030Class/TS_947/InventReport/DefaultWarehouse/text()
+					}
+				</DefaultWarehouseId>
+			else ()
+		}
+		{
+		for $W19Grp in /X12_947_4030Class/TS_947/BaseW19Grp 
+		let $ReceiptLineDetails := $W19Grp/InventReportLines
+		let $curDateTime := fn:current-date()
+		return
+			(
+			for $ReceiptLineDetail in $ReceiptLineDetails 
+			return 
+			<TCInvAdjRptLine>
+				{
+					if( $ReceiptLineDetail/ItemID ) then
+						<ItemNumber>
+							{
+							$ReceiptLineDetail/ItemID/text()
+							}
+						</ItemNumber>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/LineNum ) then
+						<LineNumber>
+							{
+							$ReceiptLineDetail/LineNum/text()
+							}
+						</LineNumber>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/Color ) then
+						<ProductColorId>
+							{
+							$ReceiptLineDetail/ItemDetailData/Color/text()
+							}
+						</ProductColorId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/Size ) then
+						<ProductSizeId>
+							{
+							$ReceiptLineDetail/ItemDetailData/Size/text()
+							}
+						</ProductSizeId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/Style ) then
+						<ProductConfigurationId>
+							{
+							$ReceiptLineDetail/ItemDetailData/Style/text()
+							}
+						</ProductConfigurationId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/R2Style ) then
+						<ProductStyleId>
+							{
+							$ReceiptLineDetail/ItemDetailData/R2Style/text()
+							}
+						</ProductStyleId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/DefaultSite ) then
+						<InventorySiteId>
+							{
+							$ReceiptLineDetail/DefaultSite/text()
+							}
+						</InventorySiteId>
+					else if( /X12_947_4030Class/TS_947/InventReport/DefaultSite ) then
+						<InventorySiteId>
+							{
+							/X12_947_4030Class/TS_947/InventReport/DefaultSite/text()
+							}
+						</InventorySiteId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/DefaultWarehouse ) then
+						<WarehouseId>
+							{
+							$ReceiptLineDetail/DefaultWarehouse/text()
+							}
+						</WarehouseId>
+					else if( /X12_947_4030Class/TS_947/InventReport/DefaultWarehouse ) then
+						<WarehouseId>
+							{
+							/X12_947_4030Class/TS_947/InventReport/DefaultWarehouse/text()
+							}
+						</WarehouseId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/DefaultLocation ) then
+						<WarehouseLocationId>
+							{
+							$ReceiptLineDetail/DefaultLocation/text()
+							}
+						</WarehouseLocationId>
+					else if( /X12_947_4030Class/TS_947/InventReport/DefaultLocation ) then
+						<WarehouseLocationId>
+							{
+							/X12_947_4030Class/TS_947/InventReport/DefaultLocation/text()
+							}
+						</WarehouseLocationId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/LotNumber ) then
+						<ItemBatchNumber>
+							{
+							$ReceiptLineDetail/ItemDetailData/LotNumber/text()
+							}
+						</ItemBatchNumber>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/SerialNumber ) then
+						<ItemSerialNumber>
+							{
+							$ReceiptLineDetail/ItemDetailData/SerialNumber/text()
+							}
+						</ItemSerialNumber>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/InventoryWmsLocation ) then
+						<WarehouseLocationId>
+							{
+							$ReceiptLineDetail/ItemDetailData/InventoryWmsLocation/text()
+							}
+						</WarehouseLocationId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/Qty ) then
+						<InventoryQuantity>
+							{
+							$ReceiptLineDetail/Qty/text()
+							}
+						</InventoryQuantity>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/CW_Qty ) then
+						<CatchWeightQuantity>
+							{
+							$ReceiptLineDetail/CW_Qty/text()
+							}
+						</CatchWeightQuantity>
+					else ()
+				}
+				{
+					if( /X12_947_4030Class/TS_947/InventReport/PostingDate ) then
+						<TransactionDate>
+							{
+							xs:date(substring(/X12_947_4030Class/TS_947/InventReport/PostingDate/text(),1,10))
+							}
+						</TransactionDate>
+					else (
+						<TransactionDate>
+							{
+							local:fnDateToAXString($curDateTime)
+							}
+						</TransactionDate>
+					)
+				}
+			</TCInvAdjRptLine>
+			)
+		}
+		{
+		<TCInvRptExtHdr>
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AppServerGuid ) then
+				<AppServerGuid>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AppServerGuid/text()
+					}
+				</AppServerGuid>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AppServerRecID ) then
+				<AppServerRecID>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AppServerRecID/text()
+					}
+				</AppServerRecID>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/MailboxMessageID ) then
+				<InboundMessageId>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/MailboxMessageID/text()
+					}
+				</InboundMessageId>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/W15/ActionCd ) then
+				<ActionCode>
+					{
+					/X12_947_4030Class/TS_947/W15/ActionCd/text()
+					}
+				</ActionCode>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AdjustmentNumber ) then
+				<AdjustmentNumber>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AdjustmentNumber/text()
+					}
+				</AdjustmentNumber>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/W15/AdjmntNum1 ) then
+				<AdjustmentNumber1>
+					{
+					/X12_947_4030Class/TS_947/W15/AdjmntNum1/text()
+					}
+				</AdjustmentNumber1>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/DocumentDate ) then
+				<DocumentDate>
+					{
+					xs:date(substring(/X12_947_4030Class/TS_947/InventReport/DocumentDate /text(),1,10))
+					}
+				</DocumentDate>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/W15/TransSetPurpCd ) then
+				<PurposeCode>
+					{
+					/X12_947_4030Class/TS_947/W15/TransSetPurpCd/text()
+					}
+				</PurposeCode>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/ProfileID ) then
+				<TradingPartnerID>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/ProfileID/text()
+					}
+				</TradingPartnerID>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/W15/TransSetPurpCd ) then
+				<TypeCode>
+					{
+					/X12_947_4030Class/TS_947/W15/TransSetPurpCd/text()
+					}
+				</TypeCode>
+			else ()
+		}
+			{
+			for $AddrInfoEx in $ReceiptAdviceDataEx/AddrInfoEx 
+			return 
+			<TCInvRptH_EdiAddrs>
+				{
+					if( $AddrInfoEx/AddressTypeCode ) then
+						<AddrId>
+							{
+							$AddrInfoEx/AddressTypeCode/text()
+							}
+						</AddrId>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/AddressName ) then
+						<AddrName>
+							{
+							$AddrInfoEx/AddressName/text()
+							}
+						</AddrName>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/City ) then
+						<City>
+							{
+							$AddrInfoEx/City/text()
+							}
+						</City>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/Contact1 ) then
+						<Contact1>
+							{
+							$AddrInfoEx/Contact1/text()
+							}
+						</Contact1>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/Contact2 ) then
+						<Contact2>
+							{
+							$AddrInfoEx/Contact2/text()
+							}
+						</Contact2>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/Nation ) then
+						<Country>
+							{
+							$AddrInfoEx/Nation/text()
+							}
+						</Country>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/LocationCode ) then
+						<LocCode>
+							{
+							$AddrInfoEx/LocationCode/text()
+							}
+						</LocCode>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/LocationCodeQualifier ) then
+						<LocCodeQual>
+							{
+							$AddrInfoEx/LocationCodeQualifier/text()
+							}
+						</LocCodeQual>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/StreetAddr1 ) then
+						<StAddr1>
+							{
+							$AddrInfoEx/StreetAddr1/text()
+							}
+						</StAddr1>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/StreetAddr2 ) then
+						<StAddr2>
+							{
+							$AddrInfoEx/StreetAddr2/text()
+							}
+						</StAddr2>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/State ) then
+						<State>
+							{
+							$AddrInfoEx/State/text()
+							}
+						</State>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/Zip ) then
+						<Zip>
+							{
+							$AddrInfoEx/Zip/text()
+							}
+						</Zip>
+					else ()
+				}
+			</TCInvRptH_EdiAddrs>
+			}
+			{
+			for $Dates in $ReceiptAdviceDataEx/Dates 
+			return 
+			<TCInvRptH_EdiDates>
+					{
+						if( $Dates/Qualifier ) then
+							<DateQualifier>
+								{
+								$Dates/Qualifier/text()
+								}
+							</DateQualifier>
+						else ()
+					}
+					<EDIDate>
+						{
+						$Dates/RawDate/text()
+						}
+					</EDIDate>
+					{
+						if( $Dates/RawTime ) then
+							<EDITime>
+								{
+								$Dates/RawTime/text()
+								}
+							</EDITime>
+						else ()
+					}
+			</TCInvRptH_EdiDates>
+			}
+			{
+			for $HdrNote in $ReceiptAdviceDataEx/HdrNote 
+			return 
+			<TCInvRptH_EdiNotes>
+				<EdiNote>
+					{
+					$HdrNote/EdiNote/text()
+					}
+				</EdiNote>
+			</TCInvRptH_EdiNotes>
+			}
+			{
+			for $RefData in $ReceiptAdviceDataEx/RefData 
+			return 
+			<TCInvRptH_EdiRefs>
+				<EdiSegmentName>
+					{
+					$RefData/EdiSegmentName/text()
+					}
+				</EdiSegmentName>
+				<RefCode>
+					{
+					$RefData/ReferenceCode/text()
+					}
+				</RefCode>
+				<RefValue1>
+					{
+					$RefData/ReferenceValue1/text()
+					}
+				</RefValue1>
+				<RefValue2>
+					{
+					$RefData/ReferenceValue2/text()
+					}
+				</RefValue2>
+				<RefValue3>
+					{
+					$RefData/ReferenceValue3/text()
+					}
+				</RefValue3>
+				<RefValue4>
+					{
+					$RefData/ReferenceValue4/text()
+					}
+				</RefValue4>
+				<RefValue5>
+					{
+					$RefData/ReferenceValue5/text()
+					}
+				</RefValue5>
+				<RefValue6>
+					{
+					$RefData/ReferenceValue6/text()
+					}
+				</RefValue6>
+			</TCInvRptH_EdiRefs>
+			}
+		</TCInvRptExtHdr>
+	}
+	</TCInvAdjRptHdr>
+	else ()
+	}
+	{
+	if (/X12_947_4030Class/TS_947/InventReport/JournalType/text() = '0') then
+	<TCInvMovRptHdr>
+		<AreLinesDeletedAfterPosting>No</AreLinesDeletedAfterPosting>
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/JournalName ) then
+				<JournalNameId>
+					{
+					/X12_947_4030Class/TS_947/InventReport/JournalName/text()
+					}
+				</JournalNameId>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/DefaultSite ) then
+				<DefaultInventorySiteId>
+					{
+					/X12_947_4030Class/TS_947/InventReport/DefaultSite/text()
+					}
+				</DefaultInventorySiteId>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/DefaultWarehouse ) then
+				<DefaultWarehouseId>
+					{
+					/X12_947_4030Class/TS_947/InventReport/DefaultWarehouse/text()
+					}
+				</DefaultWarehouseId>
+			else ()
+		}
+		{
+		for $W19Grp in /X12_947_4030Class/TS_947/BaseW19Grp 
+		let $ReceiptLineDetails := $W19Grp/InventReportLines
+		let $curDateTime := fn:current-date()
+		return
+			(
+			for $ReceiptLineDetail in $ReceiptLineDetails 
+			return 
+			<TCInvMovRptLine>
+				{
+					if ($W19Grp/AMT[1]/MonetaryAmnt) then
+					<UnitCost>
+					{
+					$W19Grp/AMT[1]/MonetaryAmnt/text()
+					}
+					</UnitCost>
+					else()
+				}
+				{
+					if ($W19Grp/CS[1]/UnitPrc) then
+					<UnitCost>
+					{
+					$W19Grp/CS[1]/UnitPrc/text()
+					}
+					</UnitCost>
+					else()
+				}
+				{
+					if( $ReceiptLineDetail/ItemID ) then
+						<ItemNumber>
+							{
+							$ReceiptLineDetail/ItemID/text()
+							}
+						</ItemNumber>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/LineNum ) then
+						<LineNumber>
+							{
+							$ReceiptLineDetail/LineNum/text()
+							}
+						</LineNumber>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/Color ) then
+						<ProductColorId>
+							{
+							$ReceiptLineDetail/ItemDetailData/Color/text()
+							}
+						</ProductColorId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/Size ) then
+						<ProductSizeId>
+							{
+							$ReceiptLineDetail/ItemDetailData/Size/text()
+							}
+						</ProductSizeId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/Style ) then
+						<ProductConfigurationId>
+							{
+							$ReceiptLineDetail/ItemDetailData/Style/text()
+							}
+						</ProductConfigurationId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/R2Style ) then
+						<ProductStyleId>
+							{
+							$ReceiptLineDetail/ItemDetailData/R2Style/text()
+							}
+						</ProductStyleId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/DefaultSite ) then
+						<InventorySiteId>
+							{
+							$ReceiptLineDetail/DefaultSite/text()
+							}
+						</InventorySiteId>
+					else if( /X12_947_4030Class/TS_947/InventReport/DefaultSite ) then
+						<InventorySiteId>
+							{
+							/X12_947_4030Class/TS_947/InventReport/DefaultSite/text()
+							}
+						</InventorySiteId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/DefaultWarehouse ) then
+						<InventoryWarehouseId>
+							{
+							$ReceiptLineDetail/DefaultWarehouse/text()
+							}
+						</InventoryWarehouseId>
+					else if( /X12_947_4030Class/TS_947/InventReport/DefaultWarehouse ) then
+						<InventoryWarehouseId>
+							{
+							/X12_947_4030Class/TS_947/InventReport/DefaultWarehouse/text()
+							}
+						</InventoryWarehouseId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/DefaultLocation ) then
+						<WarehouseLocationId>
+							{
+							$ReceiptLineDetail/DefaultLocation/text()
+							}
+						</WarehouseLocationId>
+					else if( /X12_947_4030Class/TS_947/InventReport/DefaultLocation ) then
+						<WarehouseLocationId>
+							{
+							/X12_947_4030Class/TS_947/InventReport/DefaultLocation/text()
+							}
+						</WarehouseLocationId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/LotNumber ) then
+						<ItemBatchNumber>
+							{
+							$ReceiptLineDetail/ItemDetailData/LotNumber/text()
+							}
+						</ItemBatchNumber>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/SerialNumber ) then
+						<ItemSerialNumber>
+							{
+							$ReceiptLineDetail/ItemDetailData/SerialNumber/text()
+							}
+						</ItemSerialNumber>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/ItemDetailData/InventoryWmsLocation ) then
+						<WarehouseLocationId>
+							{
+							$ReceiptLineDetail/ItemDetailData/InventoryWmsLocation/text()
+							}
+						</WarehouseLocationId>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/Qty ) then
+						<InventoryQuantity>
+							{
+							$ReceiptLineDetail/Qty/text()
+							}
+						</InventoryQuantity>
+					else ()
+				}
+				{
+					if( $ReceiptLineDetail/CW_Qty ) then
+						<CatchWeightQuantity>
+							{
+							$ReceiptLineDetail/CW_Qty/text()
+							}
+						</CatchWeightQuantity>
+					else ()
+				}
+				{
+					if( /X12_947_4030Class/TS_947/InventReport/PostingDate ) then
+						<TransactionDate>
+							{
+							xs:date(substring(/X12_947_4030Class/TS_947/InventReport/PostingDate/text(),1,10))
+							}
+						</TransactionDate>
+					else (
+						<TransactionDate>
+							{
+							local:fnDateToAXString($curDateTime)
+							}
+						</TransactionDate>
+					)
+				}
+			</TCInvMovRptLine>
+			)
+		}
+		{
+		<TCInvRptExtHdr>
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AppServerGuid ) then
+				<AppServerGuid>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AppServerGuid/text()
+					}
+				</AppServerGuid>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AppServerRecID ) then
+				<AppServerRecID>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AppServerRecID/text()
+					}
+				</AppServerRecID>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/MailboxMessageID ) then
+				<InboundMessageId>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/MailboxMessageID/text()
+					}
+				</InboundMessageId>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/W15/ActionCd ) then
+				<ActionCode>
+					{
+					/X12_947_4030Class/TS_947/W15/ActionCd/text()
+					}
+				</ActionCode>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AdjustmentNumber ) then
+				<AdjustmentNumber>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/AdjustmentNumber/text()
+					}
+				</AdjustmentNumber>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/W15/AdjmntNum1 ) then
+				<AdjustmentNumber1>
+					{
+					/X12_947_4030Class/TS_947/W15/AdjmntNum1/text()
+					}
+				</AdjustmentNumber1>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/DocumentDate ) then
+				<DocumentDate>
+					{
+					xs:date(substring(/X12_947_4030Class/TS_947/InventReport/DocumentDate /text(),1,10))
+					}
+				</DocumentDate>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/W15/TransSetPurpCd ) then
+				<PurposeCode>
+					{
+					/X12_947_4030Class/TS_947/W15/TransSetPurpCd/text()
+					}
+				</PurposeCode>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/InventReport/InventReportDataEx/ProfileID ) then
+				<TradingPartnerID>
+					{
+					/X12_947_4030Class/TS_947/InventReport/InventReportDataEx/ProfileID/text()
+					}
+				</TradingPartnerID>
+			else ()
+		}
+		{
+			if( /X12_947_4030Class/TS_947/W15/TransSetPurpCd ) then
+				<TypeCode>
+					{
+					/X12_947_4030Class/TS_947/W15/TransSetPurpCd/text()
+					}
+				</TypeCode>
+			else ()
+		}
+			{
+			for $AddrInfoEx in $ReceiptAdviceDataEx/AddrInfoEx 
+			return 
+			<TCInvRptH_EdiAddrs>
+				{
+					if( $AddrInfoEx/AddressTypeCode ) then
+						<AddrId>
+							{
+							$AddrInfoEx/AddressTypeCode/text()
+							}
+						</AddrId>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/AddressName ) then
+						<AddrName>
+							{
+							$AddrInfoEx/AddressName/text()
+							}
+						</AddrName>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/City ) then
+						<City>
+							{
+							$AddrInfoEx/City/text()
+							}
+						</City>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/Contact1 ) then
+						<Contact1>
+							{
+							$AddrInfoEx/Contact1/text()
+							}
+						</Contact1>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/Contact2 ) then
+						<Contact2>
+							{
+							$AddrInfoEx/Contact2/text()
+							}
+						</Contact2>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/Nation ) then
+						<Country>
+							{
+							$AddrInfoEx/Nation/text()
+							}
+						</Country>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/LocationCode ) then
+						<LocCode>
+							{
+							$AddrInfoEx/LocationCode/text()
+							}
+						</LocCode>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/LocationCodeQualifier ) then
+						<LocCodeQual>
+							{
+							$AddrInfoEx/LocationCodeQualifier/text()
+							}
+						</LocCodeQual>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/StreetAddr1 ) then
+						<StAddr1>
+							{
+							$AddrInfoEx/StreetAddr1/text()
+							}
+						</StAddr1>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/StreetAddr2 ) then
+						<StAddr2>
+							{
+							$AddrInfoEx/StreetAddr2/text()
+							}
+						</StAddr2>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/State ) then
+						<State>
+							{
+							$AddrInfoEx/State/text()
+							}
+						</State>
+					else ()
+				}
+				{
+					if( $AddrInfoEx/Zip ) then
+						<Zip>
+							{
+							$AddrInfoEx/Zip/text()
+							}
+						</Zip>
+					else ()
+				}
+			</TCInvRptH_EdiAddrs>
+			}
+			{
+			for $Dates in $ReceiptAdviceDataEx/Dates 
+			return 
+			<TCInvRptH_EdiDates>
+					{
+						if( $Dates/Qualifier ) then
+							<DateQualifier>
+								{
+								$Dates/Qualifier/text()
+								}
+							</DateQualifier>
+						else ()
+					}
+					<EDIDate>
+						{
+						$Dates/RawDate/text()
+						}
+					</EDIDate>
+					{
+						if( $Dates/RawTime ) then
+							<EDITime>
+								{
+								$Dates/RawTime/text()
+								}
+							</EDITime>
+						else ()
+					}
+			</TCInvRptH_EdiDates>
+			}
+			{
+			for $HdrNote in $ReceiptAdviceDataEx/HdrNote 
+			return 
+			<TCInvRptH_EdiNotes>
+				<EdiNote>
+					{
+					$HdrNote/EdiNote/text()
+					}
+				</EdiNote>
+			</TCInvRptH_EdiNotes>
+			}
+			{
+			for $RefData in $ReceiptAdviceDataEx/RefData 
+			return 
+			<TCInvRptH_EdiRefs>
+				<EdiSegmentName>
+					{
+					$RefData/EdiSegmentName/text()
+					}
+				</EdiSegmentName>
+				<RefCode>
+					{
+					$RefData/ReferenceCode/text()
+					}
+				</RefCode>
+				<RefValue1>
+					{
+					$RefData/ReferenceValue1/text()
+					}
+				</RefValue1>
+				<RefValue2>
+					{
+					$RefData/ReferenceValue2/text()
+					}
+				</RefValue2>
+				<RefValue3>
+					{
+					$RefData/ReferenceValue3/text()
+					}
+				</RefValue3>
+				<RefValue4>
+					{
+					$RefData/ReferenceValue4/text()
+					}
+				</RefValue4>
+				<RefValue5>
+					{
+					$RefData/ReferenceValue5/text()
+					}
+				</RefValue5>
+				<RefValue6>
+					{
+					$RefData/ReferenceValue6/text()
+					}
+				</RefValue6>
+			</TCInvRptH_EdiRefs>
+			}
+		</TCInvRptExtHdr>
+	}
+	</TCInvMovRptHdr>
+	else ()
+	}
+</TCInInvRptDoc>

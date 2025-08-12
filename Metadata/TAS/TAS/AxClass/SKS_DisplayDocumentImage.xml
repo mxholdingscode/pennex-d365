@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_DisplayDocumentImage</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+public class SKS_DisplayDocumentImage
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>DisplayImage</Name>
+				<Source><![CDATA[
+    public static FormRun DisplayImage(str _imageId)
+    {
+        str url;        
+
+        // call BF and get image url      
+        SKG_BF.Models.ImageResponse imageReponse = new SKG_BF.Models.ImageResponse();
+        SKS_DisplayDocumentImage displayDocumentImage = new  SKS_DisplayDocumentImage();
+        imageReponse = displayDocumentImage.getImageUrl(_imageId);   
+        
+        url = imageReponse.ImageUrl;        
+
+        FormRun formRun;
+
+        // open SKS_DisplayImage form with url         
+        if(url)
+        {               
+            Args args = new Args();
+            args.parm(url);
+            args.name(formstr(SKS_DisplayImage));
+            formRun = ClassFactory.formRunClass(args);
+            formRun.init();
+            formRun.run();
+        }
+        else
+        {
+            Error("@SKS:ImageError");
+            formRun = null;
+        }
+
+        return formRun;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getImageUrl</Name>
+				<Source><![CDATA[
+    private SKG_BF.Models.ImageResponse getImageUrl(str _imageId)
+    {
+        SKG_BF.Models.ImageRequest imageRequestContract = new SKG_BF.Models.ImageRequest();
+        SKG_BF.Models.ImageResponse imageResponse = new SKG_BF.Models.ImageResponse();
+
+        SKS_EB_FileHub fileHub = SKS_EB_FileHub::construct(SKS_BF_BankIntType::BankFabric);  
+      
+        imageRequestContract.ImageId = _imageId;
+              
+        imageRequestContract.DNS = SKS_EB_FileHub::getDNS(SKS_BF_BankIntType::BankFabric);
+        imageRequestContract.TASVersion = '';
+        imageRequestContract.SecretName = '';
+        
+        Info("Connecting to Bank Fabric to retrieve image url");
+        imageResponse = filehub.getImageUrl(imageRequestContract);
+
+        return imageResponse;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

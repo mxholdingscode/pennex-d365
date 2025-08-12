@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENUpdateSOUnitPrice</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Class to split sales line based on new sales price from sales trade agreement
+/// </summary>
+/// /// <remarks>
+/// N Developed by PwC_AP for Enhancement 44987: Commodity Pricing Downstream Extension dated 27/05/2024
+/// </remarks>
+class PENUpdateSOUnitPrice
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>splitLines</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Method to loop all sales line to split and update unit price
+    /// </summary>
+    /// <param name = "_splitSOLinesForCPEItemsQuery">The query for all the sales line to split and update unit price</param>
+    /// <remarks>
+    /// N Developed by PwC_AP for Enhancement 44987: Commodity Pricing Downstream Extension dated 29/05/2024
+    /// </remarks>
+    public void splitLines(Query _splitSOLinesForCPEItemsQuery)
+    {
+        SalesLine   salesLine, newSalesLine;
+        boolean     splitSOLinesAndUpdateUnitPrice = smmParametersTable::find().PENSplitSOLinesAndUpdateUnitPrice;
+
+        if(!splitSOLinesAndUpdateUnitPrice)
+        {
+            return;
+        }
+
+        QueryRun splitSOLinesForCPEItemsQueryRun = new QueryRun(_splitSOLinesForCPEItemsQuery);
+
+        while(splitSOLinesForCPEItemsQueryRun.next())
+        {
+            salesLine = splitSOLinesForCPEItemsQueryRun.get(tableNum(SalesLine));
+            salesLine.selectForUpdate(true);
+
+            newSalesLine.clear();
+            newSalesLine = this.splitLine(salesLine);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>splitLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Method to split sales line based on new sales price from sales trade agreement
+    /// </summary>
+    /// <param name="salesLine">
+    /// Buffer of <c> SalesLine </c>.
+    /// </param>
+    /// <remarks>
+    /// N Developed by PwC_AP for Enhancement 44987: Commodity Pricing Downstream Extension dated 29/05/2024
+    /// </remarks>
+    /// <returns>
+    /// The new sales line.
+    /// </returns>
+    private SalesLine splitLine(SalesLine salesLine)
+    {
+        #OCCRetryCount
+
+        PENUpdateSOUnitPriceErrorHandler    errorHandler  = new PENUpdateSOUnitPriceErrorHandler();
+        errorHandler.parmSalesLineRecId(salesLine.RecId);
+
+        SalesLine                           newSalesLine;
+        //MarkupTrans                         markupTrans, newMarkupTrans;
+
+        //Function to get the next split line number
+        LineNum getNextSplitLineNum(LineNum _curLineNum)
+        {
+            real newFracPart = 0.01;
+            return _curLineNum + newFracPart;
+        }
+
+        try
+        {
+            ttsbegin;
+            // CS Developed by Shruntha for Bug 52572 dated 11/02/2025
+            //buf2Buf(salesLine, newSalesLine);
+            // CE Developed by Shruntha for Bug 52572 dated 11/02/2025
+
+            newSalesLine.initFromSalesTable(SalesTable::find(salesLine.SalesId));
+            
+            // NS Developed by Shruntha for Bug 52572 dated 17/02/2025
+            newSalesLine.SalesQty                       = salesLine.SalesQty;
+            newSalesLine.SalesUnit                      = salesLine.SalesUnit;
+            newSalesLine.ShippingDateRequested          = DateTimeUtil::getSystemDate(DateTimeUtil::getCompanyTimeZone()); // Pricing date set to current date in company timezone
+            // NE Developed by Shruntha for Bug 52572 dated 17/02/2025
+
+            newSalesLine.initFromSalesLine(salesLine, true, false, true, salesLine.SalesQty, salesLine.PdsCWQty);
+            newSalesLine.LineNum                        = getNextSplitLineNum(salesLine.LineNum);
+            newSalesLine.RemainSalesPhysical            = salesLine.RemainSalesPhysical;
+
+            // NS Developed by Shruntha for Bug 52573 dated 11/02/2025
+            newSalesLine.RemainInventPhysical           = salesLine.RemainInventPhysical;
+            newSalesLine.RemainSalesFinancial           = salesLine.RemainSalesFinancial;
+            // NE Developed by Shruntha for Bug 52573 dated 11/02/2025
+
+            newSalesLine.RemainInventFinancial          = salesLine.RemainInventFinancial;
+            newSalesLine.PdsCWRemainInventPhysical      = salesLine.PdsCWRemainInventPhysical;
+            newSalesLine.PdsCWRemainInventFinancial     = salesLine.PdsCWRemainInventFinancial;
+
+            // CS Developed by Shruntha for Bug 52572 dated 17/02/2025
+            // newSalesLine.ShippingDateRequested          = DateTimeUtil::getSystemDate(DateTimeUtil::getCompanyTimeZone()); // Pricing date set to current date in company timezone
+            // CE Developed by Shruntha for Bug 52572 dated 17/02/2025
+
+            newSalesLine.ReceiptDateRequested           = salesLine.ReceiptDateRequested; // Requested receipt date set to parent line date // Added for Change Request 51916
+          
+            // NS Developed by Deepika for Bug 52563 dated 03/02/2025
+            newSalesLine.ShippingDateConfirmed          = salesLine.ShippingDateConfirmed ? salesLine.ShippingDateConfirmed : salesLine.ReceiptDateRequested; // N Developed by Deepika for CR 52821 dated 16/04/2025
+            newSalesLine.ReceiptDateConfirmed           = salesLine.ReceiptDateConfirmed ? salesLine.ReceiptDateConfirmed : salesLine.ReceiptDateRequested; // N Developed by Deepika for CR 52821 dated 16/04/2025
+            // NE Developed by Deepika for Bug 52563 dated 03/02/2025
+
+            newSalesLine.PENOrigSalesLineRef            = salesLine.RecId;
+            newSalesLine.PENOrigLineNum                 = salesLine.LineNum;
+
+            newSalesLine.AVACommodityPricing            = salesLine.AVACommodityPricing;
+            newSalesLine.AVAOverrrideCommodityPricing   = salesLine.AVAOverrrideCommodityPricing;
+            newSalesLine.AVAOverrideShipTolerance       = salesLine.AVAOverrideShipTolerance;
+            newSalesLine.AVAExternalItemId              = salesLine.AVAExternalItemId;
+            newSalesLine.AVAExternalItemTxt             = salesLine.AVAExternalItemTxt;
+            newSalesLine.AVADescription                 = salesLine.AVADescription;
+
+            newSalesLine.LineAmount                     = newSalesLine.calcLineAmount(newSalesLine.SalesQty);
+            newSalesLine.validateWrite();
+
+            // NS Developed by Deepika for Bug 52774 dated 24/03/2025
+            using (PENIntercompanyPOContext context = PENIntercompanyPOContext::construct())
+            {
+                context.parmRemainInventPhysical(salesLine.RemainInventPhysical);
+                context.parmRemainPurchPhysical(salesLine.RemainSalesPhysical);
+
+                newSalesLine.insert(false, false);
+            }
+            // NE Developed by Deepika for Bug 52774 dated 24/03/2025
+
+            PENUpdateSOUnitPrice::updateSalesLineDeliveryRemainder(salesLine);  //Standard cancel delivery line
+
+            Markup::copy(NoYes::No, salesLine, newSalesLine);
+
+            ttscommit;
+        }
+        catch (Exception::CLRError)
+        {
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            errorHandler.appendErr("@AVAExtensions:CLRError");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            errorHandler.appendErr("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    errorHandler.appendErr(strFmt("@PEN:UpdateConflictNotRecoveredMaxRetry", classId2Name(classIdGet(this))));
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                errorHandler.appendErr(strFmt("@PEN:UpdateConflictRetry", xSession::currentRetryCount()));
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch(Exception::DuplicateKeyException)
+        {
+            // try to resolve duplicate key exception
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    errorHandler.appendErr(strFmt("@PEN:DuplicateKeyExceptionNotRecoveredMaxRetry", classId2Name(classIdGet(this))));
+                    throw Exception::DuplicateKeyExceptionNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                errorHandler.appendErr(strFmt("@PEN:DuplicateKeyExceptionRetry", xSession::currentRetryCount()));
+                throw Exception::DuplicateKeyException;
+            }
+        }
+        catch (Exception::Deadlock)
+        {
+            // try to resolve deadlock
+            if (xSession::currentRetryCount() >= #RetryNum)
+            {
+                errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                errorHandler.appendErr(strFmt("@PEN:DeadlockMaxRetry", classId2Name(classIdGet(this))));
+                throw Exception::Deadlock;
+            }
+            else
+            {
+                retry;
+            }
+        }
+        catch (Exception::Warning)
+        {
+            errorHandler.appendErr("@SYS6998");
+            exceptionTextFallThrough();
+        }
+        catch (Exception::Error)
+        {
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            errorHandler.appendErr("@SYS8500");
+        }
+        catch
+        {
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+        }
+        finally
+        {
+            if (errorHandler.isError())
+            {
+                errorHandler.write();
+            }
+        }
+
+        return newSalesLine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateSalesLineDeliveryRemainder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Method to update the sales line delivery remainder
+    /// </summary>
+    /// <param name="callerSalesLine">The caller salesLine for which the update should happen.</param>
+    /// <param name="remainSalesPhysical">The deliver remainder(sales) for the update; optional.</param>
+    /// <param name="remainInventPhysical">The deliver remainder(inventory) for the update; optional.</param>
+    /// <param name="pdsCWRemainInventPhysical">The CW deliver remainder for the update; optional.</param>
+    /// <remarks>
+    /// N Developed by PwC_AP for Enhancement 44987: Commodity Pricing Downstream Extension dated 29/05/2024
+    /// </remarks>
+    /// <returns>
+    /// The update is successful or not.
+    /// </returns>
+    private static boolean updateSalesLineDeliveryRemainder(SalesLine callerSalesLine,
+                                                            InventQty remainSalesPhysical               = 0,
+                                                            InventQty remainInventPhysical              = 0, 
+                                                            PdsCWInventQty pdsCWRemainInventPhysical    = 0)
+    {
+        MCRSalesOrderCancellation mcrSalesOrderCancellation;
+
+        if (isConfigurationkeyEnabled(configurationKeyNum(MCRCallCenter)))
+        {
+            mcrSalesOrderCancellation = new MCRSalesOrderCancellation();
+            mcrSalesOrderCancellation.preCancel(SalesTable::find(callerSalesLine.SalesId));
+        }
+
+        SalesUpdateRemain salesUpdateRemain = SalesUpdateRemain::construct();
+        boolean updated = salesUpdateRemain.updateDeliverRemainder(callerSalesLine, remainSalesPhysical, remainInventPhysical, pdsCWRemainInventPhysical);
+
+        if (updated)
+        {
+            if (isConfigurationkeyEnabled(configurationKeyNum(MCRCallCenter)))
+            {
+                SalesTable salesTable;
+                    
+                if (callerSalesLine.SalesStatus == SalesStatus::Canceled)
+                {
+                    SalesLine salesLineLocal = SalesLine::findRecId(callerSalesLine.RecId);
+                    mcrSalesOrderCancellation.postCancelLine(salesLineLocal);
+                    // Additional find in case the status changed in the postCancelLine method
+                    salesTable = SalesTable::find(callerSalesLine.SalesId,true);
+
+                    if (salesTable.SalesStatus == SalesStatus::Canceled)
+                    {
+                        mcrSalesOrderCancellation.postCancelOrder(salesTable);
+                    }
+                }
+
+                // Additional find in case the status changed in the postCancelLine or postCancelOrder method
+                salesTable = SalesTable::find(callerSalesLine.SalesId, true);
+                // If sales order is paid by loyalty create the refund loyalty lines and post them as part of this process
+                if (salesTable.SalesStatus != SalesStatus::Canceled)
+                {
+                    mcrSalesOrderCancellation.RefundLoyaltyPointsForSalesLine(salesTable, callerSalesLine);
+                }
+                mcrSalesOrderCancellation.postCancelAdjPayment(salesTable);
+            }
+        }
+
+        return updated;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

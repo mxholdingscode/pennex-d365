@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocQueryWithMethods</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The class DocQueryWithMethods is used to store the query with selected query data source methods.
+/// </summary>
+public class DocQueryWithMethods
+{
+    private Query query;
+    private Map queryTableMethodsSelectedMap = new Map(Types::String, Types::Class);  // Map[Data source name, Set[Method name]]
+
+    #define.currentPackVersion(1)
+
+    #localmacro.currentList
+        version
+    #endMacro
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>parmQuery</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets/sets the query.
+    /// </summary>
+    /// <param name = "_query">Query object</param>
+    /// <returns>Query object</returns>
+    public Query parmQuery(Query _query = query)
+    {
+        query = _query;
+        return query;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmQueryTableMethodsSelectedMap</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets/sets the map object with the selected methods for the specified query.
+    /// </summary>
+    /// <param name = "_queryTableMethodsSelectedMap">Map object with the selected methods for the specified query: Map[Data source name, Set[Method name]]</param>
+    /// <returns>Map object with the selected methods for the specified query: Map[Data source name, Set[Method name]]</returns>
+    public Map parmQueryTableMethodsSelectedMap(Map _queryTableMethodsSelectedMap = queryTableMethodsSelectedMap)
+    {
+        queryTableMethodsSelectedMap = _queryTableMethodsSelectedMap;
+        return queryTableMethodsSelectedMap;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getQueryTableFieldsSelectedMap</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the map object with the selected fields for the specified query.
+    /// </summary>
+    /// <returns>Map object with the selected fields for the specified query: Map[Data source name, Set[Field name]]</returns>
+    public Map getQueryTableFieldsSelectedMap()
+    {
+        Map queryTableFieldsSelectedMap = new Map(Types::String, Types::Class);   // Map[Data source name, Set[Field name]]
+
+        if (query != null)
+        {
+            // Loop through all data sources to get the selected fields
+            int dataSourceCnt = query.dataSourceCount();
+            for (int i = 1; i <= dataSourceCnt; i++)
+            {
+                QueryBuildDataSource qbDataSource = query.dataSourceNo(i);
+
+                Set fieldSet = new Set(Types::String);
+
+                // Get the selected fields for the selected data source
+                QueryBuildFieldList qbFieldList = qbDataSource.fields();
+                if (qbFieldList != null && qbFieldList.fieldCount() > 0)
+                {
+                    for (int j = 1; j <= qbFieldList.fieldCount(); j++)
+                    {
+                        FieldId fieldId = qbFieldList.field(j);
+                
+                        fieldSet.add(fieldId2Name(qbDataSource.table(), fieldId));
+                    }
+                }
+                queryTableFieldsSelectedMap.insert(qbDataSource.name(), fieldSet);
+            }
+        }
+
+        return queryTableFieldsSelectedMap;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>create</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates an instance of the DocQueryWithMethods object from provided packed container.
+    /// </summary>
+    /// <param name = "_packedQueryWithMethods">Packed instance of the DocQueryWithMethods object</param>
+    /// <returns>An instance of the DocQueryWithMethods object</returns>
+    public static DocQueryWithMethods create(container _packedQueryWithMethods)
+    {
+        DocQueryWithMethods docQueryWithMethods = new DocQueryWithMethods();
+        docQueryWithMethods.unpack(_packedQueryWithMethods);
+
+        return docQueryWithMethods;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>pack</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Packs the current object to the packed container.
+    /// </summary>
+    /// <returns>Packed container</returns>
+    public container pack()
+    {
+        int version = #currentPackVersion;
+
+        container queryContainer = conNull();
+        container queryTableMethodsSelectedMapContainer = conNull();
+        
+        if (query != null)
+        {
+            queryContainer = query.pack();
+        }
+        if (queryTableMethodsSelectedMap != null)
+        {
+            queryTableMethodsSelectedMapContainer = queryTableMethodsSelectedMap.pack();
+        }
+
+        return [#currentList, queryContainer, queryTableMethodsSelectedMapContainer];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>unpack</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Unpacks the packed container to the current object.
+    /// </summary>
+    /// <param name = "_pack">Packed container</param>
+    /// <returns>True/False</returns>
+    public boolean unpack(container _pack)
+    {
+        boolean ret = false;
+        int version;
+
+        container queryContainer = conNull();
+        container queryTableMethodsSelectedMapContainer = conNull();
+    
+        if (typeOf(conPeek(_pack, 1)) == Types::Integer)
+        {
+            version = conPeek(_pack, 1);
+            
+            if (version == #currentPackVersion)
+            {
+                [#currentList, queryContainer, queryTableMethodsSelectedMapContainer] = _pack;
+                ret = true;
+            }
+
+            if (queryContainer != conNull())
+            {
+                query = new Query(queryContainer);
+            }
+            if (queryTableMethodsSelectedMapContainer != conNull())
+            {
+                queryTableMethodsSelectedMap = Map::create(queryTableMethodsSelectedMapContainer);
+            }
+        }
+    
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

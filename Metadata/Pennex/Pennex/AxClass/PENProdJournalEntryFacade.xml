@@ -1,0 +1,363 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENProdJournalEntryFacade</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>PENProdJournalEntryFacade</c> class acts as a facade for creating production journal entries and posting them.
+/// </summary>
+internal final class PENProdJournalEntryFacade
+{
+    private ProdId              prodId;
+    private ProdJournalId       journalId;
+    private ProdJournalNameId   journalNameId;
+
+    ProdJournalTableData        journalTableData;
+    ProdJournalTable            journalTable;
+
+    ProdJournalTransData        journalTransData;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>parmJournalId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Getter and setter for the journal id
+    /// </summary>
+    /// <param name = "_journalId">Journal id to set</param>
+    /// <returns>It returns the journal id</returns>
+    public ProdJournalId parmJournalId(ProdJournalId _journalId = journalId)
+    {
+        journalId = _journalId;
+        return journalId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmProdId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Getter and setter for the production order id
+    /// </summary>
+    /// <param name = "_prodId">Production order id to set</param>
+    /// <returns>It returns the production order id</returns>
+    public ProdId parmProdId(ProdId _prodId = prodId)
+    {
+        prodId = _prodId;
+        return prodId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmJournalNameId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Getter and setter for the production journal name id
+    /// </summary>
+    /// <param name = "_journalNameId">Production journal name id to set</param>
+    /// <returns>It returns the production journal name id</returns>
+    public ProdJournalNameId parmJournalNameId(ProdJournalNameId _journalNameId = journalNameId)
+    {
+        journalNameId = _journalNameId;
+        return journalNameId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Constructor for the facade
+    /// </summary>
+    /// <param name = "_prodId">Production order id to set</param>
+    /// <param name = "_journalNameId">Production journal name id to set</param>
+    /// <returns>An instance of the facade object</returns>
+    public static PENProdJournalEntryFacade construct(
+                                                        ProdId              _prodId, 
+                                                        ProdJournalNameId   _journalNameId)
+    {
+        PENProdJournalEntryFacade journalPostFacade = new PENProdJournalEntryFacade();
+
+        journalPostFacade.parmProdId(_prodId);
+        journalPostFacade.parmJournalNameId(_journalNameId);
+
+        return journalPostFacade;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createJournalHeader</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates the journal header data, without inserting the record in the DB
+    /// </summary>
+    /// <param name = "_overrideDesc">Custom overriding description for the journal, if any</param>
+    public void createJournalHeader(JournalDescription _overrideDesc = '')
+    {
+        if (journalId)
+        {
+            journalTable            = ProdJournalTable::find(journalId,true);
+            journalTableData        = JournalTableData::newTable(journalTable);
+        }
+        else
+        {
+            journalTable.clear();
+            journalTableData            = JournalTableData::newTable(journalTable);
+            journalTableData.initBuffer(journalNameId,prodId,this.journalType(this.parmJournalNameId()));
+            journalTable.AcceptError    = NoYes::Yes;
+            journalTable.SystemBlocked  = NoYes::Yes;
+            if(_overrideDesc)
+            {
+                journalTable.Description    = _overrideDesc;
+            }
+            if(!journalTable.JournalId)
+            {
+                journalTable.JournalId      = journalTableData.nextJournalId();
+            }
+            this.parmJournalId(journalTable.JournalId);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>journalType</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the journal type based on the journal name id
+    /// </summary>
+    /// <param name = "_journalNameId">Inventory journal name id</param>
+    /// <returns>Journal type</returns>
+    private ProdJournalType journalType(ProdJournalNameId _journalNameId)
+    {
+        return ProdJournalName::find(_journalNameId).JournalType;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createJournalLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates the journal line data
+    /// </summary>
+    /// <param name = "_jourTrans">Journal trans buffer as per which the line data will get create</param>
+    /// <param name = "_overrideMap">An override map with fieldId(as index) and value for the field(as value)
+    /// that will override the values of the <c>_jourTrans</c> for the current line</param>
+    /// <returns>Created journal trans buffer</returns>
+    public JournalTransMap createJournalLine(JournalTransMap _jourTrans, Map _overrideMap)
+    {
+        JournalTransMap newJourTrans;
+
+        _jourTrans.Voucher = ''; //new voucher should be assigned downstream
+
+        if(_jourTrans is ProdJournalProd) //RAF journal lines
+        {
+            ProdJournalProd prodJournalProd;
+        
+            journalTransData = journalTableData.journalStatic().newJournalTransData(prodJournalProd, journalTableData);
+
+            if (journalTable.NumOfLines)
+            {
+                journalTransData.parmLastLineNum(ProdJournalProd::lastLineNum(journalId));
+            }
+
+            prodJournalProd.clear();
+            buf2Buf(_jourTrans, prodJournalProd);
+        
+            journalTransData.initFromJournalTable();
+
+            if(_overrideMap)
+            {
+                MapEnumerator overrideME = _overrideMap.getEnumerator();
+
+                while(overrideME.moveNext())
+                {
+                    prodJournalProd.(overrideME.currentKey()) = overrideME.currentValue();
+                    prodJournalProd.modifiedField(overrideME.currentKey());
+                }
+            }
+
+            journalTransData.create();
+
+            newJourTrans = prodJournalProd;
+        }
+        else if(_jourTrans is ProdJournalBOM) //Pickinglist journal lines
+        {
+            ProdJournalBOM prodJournalBOM;
+        
+            journalTransData = journalTableData.journalStatic().newJournalTransData(prodJournalBOM, journalTableData);
+
+            if (journalTable.NumOfLines)
+            {
+                journalTransData.parmLastLineNum(ProdJournalBOM::lastLineNum(journalId));
+            }
+
+            prodJournalBOM.clear();
+            buf2Buf(_jourTrans, prodJournalBOM);
+        
+            journalTransData.initFromJournalTable();
+
+            if(_overrideMap)
+            {
+                MapEnumerator overrideME = _overrideMap.getEnumerator();
+
+                while(overrideME.moveNext())
+                {
+                    prodJournalBOM.(overrideME.currentKey()) = overrideME.currentValue();
+                    prodJournalBOM.modifiedField(overrideME.currentKey());
+                }
+            }
+
+            journalTransData.create();
+
+            newJourTrans = prodJournalBOM;
+        }
+        else if(_jourTrans is ProdJournalRoute) //RouteCard journal lines
+        {
+            ProdJournalRoute prodJournalRoute;
+        
+            journalTransData = journalTableData.journalStatic().newJournalTransData(prodJournalRoute, journalTableData);
+
+            if (journalTable.NumOfLines)
+            {
+                journalTransData.parmLastLineNum(ProdJournalRoute::lastLineNum(journalId));
+            }
+
+            prodJournalRoute.clear();
+            buf2Buf(_jourTrans, prodJournalRoute);
+        
+            journalTransData.initFromJournalTable();
+
+            if(_overrideMap)
+            {
+                MapEnumerator overrideME = _overrideMap.getEnumerator();
+
+                while(overrideME.moveNext())
+                {
+                    prodJournalRoute.(overrideME.currentKey()) = overrideME.currentValue();
+                    prodJournalRoute.modifiedField(overrideME.currentKey());
+                }
+            }
+
+            journalTransData.create();
+
+            newJourTrans = prodJournalRoute;
+        }
+
+        return newJourTrans;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>endPost</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and posts the journal
+    /// </summary>
+    /// <param name = "_createJourOnly">If set to yes, this method will create the journal only without posting it, defaulted to false</param>
+    public void endPost(boolean _createJourOnly = false)
+    {
+        journalTableData.initTotal();
+        journalTableData.journalTable().insert();
+        
+        if(!_createJourOnly)
+        {
+            JournalCheckPost journalCheckPost = PENProdJournalEntryFacade::newProdJournalCheckPost(journalTableData.journalTable());
+
+            if (journalCheckPost.validate())
+            {
+                journalCheckPost.runOperation();
+            }
+        }
+
+        ProdJournalTable journalTableUnBlock = journalTableData.journalTable();
+
+        if(journalTableUnBlock.SystemBlocked)
+        {
+            journalTableUnBlock.selectForUpdate(true);
+            journalTableUnBlock.reread();
+            journalTableUnBlock.SystemBlocked = NoYes::No;
+            journalTableUnBlock.update();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>journalCheckPost</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Static journal check post for an existing journal
+    /// </summary>
+    /// <param name = "_journalId">Existing inventory journal id</param>
+    /// <returns>True if journal is checked/posted, otherwise false</returns>
+    public static boolean journalCheckPost(JournalId _journalId)
+    {
+        ProdJournalTable    jourTable        = ProdJournalTable::find(_journalId);
+        JournalCheckPost    journalCheckPost = PENProdJournalEntryFacade::newProdJournalCheckPost(jourTable);
+
+        if (journalCheckPost.validate())
+        {
+            journalCheckPost.runOperation();
+        }
+
+        ProdJournalTable journalTableUnBlock = jourTable;
+
+        if(journalTableUnBlock.SystemBlocked)
+        {
+            journalTableUnBlock.selectForUpdate(true);
+            journalTableUnBlock.reread();
+            journalTableUnBlock.SystemBlocked = NoYes::No;
+            journalTableUnBlock.update();
+        }
+
+        return jourTable.Posted;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>newProdJournalCheckPost</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates a new <c>ProdJournalCheckPost</c> instance.
+    /// </summary>
+    /// <param name = "_journalTable"> The <c>ProdJournalTable</c> record from which the <c>ProdJournalCheckPost</c> record is initialized. </param>
+    /// <param name = "_journalCheckPostType"> The journal check post option. </param>
+    /// <returns> The new <c>ProdJournalCheckPost</c> instance. </returns>
+    protected static ProdJournalCheckPost newProdJournalCheckPost(  ProdJournalTable        _journalTable,
+                                                                    JournalCheckPostType    _journalCheckPostType = JournalCheckPostType::Post)
+    {
+        switch (_journalTable.JournalType)
+        {
+            case ProdJournalType::Picklist:
+                return ProdJournalCheckPostBOM::newJournalCheckPost(false,true,_journalCheckPostType,_journalTable.TableId,_journalTable.JournalId);
+            case ProdJournalType::RouteCard:
+                return ProdJournalCheckPostRoute::newJournalCheckPost(false,true,_journalCheckPostType,_journalTable.TableId,_journalTable.JournalId);
+            case ProdJournalType::JobCard:
+                return ProdJournalCheckPostRouteJob::newJournalCheckPost(false,true,_journalCheckPostType,_journalTable.TableId,_journalTable.JournalId);
+            case ProdJournalType::ReportFinished:
+                return ProdJournalCheckPostProd::newJournalCheckPost(false,true,_journalCheckPostType,_journalTable.TableId,_journalTable.JournalId,true);
+            // <GEERU>
+            case ProdJournalType::ReleaseFromProduction_RU :
+                GlobalizationInstrumentationHelper::featureRun(GlobalizationConstants::FeatureReferenceRU00124,funcName());
+                return ProdJournalCheckPostRelease_RU::newJournalCheckPost(false, true, _journalCheckPostType, _journalTable.TableId, _journalTable.JournalId);
+            // </GEERU>
+            
+        }
+        return null;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

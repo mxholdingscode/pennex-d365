@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVACalculateRollCostsService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>AVACalculateRollCostsService</c> is for calculating roll costs.
+/// </summary>
+class AVACalculateRollCostsService extends SysOperationServiceBase
+{
+    public AVAFileReaderExcel   fileReader;
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    /// <remarks>
+    /// Reasoning for decorating with 'Replaceable' attribute
+    /// Decorating with 'Replaceable' attribute will allow the extenders to wrap it using CoC, and the execution of the next can be skipped.
+    /// Resolution for bug 45724
+    /// </remarks>
+    [Replaceable]
+    public void processOperation()
+    {
+        #OCCRetryCount
+
+        try
+        {
+            ttsbegin;
+            this.processFile();
+            ttscommit;
+        }
+        catch (Exception::CLRError)
+        {
+            Error("Calculate roll costs process is cancelled.");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch
+        {
+            ttsabort;
+            Error("@AVAExtensions:ExceptionCaught");
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVACalculateRollCostsService construct()
+    {
+        return new AVACalculateRollCostsService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>calcRollCosts</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calculate roll costs
+    /// </summary>
+    public void calcRollCosts()
+    {
+        CostingVersion  costingVersion;
+        Args            args = new Args(formStr(CostingVersion));
+
+        while select costingVersion
+            where costingVersion.AVAIsCommodityPricing == NoYes::Yes
+        {
+            args.record(costingVersion);
+
+            BOMCalcJob bomCalc = BOMCalcJob::newAll(costingVersion); //BOMCalcJob::newBomCalcJobFromArgs(args);
+
+            using (SysErrorMessageHelpScope scope = SysErrorMessageHelpScope::newErrorContext(args))
+            {
+               // if (bomCalc.prompt())
+                {
+                    bomCalc.parmUseCostCalculationLevel(true);
+                    bomCalc.runOperation();
+                }
+            }
+
+           // if (bomCalc.prompt())
+            {
+                
+
+               // bomCalc.openItemPriceCalcForm(args.caller());
+            }
+        }
+        
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process file 
+    /// </summary>
+    public void processFile()
+    {
+        this.calcRollCosts();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

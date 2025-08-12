@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENSalesOrderHeaderV3Entity_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// COC of Data entity <c> SalesOrderHeaderV3Entity </c>
+/// Purpose 1: Added defaulting dependency for PENSendSOConfirmation based on OrderingCustomerAccountNumber
+/// </summary>
+/// <remarks>
+/// N Developed by PwC_AP for Enhancement 44987: Commodity Pricing Downstream Extension dated 04/06/2024
+/// </remarks>
+[ExtensionOf(tableStr(SalesOrderHeaderV3Entity))]
+final class PENSalesOrderHeaderV3Entity_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getDefaultingDependencies</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Retrieves the defaulting dependencies.
+    /// </summary>
+    /// <returns>A container with the defaulting dependencies.</returns>
+    /// <remarks>
+    /// Added defaulting dependency for PENSendSOConfirmation based on OrderingCustomerAccountNumber
+    /// </remarks>
+    public container getDefaultingDependencies()
+    {
+        container PENDefaultingDependencies = next getDefaultingDependencies();
+
+        PENDefaultingDependencies  += 
+                                    [
+                                        [fieldNum(SalesOrderHeaderV3Entity, PENSendSOConfirmation), [fieldNum(SalesOrderHeaderV3Entity, OrderingCustomerAccountNumber)]]
+                                        ,[fieldNum(SalesOrderHeaderV3Entity, OrderResponsiblePersonnelNumber), [fieldNum(SalesOrderHeaderV3Entity, OrderingCustomerAccountNumber)]] //PwC_AP; Enhancement 51496
+                                    ];
+
+        return PENDefaultingDependencies;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>defaultField</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Populates default values in a field.
+    /// </summary>
+    /// <param name = "_fieldId">The Id of the field that gets defaulted.</param>
+    /// <remarks>
+    /// Added defaulting dependency for PENSendSOConfirmation based on OrderingCustomerAccountNumber
+    /// </remarks>
+    public void defaultField(FieldId _fieldId)
+    {
+        next defaultField(_fieldId);
+
+        switch (_fieldId)
+        {
+            case fieldNum(SalesOrderHeaderV3Entity, PENSendSOConfirmation) :
+                if (!this.PENSendSOConfirmation || this.isFieldModified_PEN(fieldNum(SalesOrderHeaderV3Entity, OrderingCustomerAccountNumber)))
+                {
+                    CustTable custTable         = CustTable::find(this.OrderingCustomerAccountNumber);
+                    this.PENSendSOConfirmation  = custTable.PENSendSOConfirmation;
+                    this.OrderResponsiblePersonnelNumber = HcmWorker::find(custTable.MainContactWorker).PersonnelNumber; //PwC_AP; Enhancement 51496
+                }
+                break;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isFieldModified_PEN</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Determines whether the specified field of the data entity is modified.
+    /// </summary>
+    /// <param name = "_fieldId">The ID of the field.</param>
+    /// <returns>true, if the field is modified; otherwise, false.</returns>
+    /// <remarks>
+    /// Replicated the base isFieldModified to use it here
+    /// </remarks>
+    private boolean isFieldModified_PEN(FieldId _fieldId)
+    {
+        return DataEntityDataSourceRuntimeContextAppSuite_Extension::isFieldModified(this, _fieldId);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

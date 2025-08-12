@@ -1,0 +1,1164 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.EXF_tImportTable_ID(1)
+    #define.EXF_tImportTableLog_ID(2)
+    #define.LedgerJournalTrans_ID(3)
+    
+    // Data source buffers
+    EXF_tImportTable m_EXF_tImportTable;
+    EXF_tImportTableLog m_EXF_tImportTableLog;
+    LedgerJournalTrans m_LedgerJournalTrans;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('EXF_tImportTable'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('EXF_tImportTableLog'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('LedgerJournalTrans'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(EXF_tImportTableLog _eXF_tImportTableLog, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_eXF_tImportTableLog.isFieldSet(fieldnum(EXF_tImportTableLog,Record)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _eXF_tImportTableLog) ? true : false;
+        return rtrn;
+    }
+    private boolean isAnyFieldSet_DS3(LedgerJournalTrans _ledgerJournalTrans, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_ledgerJournalTrans.isFieldSet(fieldnum(LedgerJournalTrans,JournalNum)))
+        {
+            return true;
+        }
+        if(_ledgerJournalTrans.isFieldSet(fieldnum(LedgerJournalTrans,LineNum)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _ledgerJournalTrans) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, EXF_tImportTable _eXF_tImportTable)
+    {
+        EXF_tImportTableLog eXF_tImportTableLog_ = _entityCtx.getRuntimeContextByName('EXF_tImportTableLog').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('EXF_tImportTableLog').conflictDetectionInvoked() || eXF_tImportTableLog_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_eXF_tImportTable.ImportTableLogRefRecId != eXF_tImportTableLog_.RecId)
+            {
+                _eXF_tImportTable.ImportTableLogRefRecId = eXF_tImportTableLog_.RecId;
+            }
+        }
+        
+        LedgerJournalTrans ledgerJournalTrans_ = _entityCtx.getRuntimeContextByName('LedgerJournalTrans').getBuffer();
+        // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+        if(_eXF_tImportTable.LedgerJournalTransRefRecId != ledgerJournalTrans_.RecId)
+        {
+            _eXF_tImportTable.LedgerJournalTransRefRecId = ledgerJournalTrans_.RecId;
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('EXF_tImportTable').getDatabaseOperation();
+        EXF_tImportTableEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(EXF_tImportTableEntity, ImportTableLogRefRecId)))
+        {
+            if(!this.validateDataSourceField(dataSourceDBOperation, 'EXF_tImportTable.ImportTableLogRefRecId', _eXF_tImportTable, fieldnum(EXF_tImportTable, ImportTableLogRefRecId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(EXF_tImportTableEntity, LedgerJournalTransRefRecId)))
+        {
+            if(!this.validateDataSourceField(dataSourceDBOperation, 'EXF_tImportTable.LedgerJournalTransRefRecId', _eXF_tImportTable, fieldnum(EXF_tImportTable, LedgerJournalTransRefRecId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [EXF_tImportTable].
+            {
+                // handle datasources which are part of extensions and need to be saved before [EXF_tImportTableLog]
+                if(!this.preSaveDataSource(_entityCtx, 'EXF_tImportTableLog'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tImportTableLog');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    EXF_tImportTableLog resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        EXF_tImportTableLog eXF_tImportTableLog_ = _dataSourceCtx.getBuffer();
+                        if((eXF_tImportTableLog_.Record))
+                        {
+                            container dataSourceKeys = ["Record"];
+                            container resolvedRecordValues = [resolvedRecord.Record];
+                            container dataSourceConflictingValues = [eXF_tImportTableLog_.Record];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [EXF_tImportTableLog].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            {
+                // handle datasources which are part of extensions and need to be saved before [LedgerJournalTrans]
+                if(!this.preSaveDataSource(_entityCtx, 'LedgerJournalTrans'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('LedgerJournalTrans');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS3(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    LedgerJournalTrans resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        LedgerJournalTrans ledgerJournalTrans_ = _dataSourceCtx.getBuffer();
+                        if((ledgerJournalTrans_.JournalNum || ledgerJournalTrans_.LineNum))
+                        {
+                            container dataSourceKeys = ["JournalNum", "LineNum"];
+                            container resolvedRecordValues = [resolvedRecord.JournalNum, resolvedRecord.LineNum];
+                            container dataSourceConflictingValues = [ledgerJournalTrans_.JournalNum, ledgerJournalTrans_.LineNum];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [LedgerJournalTrans].
+                if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+                {
+                    // returns from here if an inner joined data source fails to be saved.
+                    return false;
+                }
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [EXF_tImportTable]
+            if(!this.preSaveDataSource(_entityCtx, 'EXF_tImportTable'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tImportTable');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [EXF_tImportTable].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [EXF_tImportTable]
+            if(!this.preSaveDataSource(_entityCtx, 'EXF_tImportTable'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tImportTable');
+            // deletes data source [EXF_tImportTable].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [EXF_tImportTable].
+            {
+                // handle datasources which are part of extensions and need to be saved before [EXF_tImportTableLog]
+                if(!this.preSaveDataSource(_entityCtx, 'EXF_tImportTableLog'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tImportTableLog');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [EXF_tImportTableLog].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            {
+                // handle datasources which are part of extensions and need to be saved before [LedgerJournalTrans]
+                if(!this.preSaveDataSource(_entityCtx, 'LedgerJournalTrans'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('LedgerJournalTrans');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [LedgerJournalTrans].
+                if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+                {
+                    // returns from here if an inner joined data source fails to be saved.
+                    return false;
+                }
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tImportTable _eXF_tImportTable, EXF_tImportTableEntity _eXF_tImportTableEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, AdminComment), _eXF_tImportTable, fieldnum(EXF_tImportTable, AdminComment), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Altnr), _eXF_tImportTable, fieldnum(EXF_tImportTable, Altnr), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, FirstApprover), _eXF_tImportTable, fieldnum(EXF_tImportTable, FirstApprover), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freight4), _eXF_tImportTable, fieldnum(EXF_tImportTable, Freight4), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freight5), _eXF_tImportTable, fieldnum(EXF_tImportTable, Freight5), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freigth1), _eXF_tImportTable, fieldnum(EXF_tImportTable, Freigth1), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freigth2), _eXF_tImportTable, fieldnum(EXF_tImportTable, Freigth2), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freigth3), _eXF_tImportTable, fieldnum(EXF_tImportTable, Freigth3), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Hold), _eXF_tImportTable, fieldnum(EXF_tImportTable, Hold), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ImportNumber), _eXF_tImportTable, fieldnum(EXF_tImportTable, ImportNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ImportTableLogRefRecId), _eXF_tImportTable, fieldnum(EXF_tImportTable, ImportTableLogRefRecId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InUseBy), _eXF_tImportTable, fieldnum(EXF_tImportTable, InUseBy), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, IsCredit), _eXF_tImportTable, fieldnum(EXF_tImportTable, IsCredit), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, LedgerJournalTransRefRecId), _eXF_tImportTable, fieldnum(EXF_tImportTable, LedgerJournalTransRefRecId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Message), _eXF_tImportTable, fieldnum(EXF_tImportTable, Message), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead1), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead1), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead10), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead10), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead2), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead2), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead3), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead3), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead4), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead4), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead5), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead5), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead6), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead6), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead7), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead7), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead8), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead8), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead9), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead9), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Posted), _eXF_tImportTable, fieldnum(EXF_tImportTable, Posted), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Processed), _eXF_tImportTable, fieldnum(EXF_tImportTable, Processed), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ProjId), _eXF_tImportTable, fieldnum(EXF_tImportTable, ProjId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PurchId), _eXF_tImportTable, fieldnum(EXF_tImportTable, PurchId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ReferenceOrder), _eXF_tImportTable, fieldnum(EXF_tImportTable, ReferenceOrder), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ReferencePayment), _eXF_tImportTable, fieldnum(EXF_tImportTable, ReferencePayment), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ReferencePerson), _eXF_tImportTable, fieldnum(EXF_tImportTable, ReferencePerson), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ReferenceText), _eXF_tImportTable, fieldnum(EXF_tImportTable, ReferenceText), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, RefFileName), _eXF_tImportTable, fieldnum(EXF_tImportTable, RefFileName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, RefScannedInvoice), _eXF_tImportTable, fieldnum(EXF_tImportTable, RefScannedInvoice), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ScanningBatch), _eXF_tImportTable, fieldnum(EXF_tImportTable, ScanningBatch), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Scanningdate), _eXF_tImportTable, fieldnum(EXF_tImportTable, Scanningdate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ScanningTime), _eXF_tImportTable, fieldnum(EXF_tImportTable, ScanningTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ScanningUser), _eXF_tImportTable, fieldnum(EXF_tImportTable, ScanningUser), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Source), _eXF_tImportTable, fieldnum(EXF_tImportTable, Source), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Status), _eXF_tImportTable, fieldnum(EXF_tImportTable, Status), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VendAccount), _eXF_tImportTable, fieldnum(EXF_tImportTable, VendAccount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VendName), _eXF_tImportTable, fieldnum(EXF_tImportTable, VendName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, CompanyId), _eXF_tImportTable, fieldnum(EXF_tImportTable, CompanyId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PoRequired), _eXF_tImportTable, fieldnum(EXF_tImportTable, PoRequired), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, AgreementMatchingResult), _eXF_tImportTable, fieldnum(EXF_tImportTable, AgreementMatchingResult), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MatchedAgainstAgreement), _eXF_tImportTable, fieldnum(EXF_tImportTable, MatchedAgainstAgreement), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ParentId), _eXF_tImportTable, fieldnum(EXF_tImportTable, ParentId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VATAmountThirdCurrency), _eXF_tImportTable, fieldnum(EXF_tImportTable, VATAmountThirdCurrency), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PrePayment), _eXF_tImportTable, fieldnum(EXF_tImportTable, PrePayment), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InvoiceIdToSettleAgainst), _eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceIdToSettleAgainst), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ApprovalOverride), _eXF_tImportTable, fieldnum(EXF_tImportTable, ApprovalOverride), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ApprovalOverrideSetBy), _eXF_tImportTable, fieldnum(EXF_tImportTable, ApprovalOverrideSetBy), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ExternalVendorCodeId), _eXF_tImportTable, fieldnum(EXF_tImportTable, ExternalVendorCodeId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ExternalVendorId), _eXF_tImportTable, fieldnum(EXF_tImportTable, ExternalVendorId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PurchaseTaxOverride), _eXF_tImportTable, fieldnum(EXF_tImportTable, PurchaseTaxOverride), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InvoiceType), _eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VendorRef), _eXF_tImportTable, fieldnum(EXF_tImportTable, VendorRef), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PurchaseDimOverride), _eXF_tImportTable, fieldnum(EXF_tImportTable, PurchaseDimOverride), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ManualPosting_IN), _eXF_tImportTable, fieldnum(EXF_tImportTable, ManualPosting_IN), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, TaxAmount_IN), _eXF_tImportTable, fieldnum(EXF_tImportTable, TaxAmount_IN), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, TaxAmountCalculated_IN), _eXF_tImportTable, fieldnum(EXF_tImportTable, TaxAmountCalculated_IN), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, TaxInformationEntered_IN), _eXF_tImportTable, fieldnum(EXF_tImportTable, TaxInformationEntered_IN), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, NoPostingAtArrival), _eXF_tImportTable, fieldnum(EXF_tImportTable, NoPostingAtArrival), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VendTransId), _eXF_tImportTable, fieldnum(EXF_tImportTable, VendTransId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InvoiceImageUrlPart1), _eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceImageUrlPart1), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InvoiceImageUrlPart2), _eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceImageUrlPart2), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _eXF_tImportTable, _eXF_tImportTableEntity);
+        _eXF_tImportTable.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tImportTableLog _eXF_tImportTableLog, EXF_tImportTableEntity _eXF_tImportTableEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, EXF_tImportTableLog_Record), _eXF_tImportTableLog, fieldnum(EXF_tImportTableLog, Record), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _eXF_tImportTableLog, _eXF_tImportTableEntity);
+        _eXF_tImportTableLog.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS3(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, LedgerJournalTrans _ledgerJournalTrans, EXF_tImportTableEntity _eXF_tImportTableEntity)
+    {
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('LedgerBasic')))
+        {
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, LedgerJournalTrans_JournalNum), _ledgerJournalTrans, fieldnum(LedgerJournalTrans, JournalNum), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, LedgerJournalTrans_LineNum), _ledgerJournalTrans, fieldnum(LedgerJournalTrans, LineNum), 1);
+            
+            this.mapToDataSourceExtensions(_dataSourceCtx, _ledgerJournalTrans, _eXF_tImportTableEntity);
+            _ledgerJournalTrans.trackFieldExternallySet(false);
+        }
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tImportTable_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #EXF_tImportTableLog_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #LedgerJournalTrans_ID:
+                this.mapToDataSource_DS3(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tImportTable _eXF_tImportTable, EXF_tImportTableEntity _eXF_tImportTableEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, AdminComment), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, AdminComment), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, Altnr), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Altnr), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, FirstApprover), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, FirstApprover), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, Freight4), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freight4), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, Freight5), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freight5), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, Freigth1), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freigth1), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, Freigth2), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freigth2), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, Freigth3), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freigth3), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, Hold), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Hold), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ImportNumber), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ImportNumber), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ImportTableLogRefRecId), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ImportTableLogRefRecId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, InUseBy), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InUseBy), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, IsCredit), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, IsCredit), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, LedgerJournalTransRefRecId), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, LedgerJournalTransRefRecId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, Message), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Message), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead1), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead1), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead10), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead10), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead2), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead2), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead3), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead3), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead4), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead4), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead5), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead5), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead6), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead6), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead7), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead7), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead8), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead8), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead9), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead9), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, Posted), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Posted), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, Processed), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Processed), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ProjId), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ProjId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, PurchId), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PurchId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ReferenceOrder), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ReferenceOrder), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ReferencePayment), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ReferencePayment), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ReferencePerson), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ReferencePerson), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ReferenceText), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ReferenceText), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, RefFileName), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, RefFileName), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, RefScannedInvoice), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, RefScannedInvoice), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ScanningBatch), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ScanningBatch), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, Scanningdate), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Scanningdate), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ScanningTime), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ScanningTime), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ScanningUser), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ScanningUser), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, Source), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Source), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, Status), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Status), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, VendAccount), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VendAccount), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, VendName), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VendName), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, CompanyId), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, CompanyId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, PoRequired), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PoRequired), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, AgreementMatchingResult), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, AgreementMatchingResult), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, MatchedAgainstAgreement), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MatchedAgainstAgreement), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ParentId), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ParentId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, VATAmountThirdCurrency), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VATAmountThirdCurrency), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, CreatedDateTime), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, CreatedDateTimeForCalc), true);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, PrePayment), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PrePayment), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceIdToSettleAgainst), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InvoiceIdToSettleAgainst), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ApprovalOverride), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ApprovalOverride), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ApprovalOverrideSetBy), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ApprovalOverrideSetBy), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ExternalVendorCodeId), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ExternalVendorCodeId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ExternalVendorId), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ExternalVendorId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, PurchaseTaxOverride), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PurchaseTaxOverride), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceType), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InvoiceType), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, VendorRef), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VendorRef), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, PurchaseDimOverride), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PurchaseDimOverride), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, ManualPosting_IN), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ManualPosting_IN), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, TaxAmount_IN), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, TaxAmount_IN), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, TaxAmountCalculated_IN), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, TaxAmountCalculated_IN), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, TaxInformationEntered_IN), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, TaxInformationEntered_IN), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, NoPostingAtArrival), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, NoPostingAtArrival), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, VendTransId), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VendTransId), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceImageUrlPart1), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InvoiceImageUrlPart1), false);
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceImageUrlPart2), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InvoiceImageUrlPart2), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _eXF_tImportTable, _eXF_tImportTableEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _eXF_tImportTableEntity.fromViewDataSource(_dataSourceCtx.id(), _eXF_tImportTable);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tImportTableLog _eXF_tImportTableLog, EXF_tImportTableEntity _eXF_tImportTableEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_eXF_tImportTableLog, fieldnum(EXF_tImportTableLog, Record), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, EXF_tImportTableLog_Record), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _eXF_tImportTableLog, _eXF_tImportTableEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _eXF_tImportTableEntity.fromViewDataSource(_dataSourceCtx.id(), _eXF_tImportTableLog);
+    }
+    private void mapFromDataSource_DS3(DataEntityDataSourceRuntimeContext _dataSourceCtx, LedgerJournalTrans _ledgerJournalTrans, EXF_tImportTableEntity _eXF_tImportTableEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_ledgerJournalTrans, fieldnum(LedgerJournalTrans, JournalNum), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, LedgerJournalTrans_JournalNum), false);
+        this.mapDataSourceFieldToEntityField(_ledgerJournalTrans, fieldnum(LedgerJournalTrans, LineNum), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, LedgerJournalTrans_LineNum), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _ledgerJournalTrans, _eXF_tImportTableEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _eXF_tImportTableEntity.fromViewDataSource(_dataSourceCtx.id(), _ledgerJournalTrans);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tImportTable_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #EXF_tImportTableLog_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #LedgerJournalTrans_ID:
+                this.mapFromDataSource_DS3(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tImportTable_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #EXF_tImportTableLog_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #LedgerJournalTrans_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS3(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(EXF_tImportTableEntity _eXF_tImportTableEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, AdminComment)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, Altnr)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, FirstApprover)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, Freight4)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, Freight5)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, Freigth1)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, Freigth2)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, Freigth3)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, Hold)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ImportNumber)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ImportTableLogRefRecId)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, InUseBy)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, IsCredit)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, LedgerJournalTransRefRecId)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, Message)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, MiscHead1)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, MiscHead10)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, MiscHead2)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, MiscHead3)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, MiscHead4)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, MiscHead5)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, MiscHead6)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, MiscHead7)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, MiscHead8)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, MiscHead9)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, Posted)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, Processed)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ProjId)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, PurchId)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ReferenceOrder)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ReferencePayment)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ReferencePerson)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ReferenceText)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, RefFileName)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, RefScannedInvoice)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ScanningBatch)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, Scanningdate)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ScanningTime)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ScanningUser)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, Source)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, Status)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, VendAccount)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, VendName)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, CompanyId)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, PoRequired)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, AgreementMatchingResult)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, MatchedAgainstAgreement)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ParentId)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, VATAmountThirdCurrency)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, CreatedDateTimeForCalc)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, PrePayment)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, InvoiceIdToSettleAgainst)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ApprovalOverride)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ApprovalOverrideSetBy)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ExternalVendorCodeId)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ExternalVendorId)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, PurchaseTaxOverride)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, InvoiceType)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, VendorRef)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, PurchaseDimOverride)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, ManualPosting_IN)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, TaxAmount_IN)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, TaxAmountCalculated_IN)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, TaxInformationEntered_IN)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, NoPostingAtArrival)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, VendTransId)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, InvoiceImageUrlPart1)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, InvoiceImageUrlPart2)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_eXF_tImportTableEntity, 'EXF_tImportTable', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(EXF_tImportTableEntity _eXF_tImportTableEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, EXF_tImportTableLog_Record)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_eXF_tImportTableEntity, 'EXF_tImportTableLog', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS3(EXF_tImportTableEntity _eXF_tImportTableEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, LedgerJournalTrans_JournalNum)))
+        {
+            return true;
+        }
+        if(_eXF_tImportTableEntity.isFieldSet(fieldnum(EXF_tImportTableEntity, LedgerJournalTrans_LineNum)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_eXF_tImportTableEntity, 'LedgerJournalTrans', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tImportTable_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #EXF_tImportTableLog_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            case #LedgerJournalTrans_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS3(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, EXF_tImportTableEntity _eXF_tImportTableEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tImportTable _eXF_tImportTable)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, AdminComment), 'EXF_tImportTableEntity.AdminComment', _eXF_tImportTable, fieldnum(EXF_tImportTable, AdminComment), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Altnr), 'EXF_tImportTableEntity.Altnr', _eXF_tImportTable, fieldnum(EXF_tImportTable, Altnr), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, FirstApprover), 'EXF_tImportTableEntity.FirstApprover', _eXF_tImportTable, fieldnum(EXF_tImportTable, FirstApprover), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freight4), 'EXF_tImportTableEntity.Freight4', _eXF_tImportTable, fieldnum(EXF_tImportTable, Freight4), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freight5), 'EXF_tImportTableEntity.Freight5', _eXF_tImportTable, fieldnum(EXF_tImportTable, Freight5), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freigth1), 'EXF_tImportTableEntity.Freigth1', _eXF_tImportTable, fieldnum(EXF_tImportTable, Freigth1), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freigth2), 'EXF_tImportTableEntity.Freigth2', _eXF_tImportTable, fieldnum(EXF_tImportTable, Freigth2), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Freigth3), 'EXF_tImportTableEntity.Freigth3', _eXF_tImportTable, fieldnum(EXF_tImportTable, Freigth3), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Hold), 'EXF_tImportTableEntity.Hold', _eXF_tImportTable, fieldnum(EXF_tImportTable, Hold), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ImportNumber), 'EXF_tImportTableEntity.ImportNumber', _eXF_tImportTable, fieldnum(EXF_tImportTable, ImportNumber), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InUseBy), 'EXF_tImportTableEntity.InUseBy', _eXF_tImportTable, fieldnum(EXF_tImportTable, InUseBy), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, IsCredit), 'EXF_tImportTableEntity.IsCredit', _eXF_tImportTable, fieldnum(EXF_tImportTable, IsCredit), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Message), 'EXF_tImportTableEntity.Message', _eXF_tImportTable, fieldnum(EXF_tImportTable, Message), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead1), 'EXF_tImportTableEntity.MiscHead1', _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead1), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead10), 'EXF_tImportTableEntity.MiscHead10', _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead10), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead2), 'EXF_tImportTableEntity.MiscHead2', _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead2), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead3), 'EXF_tImportTableEntity.MiscHead3', _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead3), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead4), 'EXF_tImportTableEntity.MiscHead4', _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead4), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead5), 'EXF_tImportTableEntity.MiscHead5', _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead5), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead6), 'EXF_tImportTableEntity.MiscHead6', _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead6), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead7), 'EXF_tImportTableEntity.MiscHead7', _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead7), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead8), 'EXF_tImportTableEntity.MiscHead8', _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead8), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MiscHead9), 'EXF_tImportTableEntity.MiscHead9', _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead9), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Posted), 'EXF_tImportTableEntity.Posted', _eXF_tImportTable, fieldnum(EXF_tImportTable, Posted), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Processed), 'EXF_tImportTableEntity.Processed', _eXF_tImportTable, fieldnum(EXF_tImportTable, Processed), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ProjId), 'EXF_tImportTableEntity.ProjId', _eXF_tImportTable, fieldnum(EXF_tImportTable, ProjId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PurchId), 'EXF_tImportTableEntity.PurchId', _eXF_tImportTable, fieldnum(EXF_tImportTable, PurchId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ReferenceOrder), 'EXF_tImportTableEntity.ReferenceOrder', _eXF_tImportTable, fieldnum(EXF_tImportTable, ReferenceOrder), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ReferencePayment), 'EXF_tImportTableEntity.ReferencePayment', _eXF_tImportTable, fieldnum(EXF_tImportTable, ReferencePayment), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ReferencePerson), 'EXF_tImportTableEntity.ReferencePerson', _eXF_tImportTable, fieldnum(EXF_tImportTable, ReferencePerson), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ReferenceText), 'EXF_tImportTableEntity.ReferenceText', _eXF_tImportTable, fieldnum(EXF_tImportTable, ReferenceText), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, RefFileName), 'EXF_tImportTableEntity.RefFileName', _eXF_tImportTable, fieldnum(EXF_tImportTable, RefFileName), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, RefScannedInvoice), 'EXF_tImportTableEntity.RefScannedInvoice', _eXF_tImportTable, fieldnum(EXF_tImportTable, RefScannedInvoice), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ScanningBatch), 'EXF_tImportTableEntity.ScanningBatch', _eXF_tImportTable, fieldnum(EXF_tImportTable, ScanningBatch), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Scanningdate), 'EXF_tImportTableEntity.Scanningdate', _eXF_tImportTable, fieldnum(EXF_tImportTable, Scanningdate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ScanningTime), 'EXF_tImportTableEntity.ScanningTime', _eXF_tImportTable, fieldnum(EXF_tImportTable, ScanningTime), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ScanningUser), 'EXF_tImportTableEntity.ScanningUser', _eXF_tImportTable, fieldnum(EXF_tImportTable, ScanningUser), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Source), 'EXF_tImportTableEntity.Source', _eXF_tImportTable, fieldnum(EXF_tImportTable, Source), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, Status), 'EXF_tImportTableEntity.Status', _eXF_tImportTable, fieldnum(EXF_tImportTable, Status), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VendAccount), 'EXF_tImportTableEntity.VendAccount', _eXF_tImportTable, fieldnum(EXF_tImportTable, VendAccount), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VendName), 'EXF_tImportTableEntity.VendName', _eXF_tImportTable, fieldnum(EXF_tImportTable, VendName), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, CompanyId), 'EXF_tImportTableEntity.CompanyId', _eXF_tImportTable, fieldnum(EXF_tImportTable, CompanyId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PoRequired), 'EXF_tImportTableEntity.PoRequired', _eXF_tImportTable, fieldnum(EXF_tImportTable, PoRequired), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, AgreementMatchingResult), 'EXF_tImportTableEntity.AgreementMatchingResult', _eXF_tImportTable, fieldnum(EXF_tImportTable, AgreementMatchingResult), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, MatchedAgainstAgreement), 'EXF_tImportTableEntity.MatchedAgainstAgreement', _eXF_tImportTable, fieldnum(EXF_tImportTable, MatchedAgainstAgreement), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ParentId), 'EXF_tImportTableEntity.ParentId', _eXF_tImportTable, fieldnum(EXF_tImportTable, ParentId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VATAmountThirdCurrency), 'EXF_tImportTableEntity.VATAmountThirdCurrency', _eXF_tImportTable, fieldnum(EXF_tImportTable, VATAmountThirdCurrency), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PrePayment), 'EXF_tImportTableEntity.PrePayment', _eXF_tImportTable, fieldnum(EXF_tImportTable, PrePayment), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InvoiceIdToSettleAgainst), 'EXF_tImportTableEntity.InvoiceIdToSettleAgainst', _eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceIdToSettleAgainst), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ApprovalOverride), 'EXF_tImportTableEntity.ApprovalOverride', _eXF_tImportTable, fieldnum(EXF_tImportTable, ApprovalOverride), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ApprovalOverrideSetBy), 'EXF_tImportTableEntity.ApprovalOverrideSetBy', _eXF_tImportTable, fieldnum(EXF_tImportTable, ApprovalOverrideSetBy), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ExternalVendorCodeId), 'EXF_tImportTableEntity.ExternalVendorCodeId', _eXF_tImportTable, fieldnum(EXF_tImportTable, ExternalVendorCodeId), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ExternalVendorId), 'EXF_tImportTableEntity.ExternalVendorId', _eXF_tImportTable, fieldnum(EXF_tImportTable, ExternalVendorId), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PurchaseTaxOverride), 'EXF_tImportTableEntity.PurchaseTaxOverride', _eXF_tImportTable, fieldnum(EXF_tImportTable, PurchaseTaxOverride), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InvoiceType), 'EXF_tImportTableEntity.InvoiceType', _eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VendorRef), 'EXF_tImportTableEntity.VendorRef', _eXF_tImportTable, fieldnum(EXF_tImportTable, VendorRef), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, PurchaseDimOverride), 'EXF_tImportTableEntity.PurchaseDimOverride', _eXF_tImportTable, fieldnum(EXF_tImportTable, PurchaseDimOverride), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, ManualPosting_IN), 'EXF_tImportTableEntity.ManualPosting_IN', _eXF_tImportTable, fieldnum(EXF_tImportTable, ManualPosting_IN), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, TaxAmount_IN), 'EXF_tImportTableEntity.TaxAmount_IN', _eXF_tImportTable, fieldnum(EXF_tImportTable, TaxAmount_IN), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, TaxAmountCalculated_IN), 'EXF_tImportTableEntity.TaxAmountCalculated_IN', _eXF_tImportTable, fieldnum(EXF_tImportTable, TaxAmountCalculated_IN), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, TaxInformationEntered_IN), 'EXF_tImportTableEntity.TaxInformationEntered_IN', _eXF_tImportTable, fieldnum(EXF_tImportTable, TaxInformationEntered_IN), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, NoPostingAtArrival), 'EXF_tImportTableEntity.NoPostingAtArrival', _eXF_tImportTable, fieldnum(EXF_tImportTable, NoPostingAtArrival), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, VendTransId), 'EXF_tImportTableEntity.VendTransId', _eXF_tImportTable, fieldnum(EXF_tImportTable, VendTransId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InvoiceImageUrlPart1), 'EXF_tImportTableEntity.InvoiceImageUrlPart1', _eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceImageUrlPart1), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _eXF_tImportTableEntity, fieldnum(EXF_tImportTableEntity, InvoiceImageUrlPart2), 'EXF_tImportTableEntity.InvoiceImageUrlPart2', _eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceImageUrlPart2), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _eXF_tImportTableEntity, _dataSourceCtx, _eXF_tImportTable) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tImportTable_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tImportTable _eXF_tImportTable, EXF_tImportTable _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, AdminComment), _matchingRecord, fieldnum(EXF_tImportTable, AdminComment), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, Altnr), _matchingRecord, fieldnum(EXF_tImportTable, Altnr), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, FirstApprover), _matchingRecord, fieldnum(EXF_tImportTable, FirstApprover), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, Freight4), _matchingRecord, fieldnum(EXF_tImportTable, Freight4), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, Freight5), _matchingRecord, fieldnum(EXF_tImportTable, Freight5), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, Freigth1), _matchingRecord, fieldnum(EXF_tImportTable, Freigth1), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, Freigth2), _matchingRecord, fieldnum(EXF_tImportTable, Freigth2), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, Freigth3), _matchingRecord, fieldnum(EXF_tImportTable, Freigth3), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, Hold), _matchingRecord, fieldnum(EXF_tImportTable, Hold), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ImportNumber), _matchingRecord, fieldnum(EXF_tImportTable, ImportNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ImportTableLogRefRecId), _matchingRecord, fieldnum(EXF_tImportTable, ImportTableLogRefRecId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, InUseBy), _matchingRecord, fieldnum(EXF_tImportTable, InUseBy), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, IsCredit), _matchingRecord, fieldnum(EXF_tImportTable, IsCredit), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, LedgerJournalTransRefRecId), _matchingRecord, fieldnum(EXF_tImportTable, LedgerJournalTransRefRecId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, Message), _matchingRecord, fieldnum(EXF_tImportTable, Message), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead1), _matchingRecord, fieldnum(EXF_tImportTable, MiscHead1), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead10), _matchingRecord, fieldnum(EXF_tImportTable, MiscHead10), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead2), _matchingRecord, fieldnum(EXF_tImportTable, MiscHead2), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead3), _matchingRecord, fieldnum(EXF_tImportTable, MiscHead3), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead4), _matchingRecord, fieldnum(EXF_tImportTable, MiscHead4), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead5), _matchingRecord, fieldnum(EXF_tImportTable, MiscHead5), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead6), _matchingRecord, fieldnum(EXF_tImportTable, MiscHead6), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead7), _matchingRecord, fieldnum(EXF_tImportTable, MiscHead7), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead8), _matchingRecord, fieldnum(EXF_tImportTable, MiscHead8), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, MiscHead9), _matchingRecord, fieldnum(EXF_tImportTable, MiscHead9), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, Posted), _matchingRecord, fieldnum(EXF_tImportTable, Posted), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, Processed), _matchingRecord, fieldnum(EXF_tImportTable, Processed), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ProjId), _matchingRecord, fieldnum(EXF_tImportTable, ProjId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, PurchId), _matchingRecord, fieldnum(EXF_tImportTable, PurchId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ReferenceOrder), _matchingRecord, fieldnum(EXF_tImportTable, ReferenceOrder), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ReferencePayment), _matchingRecord, fieldnum(EXF_tImportTable, ReferencePayment), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ReferencePerson), _matchingRecord, fieldnum(EXF_tImportTable, ReferencePerson), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ReferenceText), _matchingRecord, fieldnum(EXF_tImportTable, ReferenceText), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, RefFileName), _matchingRecord, fieldnum(EXF_tImportTable, RefFileName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, RefScannedInvoice), _matchingRecord, fieldnum(EXF_tImportTable, RefScannedInvoice), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ScanningBatch), _matchingRecord, fieldnum(EXF_tImportTable, ScanningBatch), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, Scanningdate), _matchingRecord, fieldnum(EXF_tImportTable, Scanningdate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ScanningTime), _matchingRecord, fieldnum(EXF_tImportTable, ScanningTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ScanningUser), _matchingRecord, fieldnum(EXF_tImportTable, ScanningUser), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, Source), _matchingRecord, fieldnum(EXF_tImportTable, Source), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, Status), _matchingRecord, fieldnum(EXF_tImportTable, Status), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, VendAccount), _matchingRecord, fieldnum(EXF_tImportTable, VendAccount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, VendName), _matchingRecord, fieldnum(EXF_tImportTable, VendName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, CompanyId), _matchingRecord, fieldnum(EXF_tImportTable, CompanyId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, PoRequired), _matchingRecord, fieldnum(EXF_tImportTable, PoRequired), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, AgreementMatchingResult), _matchingRecord, fieldnum(EXF_tImportTable, AgreementMatchingResult), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, MatchedAgainstAgreement), _matchingRecord, fieldnum(EXF_tImportTable, MatchedAgainstAgreement), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ParentId), _matchingRecord, fieldnum(EXF_tImportTable, ParentId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, VATAmountThirdCurrency), _matchingRecord, fieldnum(EXF_tImportTable, VATAmountThirdCurrency), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, PrePayment), _matchingRecord, fieldnum(EXF_tImportTable, PrePayment), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceIdToSettleAgainst), _matchingRecord, fieldnum(EXF_tImportTable, InvoiceIdToSettleAgainst), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ApprovalOverride), _matchingRecord, fieldnum(EXF_tImportTable, ApprovalOverride), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ApprovalOverrideSetBy), _matchingRecord, fieldnum(EXF_tImportTable, ApprovalOverrideSetBy), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ExternalVendorCodeId), _matchingRecord, fieldnum(EXF_tImportTable, ExternalVendorCodeId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ExternalVendorId), _matchingRecord, fieldnum(EXF_tImportTable, ExternalVendorId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, PurchaseTaxOverride), _matchingRecord, fieldnum(EXF_tImportTable, PurchaseTaxOverride), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceType), _matchingRecord, fieldnum(EXF_tImportTable, InvoiceType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, VendorRef), _matchingRecord, fieldnum(EXF_tImportTable, VendorRef), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, PurchaseDimOverride), _matchingRecord, fieldnum(EXF_tImportTable, PurchaseDimOverride), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, ManualPosting_IN), _matchingRecord, fieldnum(EXF_tImportTable, ManualPosting_IN), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, TaxAmount_IN), _matchingRecord, fieldnum(EXF_tImportTable, TaxAmount_IN), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, TaxAmountCalculated_IN), _matchingRecord, fieldnum(EXF_tImportTable, TaxAmountCalculated_IN), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, TaxInformationEntered_IN), _matchingRecord, fieldnum(EXF_tImportTable, TaxInformationEntered_IN), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, NoPostingAtArrival), _matchingRecord, fieldnum(EXF_tImportTable, NoPostingAtArrival), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, VendTransId), _matchingRecord, fieldnum(EXF_tImportTable, VendTransId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceImageUrlPart1), _matchingRecord, fieldnum(EXF_tImportTable, InvoiceImageUrlPart1), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTable, fieldnum(EXF_tImportTable, InvoiceImageUrlPart2), _matchingRecord, fieldnum(EXF_tImportTable, InvoiceImageUrlPart2), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(EXF_tImportTableEntity), _eXF_tImportTable, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tImportTableLog _eXF_tImportTableLog, EXF_tImportTableLog _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tImportTableLog, fieldnum(EXF_tImportTableLog, Record), _matchingRecord, fieldnum(EXF_tImportTableLog, Record), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(EXF_tImportTableEntity), _eXF_tImportTableLog, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS3(DataEntityDataSourceRuntimeContext _dataSourceCtx, LedgerJournalTrans _ledgerJournalTrans, LedgerJournalTrans _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _ledgerJournalTrans, fieldnum(LedgerJournalTrans, JournalNum), _matchingRecord, fieldnum(LedgerJournalTrans, JournalNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _ledgerJournalTrans, fieldnum(LedgerJournalTrans, LineNum), _matchingRecord, fieldnum(LedgerJournalTrans, LineNum), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(EXF_tImportTableEntity), _ledgerJournalTrans, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #EXF_tImportTable_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #EXF_tImportTableLog_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #LedgerJournalTrans_ID:
+                this.mapToMatchingRecord_DS3(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('LedgerBasic')))
+        {
+            // Inner joined data source configuration key is disabled
+            throw error(strfmt("@ApplicationPlatform:DataEntityDataSourceConfigKeyDisabled",'LedgerJournalTrans','LedgerBasic'));
+        }
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #EXF_tImportTableLog_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS2(_originalRecord, _updatedRecord);
+                break;
+            case #LedgerJournalTrans_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS3(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'EXF_tImportTable', m_EXF_tImportTable, this.getDataSourceId('EXF_tImportTable'), this.getDataSourceRuntimeId('EXF_tImportTable'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'EXF_tImportTableLog', m_EXF_tImportTableLog, this.getDataSourceId('EXF_tImportTableLog'), this.getDataSourceRuntimeId('EXF_tImportTableLog'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'LedgerJournalTrans', m_LedgerJournalTrans, this.getDataSourceId('LedgerJournalTrans'), this.getDataSourceRuntimeId('LedgerJournalTrans'), false/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS2(EXF_tImportTableLog _originalRecord, EXF_tImportTableLog _updatedRecord)
+    {
+        if (_originalRecord.Record != _updatedRecord.Record)
+        {
+            return true;
+        }
+        return false;
+    }
+    private boolean hasDataSourceRecordChanged_DS3(LedgerJournalTrans _originalRecord, LedgerJournalTrans _updatedRecord)
+    {
+        if (_originalRecord.JournalNum != _updatedRecord.JournalNum)
+        {
+            return true;
+        }
+        if (_originalRecord.LineNum != _updatedRecord.LineNum)
+        {
+            return true;
+        }
+        return false;
+    }
+    private EXF_tImportTable LookForUniqueKeyMatch_DS1(EXF_tImportTableEntity _eXF_tImportTableEntity, EXF_tImportTable _eXF_tImportTable)
+    {
+        EXF_tImportTable eXF_tImportTable_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                eXF_tImportTable_
+        where
+            eXF_tImportTable_.ParentId == _eXF_tImportTable.ParentId
+        ;
+        
+        if (eXF_tImportTable_)
+        {
+            return eXF_tImportTable_;
+        }
+        
+        select
+            forUpdate
+            firstOnly
+                eXF_tImportTable_
+        where
+            eXF_tImportTable_.RecId == _eXF_tImportTable.RecId
+        ;
+        
+        if (eXF_tImportTable_)
+        {
+            return eXF_tImportTable_;
+        }
+        
+        return eXF_tImportTable_;
+    }
+    private EXF_tImportTableLog LookForUniqueKeyMatch_DS2(EXF_tImportTableEntity _eXF_tImportTableEntity, EXF_tImportTableLog _eXF_tImportTableLog)
+    {
+        EXF_tImportTableLog eXF_tImportTableLog_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        eXF_tImportTableLog_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                Record, RecId
+            from
+                eXF_tImportTableLog_
+        where
+            eXF_tImportTableLog_.Record == _eXF_tImportTableLog.Record
+        ;
+        
+        if (eXF_tImportTableLog_)
+        {
+            return eXF_tImportTableLog_;
+        }
+        
+        return eXF_tImportTableLog_;
+    }
+    private LedgerJournalTrans LookForUniqueKeyMatch_DS3(EXF_tImportTableEntity _eXF_tImportTableEntity, LedgerJournalTrans _ledgerJournalTrans)
+    {
+        LedgerJournalTrans ledgerJournalTrans_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        ledgerJournalTrans_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                JournalNum, LineNum, RecId, DataAreaId, Partition
+            from
+                ledgerJournalTrans_
+        where
+            ledgerJournalTrans_.JournalNum == _ledgerJournalTrans.JournalNum && ledgerJournalTrans_.DataAreaId == _ledgerJournalTrans.DataAreaId && ledgerJournalTrans_.LineNum == _ledgerJournalTrans.LineNum && ledgerJournalTrans_.Partition == _ledgerJournalTrans.Partition
+        ;
+        
+        if (ledgerJournalTrans_)
+        {
+            return ledgerJournalTrans_;
+        }
+        
+        return ledgerJournalTrans_;
+    }
+
+}
+

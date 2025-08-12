@@ -1,0 +1,408 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAWHSWorkCreateProdPutCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class WhsWorkCreateProdPut
+/// </summary>
+[ExtensionOf(classStr(WhsWorkCreateProdPut))]
+final class AVAWHSWorkCreateProdPutCls_Extension
+{
+    public  RefRecId                    whsRFMenuItemTableRecId;
+    public  InventTestProblemTypeId     inventTestProblemTypeId;
+    public  WMSLocationIdOutput         scrapOutputLocation;
+    private NoYes                       avaAcceptError;
+    private Qty                         getRAFQty;
+    private ProdId                      prodId;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>avaParmQty</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm Qty 
+    /// </summary>
+    /// <param name = "_getRAFQty">_getRAFQty</param>
+    /// <returns>Qty</returns>
+    public Qty avaParmQty(Qty _getRAFQty = getRAFQty)
+    {
+        getRAFQty = _getRAFQty;
+
+        return getRAFQty;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaProdId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Prod Id
+    /// </summary>
+    /// <param name = "_prodId">_prodId</param>
+    /// <returns>ProdId</returns>
+    public ProdId avaProdId(ProdId _prodId = prodId)
+    {
+        prodId = _prodId;
+
+        return prodId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaParmWorkMenuItemRecId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method to get menu item table record id 
+    /// </summary>
+    /// <param name = "_whsRFMenuItemTableRecId">_whsRFMenuItemTableRecId</param>
+    /// <returns>RefRecId</returns>
+    public RefRecId avaParmWorkMenuItemRecId(RefRecId _whsRFMenuItemTableRecId = whsRFMenuItemTableRecId)
+    {
+        whsRFMenuItemTableRecId = _whsRFMenuItemTableRecId;
+
+        return whsRFMenuItemTableRecId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaParmScrapOutputLocation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method to get menu item table record id
+    /// </summary>
+    /// <param name = "_whsRFMenuItemTableRecId">_whsRFMenuItemTableRecId</param>
+    /// <returns>RefRecId</returns>
+    public WMSLocationIdOutput avaParmScrapOutputLocation(WMSLocationIdOutput _scrapOutputLocation = scrapOutputLocation)
+    {
+        scrapOutputLocation = _scrapOutputLocation;
+
+        return scrapOutputLocation;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaParmProblemType</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the problem type id 
+    /// </summary>
+    /// <param name = "_inventTestProblemTypeId">_inventTestProblemTypeId</param>
+    /// <returns>InventTestProblemTypeId</returns>
+    public InventTestProblemTypeId avaParmProblemType(InventTestProblemTypeId _inventTestProblemTypeId = '')
+    {
+        inventTestProblemTypeId = _inventTestProblemTypeId;
+        
+        return InventTestProblemTypeId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeProductionParametersInventDimForProductionOrder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the inventory dimensions for the production parameters for a standard production order.
+    /// </summary>
+    /// <returns>The initialized inventory dimensions.</returns>
+    protected InventDim initializeProductionParametersInventDimForProductionOrder()
+    {
+        InventDim inventDimLoc;
+
+        inventDimLoc = next initializeProductionParametersInventDimForProductionOrder();
+
+        if (this.avaParmScrapOutputLocation())
+        {
+            inventDimLoc.wMSLocationId = scrapOutputLocation;
+            inventDimLoc = InventDim::findOrCreate(inventDimLoc);
+        }
+
+        return inventDimLoc;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaGetItemIdWorkTransType</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the item work trans
+    /// </summary>
+    /// <returns>container</returns>
+    private container avaGetItemIdWorkTransType()
+    {
+        WHSWorkTransType workTransTypeLocal;
+        ItemId           itemIdLocal;
+
+        switch (pmfProductType)
+        {
+            case PmfProductType::BOM:
+            case PmfProductType::None:
+            case PmfProductType::Formula:
+                workTransTypeLocal = WHSWorkTransType::ProdPut;
+                itemIdLocal = prodParmReportFinishedMainProduct.ItemId;
+                break;
+            case PmfProductType::By_Product:
+            case PmfProductType::Co_Product:
+                workTransTypeLocal = WHSWorkTransType::ProdProcessPut;
+                itemIdLocal = prodParmReportFinishedReportedProduct.ItemId;
+                break;
+        }
+
+        return [itemIdLocal, workTransTypeLocal];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaValidateFeedbackQuantity</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validates Report as finished feedback quantity based on relevant Manufacturing execution feedback validation methods
+    /// </summary>
+    private void avaValidateFeedbackQuantity()
+    {
+        JmgProdParametersDim      prodParametersDim = JmgProdParametersDim::find(prodTable.InventDimId);
+
+        if (prodParametersDim.ValidateFeedbackQuantity &&
+           (prodParametersDim.FeedbackValidateMethod == JmgFeedbackValidateMethod::ProdPlannedQty ||
+            prodParametersDim.FeedbackValidateMethod == JmgFeedbackValidateMethod::ProdStartedQty))
+        {
+            this.validateQuantity();
+        }
+        acceptError = prodParametersDim.ReportFinishAcceptError;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaCreateReportFinished</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and posts the Report As Finished Journal and creates putaway work if the policy allows it.
+    /// </summary>
+    /// <returns>
+    /// WorkBuildId of the work created
+    /// </returns>
+    public void avaCreateReportFinished()
+    {
+        WHSWorkBuildId      workBuildId;
+        WHSRFMenuItemTable  whsRFMenuItemTable;
+        Qty                 totalQty;
+        Qty                 netQty;
+        ProdTable           prodTable = ProdTable::find(this.avaProdId());
+
+
+        select firstonly whsRFMenuItemTable
+            where whsRFMenuItemTable.RecId == this.avaParmWorkMenuItemRecId();
+
+        if (whsRFMenuItemTable.AVAOverproductionLimit)
+        {
+            totalQty   = AVATotalRAFedJournalHelper ::getTotalRAFQty(prodTable.ProdId);
+            netQty     =  totalQty + this.avaParmQty();
+
+            if (netQty > prodTable.AVAOverproductionLimit)
+            {
+                throw error("@AVAExtensions:QtyRAFOverproductionLimit");
+            }
+        }
+
+        ttsbegin;
+
+        this.createOrUpdateBatch();
+
+        this.avaValidateFeedbackQuantity();
+        
+        this.createReportFinishedParameters();
+
+        WHSWorkTransType workTransTypeLocal;
+        ItemId           itemIdLocal;
+
+        [itemIdLocal, workTransTypeLocal] = this.avaGetItemIdWorkTransType();
+
+        rafJournalId = ProdUpdReportFinished::reportFinished(prodParmReportFinishedMainProduct);
+
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initProdParmReportFinishedMainProductForProdItem</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the <c>ProdParmReportFinished</c> for finished main product record for a standard Production Order.
+    /// </summary>
+    protected void initProdParmReportFinishedMainProductForProdItem() 
+    { 
+        next initProdParmReportFinishedMainProductForProdItem();
+
+        prodParmReportFinishedMainProduct.AVAWHSRFMenuItemTableRecId = this.avaParmWorkMenuItemRecId();
+
+        prodParmReportFinishedMainProduct.AVAAcceptError = this.avaParmAcceptError();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setProdParmReportFinishedMainProductFieldsForProdItem</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Sets fields on the <c>ProdParmReportFinished</c> for finished main product record for a standard Production Order.
+    /// </summary>
+    protected void setProdParmReportFinishedMainProductFieldsForProdItem()
+    {
+        WHSRFMenuItemTable          whsRFMenuItemTable;
+              
+        next setProdParmReportFinishedMainProductFieldsForProdItem();
+
+        select firstonly whsRFMenuItemTable
+            where whsRFMenuItemTable.RecId == this.avaParmWorkMenuItemRecId();
+
+        if (whsRFMenuItemTable.WorkCreationProcess == WHSWorkCreationProcess::AVAErrorAsReportFinished)
+        {
+            prodParmReportFinishedMainProduct.QtyError = prodParmReportFinishedMainProduct.QtyGood;
+            prodParmReportFinishedMainProduct.QtyGood  = 0;
+        }
+        else if (whsRFMenuItemTable.WorkCreationProcess == WHSWorkCreationProcess::AVATriageAsReportFinished && whsRFMenuItemTable.RespectFlushingPrincipleForWHSReportedOverproduction)
+        {
+            prodParmReportFinishedMainProduct.RespectFlushingPrincipleForWHSReportedOverproduction = whsRFMenuItemTable.RespectFlushingPrincipleForWHSReportedOverproduction;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaCreateInventNonConformanceTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Cteate non conformance record 
+    /// </summary>
+    /// <param name = "_prodJournalProd">_prodJournalProd</param>
+    public void avaCreateInventNonConformanceTable(ProdJournalProd _prodJournalProd)  
+    {
+        InventNonConformanceTable   inventNonConformanceTable;
+        InventDim                   inventDim;
+        WHSRFMenuItemTable          whsRFMenuItemTable;
+        ProdTable                   prodTableLoc = _prodJournalProd.prodTable();
+
+        select firstonly whsRFMenuItemTable
+            where whsRFMenuItemTable.RecId == this.avaParmWorkMenuItemRecId();
+
+        inventNonConformanceTable.initValue();
+        inventNonConformanceTable.initFromCaller(prodTableLoc);
+        inventNonConformanceTable.InventTestProblemTypeId    = InventTestProblemTypeId; 
+        inventNonConformanceTable.InventNonConformanceID     = NumberSeq::newGetNum(InventParameters::numRefNonConformanceId()).num();
+        inventNonConformanceTable.TestDefectQty              = _prodJournalProd.QtyGood;
+        inventNonConformanceTable.InventDimId                = _prodJournalProd.InventDimId;
+        inventNonConformanceTable.InventNonConformanceType   = InventNonConformanceType::Production;
+        inventNonConformanceTable.InventRefId                = _prodJournalProd.ProdId;
+        inventNonConformanceTable.InventTransType            = InventTransType::Production;
+        inventNonConformanceTable.PdsCWTestDefectQty         = _prodJournalProd.PdsCWBatchErr;
+        inventNonConformanceTable.DefaultDimension           = prodTableLoc.DefaultDimension;
+
+        if (inventNonConformanceTable.validateWrite())
+        {
+            inventNonConformanceTable.insert();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createReportFinished</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates and posts the Report As Finished Journal and creates putaway work if the policy allows it.
+    /// </summary>
+    /// <returns>
+    /// WorkBuildId of the work created
+    /// </returns>
+    public WHSWorkBuildId createReportFinished()
+    {
+        WHSWorkBuildId      whsWorkBuildId;
+        ProdJournalProd     prodJournalProd;
+        ProdJournalId       journalId;
+        WHSRFMenuItemTable  whsRFMenuItemTable;
+        InventDim           inventDimLoc;
+        InventBatchId       inventBatchIdLoc;
+        Qty                 totalQty;
+        Qty                 netQty;
+        ProdTable           prodTable;
+
+        select firstonly whsRFMenuItemTable
+            where whsRFMenuItemTable.RecId == this.avaParmWorkMenuItemRecId();
+
+        if (whsRFMenuItemTable.AVAOverproductionLimit)
+        {
+            prodTable  =  ProdTable::find(this.avaProdId());
+            totalQty   = AVATotalRAFedJournalHelper ::getTotalRAFQty(prodTable.ProdId);
+            netQty     =  totalQty + this.avaParmQty();
+
+            if (netQty > prodTable.AVAOverproductionLimit)
+            {
+                throw error("@AVAExtensions:QtyRAFOverproductionLimit");
+            }
+        }
+
+
+        whsWorkBuildId = next createReportFinished();
+
+        journalId = rafJournalId;
+
+        if (whsRFMenuItemTable)
+        {
+            switch (whsRFMenuItemTable.WorkCreationProcess)
+            {
+                case WHSWorkCreationProcess::AVATriageAsReportFinished:
+                    while select forupdate prodJournalProd
+                        where prodJournalProd.JournalId == journalId
+                    {
+                        this.avaCreateInventNonConformanceTable(prodJournalProd);
+
+                        inventBatchIdLoc = prodJournalProd.prodTable().inventDim().inventBatchId;
+
+                        inventDimLoc               = prodJournalProd.inventDim();
+                        inventDimLoc.inventBatchId = inventBatchIdLoc;
+                        inventDimLoc = InventDim::findOrCreate(inventDimLoc);
+
+                        prodJournalProd.InventDimId = inventDimLoc.inventDimId;
+                        prodJournalProd.doUpdate();
+                    }
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        return WHSWorkBuildId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaParmAcceptError</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm accept error 
+    /// </summary>
+    /// <param name = "_acceptError">_acceptError</param>
+    /// <returns>NoYes</returns>
+    public NoYes avaParmAcceptError(NoYes _acceptError = avaAcceptError)
+    {
+        avaAcceptError = _acceptError;
+
+        return avaAcceptError;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

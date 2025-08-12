@@ -1,0 +1,1649 @@
+(: Module-AP :)
+(: Function-ASN :)
+(: SubFunction-All :)
+(: DocClass-TMO_856_4030Class :)
+(: DataEngine-Default :)
+(: Description-In AP TMO ASN Map :)								   
+declare function local:fnTrueFalseToNoYesString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="false" code="No"/>
+		<method name="False" code="No"/>
+		<method name="true" code="Yes"/>
+		<method name="True" code="Yes"/>
+	</methodCodes>
+	return data($methodCodes//method[@name=$inCode]/@code)
+};
+
+declare function local:fnErpChargeCategoryLookupString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="0" code="Fixed"/>
+		<method name="1" code="Pcs"/>
+		<method name="2" code="Percent"/>
+		<method name="3" code="InterCompanyPercent"/>
+	</methodCodes>
+	return data($methodCodes//method[@name=$inCode]/@code)
+};
+
+<TCAPASNHdr>
+	{
+		if( /TMO_856_4030Class/TS_856/ASN/ErpVendor ) then
+			<ErpVendor>
+				{
+				/TMO_856_4030Class/TS_856/ASN/ErpVendor/text()
+				}
+			</ErpVendor>
+		else ()
+	}
+	{
+		if( /TMO_856_4030Class/TS_856/ASN/CreatedDate ) then
+			<CreatedDate>
+				{
+				xs:date(substring(/TMO_856_4030Class/TS_856/ASN/CreatedDate/text(),1,10))
+				}
+			</CreatedDate>
+		else ()
+	}
+	{
+		if( /TMO_856_4030Class/TS_856/ASN/CreatedDateSpecified ) then
+			<CreatedDateSpecified>
+				{
+				local:fnTrueFalseToNoYesString(/TMO_856_4030Class/TS_856/ASN/CreatedDateSpecified/text())
+				}
+			</CreatedDateSpecified>
+		else ()
+	}
+	{
+		if( /TMO_856_4030Class/TS_856/ASN/PostingDate ) then
+			<PostingDate>
+				{
+				xs:date(substring(/TMO_856_4030Class/TS_856/ASN/PostingDate/text(),1,10))
+				}
+			</PostingDate>
+		else ()
+	}
+	{
+		if( /TMO_856_4030Class/TS_856/ASN/PostingDateSpecified ) then
+			<PostingDateSpecified>
+				{
+				local:fnTrueFalseToNoYesString(/TMO_856_4030Class/TS_856/ASN/PostingDateSpecified/text())
+				}
+			</PostingDateSpecified>
+		else ()
+	}
+	{
+		for $POData in /TMO_856_4030Class/TS_856/ASN/OrderHdrs 
+		return 
+		<TCAPASNDocSummary>
+			{
+				if( $POData/ErpPurchaseOrderNumber ) then
+					<ErpPurchaseOrderNumber>
+						{
+						$POData/ErpPurchaseOrderNumber/text()
+						}
+					</ErpPurchaseOrderNumber>
+				else ()
+			}
+			{
+				for $LineSummary in $POData/LineSummaries 
+				where xs:boolean($LineSummary/IncludeOnReceiptsList)
+				return 
+				<TCAPASNLineSummary>
+					{
+						if( $LineSummary/ItemID ) then
+							<ItemID>
+								{
+								$LineSummary/ItemID/text()
+								}
+							</ItemID>
+						else ()
+					}
+					{
+						if( $LineSummary/ProcurmntCat ) then
+							<ProcurementCategory>
+								{
+								$LineSummary/ProcurmntCat/text()
+								}
+							</ProcurementCategory>
+						else ()
+					}
+					{
+						if( $LineSummary/QtyShipped ) then
+							<QtyShipped>
+								{
+								$LineSummary/QtyShipped/text()
+								}
+							</QtyShipped>
+						else ()
+					}
+					{
+						if( $LineSummary/QtyOrdered ) then
+							<QtyOrdered>
+								{
+								$LineSummary/QtyOrdered/text()
+								}
+							</QtyOrdered>
+						else ()
+					}
+					{
+						if( $LineSummary/Unit ) then
+							<ItemUM>
+								{
+								$LineSummary/Unit/text()
+								}
+							</ItemUM>
+						else ()
+					}
+					{
+						if( $LineSummary/ItemDetailData/Color ) then
+							<Color>
+								{
+								$LineSummary/ItemDetailData/Color/text()
+								}
+							</Color>
+						else ()
+					}
+					{
+						if( $LineSummary/ItemDetailData/Size ) then
+							<Size>
+								{
+								$LineSummary/ItemDetailData/Size/text()
+								}
+							</Size>
+						else ()
+					}
+					{
+						if( $LineSummary/ItemDetailData/Style ) then
+							<Config>
+								{
+								$LineSummary/ItemDetailData/Style/text()
+								}
+							</Config>
+						else ()
+					}
+					{
+						if( $LineSummary/ItemDetailData/R2Style ) then
+							<R2Style>
+								{
+								$LineSummary/ItemDetailData/R2Style/text()
+								}
+							</R2Style>
+						else ()
+					}
+					{
+						if( $LineSummary/ErpPurchLineRecID ) then
+							<PurchLineRecID>
+								{
+								$LineSummary/ErpPurchLineRecID/text()
+								}
+							</PurchLineRecID>
+						else ()
+					}
+					{
+						for $HLGrp in /TMO_856_4030Class/TS_856/BaseHLGrp/MidHLGrp
+						let $ASNLineDetails := $HLGrp/ASNLineDetails
+						return
+							(
+								for $ASNLineDetail in $ASNLineDetails 
+								where xs:boolean($ASNLineDetail/IncludeOnReceiptsList) 
+									and $ASNLineDetail/ErpPurchaseOrderLineSummaryRecID=$LineSummary/ErpPurchLineRecID
+								return 
+								<TCAPASNLineDtl>
+									{
+										if( $ASNLineDetail/ErpPurchaseOrderLineDetailRecID ) then
+											<relatedInventTransRecID>
+												{
+												$ASNLineDetail/ErpPurchaseOrderLineDetailRecID/text()
+												}
+											</relatedInventTransRecID>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/ErpPurchaseOrderLineSummaryRecID ) then
+											<relatedPurchLineRecID>
+												{
+												$ASNLineDetail/ErpPurchaseOrderLineSummaryRecID/text()
+												}
+											</relatedPurchLineRecID>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/ItemID ) then
+											<ItemID>
+												{
+												$ASNLineDetail/ItemID/text()
+												}
+											</ItemID>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/CartonUCC ) then
+											<CartonUCC>
+												{
+												$ASNLineDetail/CartonUCC/text()
+												}
+											</CartonUCC>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/PalletUCC ) then
+											<PalletUCC>
+												{
+												$ASNLineDetail/PalletUCC/text()
+												}
+											</PalletUCC>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/ProcurmntCat ) then
+											<ProcurementCategory>
+												{
+												$ASNLineDetail/ProcurmntCat/text()
+												}
+											</ProcurementCategory>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/ItemDetailData/Color ) then
+											<Color>
+												{
+												$ASNLineDetail/ItemDetailData/Color/text()
+												}
+											</Color>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/ItemDetailData/Size ) then
+											<Size>
+												{
+												$ASNLineDetail/ItemDetailData/Size/text()
+												}
+											</Size>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/ItemDetailData/Style ) then
+											<Config>
+												{
+												$ASNLineDetail/ItemDetailData/Style/text()
+												}
+											</Config>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/ItemDetailData/R2Style ) then
+											<R2Style>
+												{
+												$ASNLineDetail/ItemDetailData/R2Style/text()
+												}
+											</R2Style>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/ItemDetailData/LotNumber ) then
+											<BatchNumber>
+												{
+												$ASNLineDetail/ItemDetailData/LotNumber/text()
+												}
+											</BatchNumber>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/ItemDetailData/SerialNumber ) then
+											<SerialNumber>
+												{
+												$ASNLineDetail/ItemDetailData/SerialNumber/text()
+												}
+											</SerialNumber>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/QuantityShipped ) then
+											<QtyShipped>
+												{
+												$ASNLineDetail/QuantityShipped/text()
+												}
+											</QtyShipped>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/UnitOfMeasure ) then
+											<ItemUM>
+												{
+												$ASNLineDetail/UnitOfMeasure/text()
+												}
+											</ItemUM>
+										else ()
+									}
+									{
+										if( $ASNLineDetail/UMConversionRatio ) then
+											<UMConversionRatio>
+												{
+												$ASNLineDetail/UMConversionRatio/text()
+												}
+											</UMConversionRatio>
+										else ()
+									}
+									{
+										for $LineDetailEx in $ASNLineDetail/ASNLineDataEx 
+										return 
+										<TCAPASNLineTrans>
+											{
+												if( $LineDetailEx/LineNum ) then
+													<LineNum>
+														{
+														$LineDetailEx/LineNum/text()
+														}
+													</LineNum>
+												else ()
+											}
+											{
+												if( $LineDetailEx/ExternalItemId ) then
+													<ExtItemId>
+														{
+														$LineDetailEx/ExternalItemId/text()
+														}
+													</ExtItemId>
+												else ()
+											}
+											{
+												if( $LineDetailEx/ExternalItemIdQualifier ) then
+													<ExtItemIdQualifier>
+														{
+														$LineDetailEx/ExternalItemIdQualifier/text()
+														}
+													</ExtItemIdQualifier>
+												else ()
+											}
+											{
+												if( $LineDetailEx/EdiColorCode ) then
+													<EdiColorCode>
+														{
+														$LineDetailEx/EdiColorCode/text()
+														}
+													</EdiColorCode>
+												else ()
+											}
+											{
+												if( $LineDetailEx/EdiSizeCode ) then
+													<EdiSizeCode>
+														{
+														$LineDetailEx/EdiSizeCode/text()
+														}
+													</EdiSizeCode>
+												else ()
+											}
+											{
+												if( $LineDetailEx/EdiStyleCode ) then
+													<EdiStyleCode>
+														{
+														$LineDetailEx/EdiStyleCode/text()
+														}
+													</EdiStyleCode>
+												else ()
+											}
+											{
+												if( $LineDetailEx/EdiR2StyleCode ) then
+													<EdiR2StyleCode>
+														{
+														$LineDetailEx/EdiR2StyleCode/text()
+														}
+													</EdiR2StyleCode>
+												else ()
+											}
+											{
+												if( $LineDetailEx/QntyShipped ) then
+													<QuantityShipped>
+														{
+														$LineDetailEx/QntyShipped/text()
+														}
+													</QuantityShipped>
+												else ()
+											}
+											{
+												if( $LineDetailEx/QntyOrdered ) then
+													<QuantityOrdered>
+														{
+														$LineDetailEx/QntyOrdered/text()
+														}
+													</QuantityOrdered>
+												else ()
+											}
+											{
+												if( $LineDetailEx/ShippedUM ) then
+													<ShippedUM>
+														{
+														$LineDetailEx/ShippedUM/text()
+														}
+													</ShippedUM>
+												else ()
+											}
+											{
+												if( $LineDetailEx/OrderedUM ) then
+													<OrderedUM>
+														{
+														$LineDetailEx/OrderedUM/text()
+														}
+													</OrderedUM>
+												else ()
+											}
+											{
+												if( $LineDetailEx/ItemDescription ) then
+													<ItemDescription>
+														{
+														$LineDetailEx/ItemDescription/text()
+														}
+													</ItemDescription>
+												else ()
+											}
+											{
+												for $SerialLotNum in $LineDetailEx/SerialLotNums
+												return
+												<TCAPASNSrlLotNums>
+													{
+														if( $SerialLotNum/Number ) then
+															<Number>
+																{
+																$SerialLotNum/Number/text()
+																}
+															</Number>
+														else ()
+													}
+													{
+															if( $SerialLotNum/NumberType ) then
+																<NumberType>
+																	{
+																	$SerialLotNum/NumberType/text()
+																	}
+																</NumberType>
+															else ()
+													}
+													{
+														if( $SerialLotNum/SourceQualifier ) then
+															<SourceQualifier>
+																{
+																$SerialLotNum/SourceQualifier/text()
+																}
+															</SourceQualifier>
+														else ()
+													}
+												</TCAPASNSrlLotNums>
+											}
+											{
+												for $TrackingNum in $LineDetailEx/TrackingNums
+												return
+												<TCAPASNTrkNum>
+													{
+														if( $TrackingNum/Identifier1 ) then
+															<Identifier1>
+																{
+																$TrackingNum/Identifier1/text()
+																}
+															</Identifier1>
+														else ()
+													}
+													{
+														if( $TrackingNum/Identifier2 ) then
+															<Identifier2>
+																{
+																$TrackingNum/Identifier2/text()
+																}
+															</Identifier2>
+														else ()
+													}
+													{
+														if( $TrackingNum/NumberSource ) then
+															<NumberSource>
+																{
+																$TrackingNum/NumberSource/text()
+																}
+															</NumberSource>
+														else ()
+													}
+													{
+														if( $TrackingNum/SourceQualifier ) then
+															<SourceQualifier>
+																{
+																$TrackingNum/SourceQualifier/text()
+																}
+															</SourceQualifier>
+														else ()
+													}													
+													{
+														if( $TrackingNum/NumberType ) then
+															<NumberType>
+																{
+																$TrackingNum/NumberType/text()
+																}
+															</NumberType>
+														else ()
+													}
+												</TCAPASNTrkNum>
+											}
+											{
+												for $RefData1 in $LineDetailEx/RefData
+												return
+												<TCAP_ASNL_EdiRefs>
+													{
+														if( $RefData1/EdiSegmentName ) then
+															<EdiSegmentName>
+																{
+																$RefData1/EdiSegmentName/text()
+																}
+															</EdiSegmentName>
+														else ()
+													}
+													{
+														if( $RefData1/ReferenceCode ) then
+															<RefCode>
+																{
+																$RefData1/ReferenceCode/text()
+																}
+															</RefCode>
+														else ()
+													}
+													{
+														if( $RefData1/ReferenceValue1 ) then
+															<RefValue1>
+																{
+																$RefData1/ReferenceValue1/text()
+																}
+															</RefValue1>
+														else ()
+													}
+													{
+														if( $RefData1/ReferenceValue2 ) then
+															<RefValue2>
+																{
+																$RefData1/ReferenceValue2/text()
+																}
+															</RefValue2>
+														else ()
+													}
+													{
+														if( $RefData1/ReferenceValue3 ) then
+															<RefValue3>
+																{
+																$RefData1/ReferenceValue3/text()
+																}
+															</RefValue3>
+														else ()
+													}
+													{
+														if( $RefData1/ReferenceValue4 ) then
+															<RefValue4>
+																{
+																$RefData1/ReferenceValue4/text()
+																}
+															</RefValue4>
+														else ()
+													}
+													{
+														if( $RefData1/ReferenceValue5 ) then
+															<RefValue5>
+																{
+																$RefData1/ReferenceValue5/text()
+																}
+															</RefValue5>
+														else ()
+													}
+													{
+														if( $RefData1/ReferenceValue6 ) then
+															<RefValue6>
+																{
+																$RefData1/ReferenceValue6/text()
+																}
+															</RefValue6>
+														else ()
+													}
+												</TCAP_ASNL_EdiRefs>
+											}
+											{
+												for $AddrInfoEx1 in $LineDetailEx/AddrInfoEx
+												return
+												<TCAP_ASNL_EdiAddrs>
+													{
+														if( $AddrInfoEx1/AddressTypeCode ) then
+															<AddrId>
+																{
+																$AddrInfoEx1/AddressTypeCode/text()
+																}
+															</AddrId>
+														else()
+													}
+													{
+														if( $AddrInfoEx1/AddressName ) then
+															<AddrName>
+																{
+																$AddrInfoEx1/AddressName/text()
+																}
+															</AddrName>
+														else()
+													}
+													{
+														if( $AddrInfoEx1/City ) then
+															<City>
+																{
+																$AddrInfoEx1/City/text()
+																}
+															</City>
+														else()
+													}
+													{
+														if( $AddrInfoEx1/Contact1 ) then
+															<Contact1>
+																{
+																$AddrInfoEx1/Contact1/text()
+																}
+															</Contact1>
+														else()
+													}
+													{
+														if( $AddrInfoEx1/Contact2 ) then
+															<Contact2>
+																{
+																$AddrInfoEx1/Contact2/text()
+																}
+															</Contact2>
+														else()
+													}
+													{
+														if( $AddrInfoEx1/Country ) then
+															<Country>
+																{
+																$AddrInfoEx1/Country/text()
+																}
+															</Country>
+														else()
+													}
+													{
+														if( $AddrInfoEx1/LocationCode ) then
+															<LocCode>
+																{
+																$AddrInfoEx1/LocationCode/text()
+																}
+															</LocCode>
+														else()
+													}
+													{
+														if( $AddrInfoEx1/LocationCodeQualifier ) then
+															<LocCodeQual>
+																{
+																$AddrInfoEx1/LocationCodeQualifier/text()
+																}
+															</LocCodeQual>
+														else()
+													}
+													{
+														if( $AddrInfoEx1/StreetAddr1 ) then
+															<StAddr1>
+																{
+																$AddrInfoEx1/StreetAddr1/text()
+																}
+															</StAddr1>
+														else()
+													}
+													{
+														if( $AddrInfoEx1/StreetAddr2 ) then
+															<StAddr2>
+																{
+																$AddrInfoEx1/StreetAddr2/text()
+																}
+															</StAddr2>
+														else()
+													}
+													{
+														if( $AddrInfoEx1/State ) then
+															<State>
+																{
+																$AddrInfoEx1/State/text()
+																}
+															</State>
+														else()
+													}
+													{
+														if( $AddrInfoEx1/Zip ) then
+															<Zip>
+																{
+																$AddrInfoEx1/Zip/text()
+																}
+															</Zip>
+														else()
+													}
+												</TCAP_ASNL_EdiAddrs>
+											}
+											{
+												for $Dates1 in $LineDetailEx/Dates 
+												return 
+												<TCAP_ASNL_EdiDates>
+													{
+														if( $Dates1/Qualifier ) then
+															<DateQualifier>
+																{
+																$Dates1/Qualifier/text()
+																}
+															</DateQualifier>
+														else ()
+													}
+													<EDIDate>
+														{
+														$Dates1/RawDate/text()
+														}
+													</EDIDate>
+													{
+														if( $Dates1/RawTime ) then
+															<EDITime>
+																{
+																$Dates1/RawTime/text()
+																}
+															</EDITime>
+														else ()
+													}
+												</TCAP_ASNL_EdiDates>
+											}
+											{
+												for $ItmCodeData in $LineDetailEx/ItmCodeData 
+												return 
+												<TCAP_ASNL_EdiItems>
+													<Code>
+														{
+														$ItmCodeData/ItemCode/text()
+														}
+													</Code>
+													<CodeQual>
+														{
+														$ItmCodeData/ItemCodeQualifier/text()
+														}
+													</CodeQual>
+												</TCAP_ASNL_EdiItems>
+											}
+											{
+												for $NotesData1 in $LineDetailEx/ItmNote
+												return
+												<TCAP_ASNL_EdiNotes>
+													<EdiNote>
+														{
+														$NotesData1/EdiNote/text()
+														}
+													</EdiNote>
+												</TCAP_ASNL_EdiNotes>
+											}											
+											{
+												for $PrcAdj1 in $LineDetailEx/EdiCharges 
+												return 
+												<TCAP_ASNL_EdiCharges>
+													{
+													if( $PrcAdj1/Amnt ) then
+														<Amnt>
+															{
+															$PrcAdj1/Amnt/text()
+															}
+														</Amnt>
+													else()
+													}
+													{
+													if( $PrcAdj1/Descr ) then
+														<Descr>
+															{
+															$PrcAdj1/Descr/text()
+															}
+														</Descr>
+													else()
+													}
+													{
+													if( $PrcAdj1/HandlingCode ) then
+														<HdlgCode>
+															{
+															$PrcAdj1/HandlingCode/text()
+															}
+														</HdlgCode>
+													else()
+													}
+													{
+													if( $PrcAdj1/Prct ) then
+														<Pct>
+															{
+															$PrcAdj1/Prct/text()
+															}
+														</Pct>
+													else()
+													}
+													{
+													if( $PrcAdj1/PrctQual ) then
+														<PctQual>
+															{
+															$PrcAdj1/PrctQual/text()
+															}
+														</PctQual>
+													else()
+													}
+													{
+													if( $PrcAdj1/AdjustmentType ) then
+														<PrcAdjType>
+															{
+															$PrcAdj1/AdjustmentType/text()
+															}
+														</PrcAdjType>
+													else()
+													}
+													{
+													if( $PrcAdj1/Qnty1 ) then
+														<Qty1>
+															{
+															$PrcAdj1/Qnty1/text()
+															}
+														</Qty1>
+													else()
+													}
+													{
+													if( $PrcAdj1/Qnty2 ) then
+														<Qty2>
+															{
+															$PrcAdj1/Qnty2/text()
+															}
+														</Qty2>
+													else()
+													}
+													{
+													if( $PrcAdj1/QualifierCode ) then
+														<QualCode>
+															{
+															$PrcAdj1/QualifierCode/text()
+															}
+														</QualCode>
+													else()
+													}
+													{
+													if( $PrcAdj1/Rate ) then
+														<Rate>
+															{
+															$PrcAdj1/Rate/text()
+															}
+														</Rate>
+													else()
+													}
+													{
+													if( $PrcAdj1/UnitOfMeasure ) then
+														<UofM>
+															{
+															$PrcAdj1/UnitOfMeasure/text()
+															}
+														</UofM>
+													else()
+													}
+													{
+													if( $PrcAdj1/AdjApplied ) then
+														<AdjApplied>
+															{
+															local:fnTrueFalseToNoYesString($PrcAdj1/AdjApplied/text())
+															}
+														</AdjApplied>
+													else()
+													}
+												</TCAP_ASNL_EdiCharges>
+											}
+										</TCAPASNLineTrans>
+									}
+								</TCAPASNLineDtl>
+							)
+					}
+				</TCAPASNLineSummary>
+			}
+			{
+				for $PODataEx in $POData/OrderHdrDataEx 
+				return 
+				<TCAPASNDocTrans>
+					{
+						if( $PODataEx/VendorPONumber ) then
+							<VendorPONum>
+								{
+								$PODataEx/VendorPONumber/text()
+								}
+							</VendorPONum>
+						else ()
+					}
+					{
+						if( $PODataEx/ReleaseNum ) then
+							<ReleaseNum>
+								{
+								$PODataEx/ReleaseNum/text()
+								}
+							</ReleaseNum>
+						else ()
+					}
+					{
+						if( $PODataEx/PODate ) then
+							<PODate>
+								{
+								xs:date(substring($PODataEx/PODate/text(),1,10))
+								}
+							</PODate>
+						else ()
+					}
+					{
+						for $AddrInfoEx2 in $PODataEx/AddrInfoEx 
+						return 
+						<TCAP_ASND_EdiAddrs>
+							{
+								if( $AddrInfoEx2/AddressTypeCode ) then
+									<AddrId>
+										{
+										$AddrInfoEx2/AddressTypeCode/text()
+										}
+									</AddrId>
+								else ()
+							}
+							{
+								if( $AddrInfoEx2/AddressName ) then
+									<AddrName>
+										{
+										$AddrInfoEx2/AddressName/text()
+										}
+									</AddrName>
+								else ()
+							}
+							{
+								if( $AddrInfoEx2/City ) then
+									<City>
+										{
+										$AddrInfoEx2/City/text()
+										}
+									</City>
+								else ()
+							}
+							{
+								if( $AddrInfoEx2/Contact1 ) then
+									<Contact1>
+										{
+										$AddrInfoEx2/Contact1/text()
+										}
+									</Contact1>
+								else ()
+							}
+							{
+								if( $AddrInfoEx2/Contact2 ) then
+									<Contact2>
+										{
+										$AddrInfoEx2/Contact2/text()
+										}
+									</Contact2>
+								else ()
+							}
+							{
+								if( $AddrInfoEx2/Nation ) then
+									<Country>
+										{
+										$AddrInfoEx2/Nation/text()
+										}
+									</Country>
+								else ()
+							}
+							{
+								if( $AddrInfoEx2/LocationCode ) then
+									<LocCode>
+										{
+										$AddrInfoEx2/LocationCode/text()
+										}
+									</LocCode>
+								else ()
+							}
+							{
+								if( $AddrInfoEx2/LocationCodeQualifier ) then
+									<LocCodeQual>
+										{
+										$AddrInfoEx2/LocationCodeQualifier/text()
+										}
+									</LocCodeQual>
+								else ()
+							}
+							{
+								if( $AddrInfoEx2/StreetAddr1 ) then
+									<StAddr1>
+										{
+										$AddrInfoEx2/StreetAddr1/text()
+										}
+									</StAddr1>
+								else ()
+							}
+							{
+								if( $AddrInfoEx2/StreetAddr2 ) then
+									<StAddr2>
+										{
+										$AddrInfoEx2/StreetAddr2/text()
+										}
+									</StAddr2>
+								else ()
+							}
+							{
+								if( $AddrInfoEx2/State ) then
+									<State>
+										{
+										$AddrInfoEx2/State/text()
+										}
+									</State>
+								else ()
+							}
+							{
+								if( $AddrInfoEx2/Zip ) then
+									<Zip>
+										{
+										$AddrInfoEx2/Zip/text()
+										}
+									</Zip>
+								else ()
+							}
+						</TCAP_ASND_EdiAddrs>
+					}
+					{
+						for $Dates2 in $PODataEx/Dates 
+						return 
+						<TCAP_ASND_EdiDates>
+							{
+								if( $Dates2/Qualifier ) then
+									<DateQualifier>
+										{
+										$Dates2/Qualifier/text()
+										}
+									</DateQualifier>
+								else ()
+							}
+							<EDIDate>
+								{
+								$Dates2/RawDate/text()
+								}
+							</EDIDate>
+							{
+								if( $Dates2/RawTime ) then
+									<EDITime>
+										{
+										$Dates2/RawTime/text()
+										}
+									</EDITime>
+								else ()
+							}
+						</TCAP_ASND_EdiDates>
+					}
+					{
+						for $HdrNote2 in $PODataEx/HdrNote 
+						return 
+						<TCAP_ASND_EdiNotes>
+							<EdiNote>
+								{
+								$HdrNote2/EdiNote/text()
+								}
+							</EdiNote>
+						</TCAP_ASND_EdiNotes>
+					}
+					{
+						for $RefData2 in $PODataEx/RefData 
+						return 
+						<TCAP_ASND_EdiRefs>
+							<EdiSegmentName>
+								{
+								$RefData2/EdiSegmentName/text()
+								}
+							</EdiSegmentName>
+							<RefCode>
+								{
+								$RefData2/ReferenceCode/text()
+								}
+							</RefCode>
+							<RefValue1>
+								{
+								$RefData2/ReferenceValue1/text()
+								}
+							</RefValue1>
+							<RefValue2>
+								{
+								$RefData2/ReferenceValue2/text()
+								}
+							</RefValue2>
+							<RefValue3>
+								{
+								$RefData2/ReferenceValue3/text()
+								}
+							</RefValue3>
+							<RefValue4>
+								{
+								$RefData2/ReferenceValue4/text()
+								}
+							</RefValue4>
+							<RefValue5>
+								{
+								$RefData2/ReferenceValue5/text()
+								}
+							</RefValue5>
+							<RefValue6>
+								{
+								$RefData2/ReferenceValue6/text()
+								}
+							</RefValue6>
+						</TCAP_ASND_EdiRefs>
+					}
+					{
+						for $PrcAdj2 in $PODataEx/EdiCharges 
+						return 
+						<TCAP_ASND_EdiCharges>
+							{
+							if( $PrcAdj2/Amnt ) then
+								<Amnt>
+									{
+									$PrcAdj2/Amnt/text()
+									}
+								</Amnt>
+							else()
+							}
+							{
+							if( $PrcAdj2/Descr ) then
+								<Descr>
+									{
+									$PrcAdj2/Descr/text()
+									}
+								</Descr>
+							else()
+							}
+							{
+							if( $PrcAdj2/HandlingCode ) then
+								<HdlgCode>
+									{
+									$PrcAdj2/HandlingCode/text()
+									}
+								</HdlgCode>
+							else()
+							}
+							{
+							if( $PrcAdj2/Prct ) then
+								<Pct>
+									{
+									$PrcAdj2/Prct/text()
+									}
+								</Pct>
+							else()
+							}
+							{
+							if( $PrcAdj2/PrctQual ) then
+								<PctQual>
+									{
+									$PrcAdj2/PrctQual/text()
+									}
+								</PctQual>
+							else()
+							}
+							{
+							if( $PrcAdj2/AdjustmentType ) then
+								<PrcAdjType>
+									{
+									$PrcAdj2/AdjustmentType/text()
+									}
+								</PrcAdjType>
+							else()
+							}
+							{
+							if( $PrcAdj2/Qnty1 ) then
+								<Qty1>
+									{
+									$PrcAdj2/Qnty1/text()
+									}
+								</Qty1>
+							else()
+							}
+							{
+							if( $PrcAdj2/Qnty2 ) then
+								<Qty2>
+									{
+									$PrcAdj2/Qnty2/text()
+									}
+								</Qty2>
+							else()
+							}
+							{
+							if( $PrcAdj2/QualifierCode ) then
+								<QualCode>
+									{
+									$PrcAdj2/QualifierCode/text()
+									}
+								</QualCode>
+							else()
+							}
+							{
+							if( $PrcAdj2/Rate ) then
+								<Rate>
+									{
+									$PrcAdj2/Rate/text()
+									}
+								</Rate>
+							else()
+							}
+							{
+							if( $PrcAdj2/UnitOfMeasure ) then
+							<UofM>
+									{
+									$PrcAdj2/UnitOfMeasure/text()
+									}
+								</UofM>
+							else()
+							}
+							{
+							if( $PrcAdj2/AdjApplied ) then
+								<AdjApplied>
+									{
+									local:fnTrueFalseToNoYesString($PrcAdj2/AdjApplied/text())
+									}
+								</AdjApplied>
+							else()
+							}
+						</TCAP_ASND_EdiCharges>
+					}
+				</TCAPASNDocTrans>
+			}
+		</TCAPASNDocSummary>
+	}
+	{
+		for $ASNDataEx in /TMO_856_4030Class/TS_856/ASN/ASNDataEx 
+		return 
+		<TCAPASNTrans>
+			<AppServerGuid>
+				{
+				$ASNDataEx/AppServerGuid/text()
+				}
+			</AppServerGuid>
+			<AppServerRecID>
+				{
+				$ASNDataEx/AppServerRecID/text()
+				}
+			</AppServerRecID>
+			<InboundMessageId>
+				{
+				$ASNDataEx/MailboxMessageID/text()
+				}
+			</InboundMessageId>
+			{
+				if( $ASNDataEx/ProfileID ) then
+					<ProfileID>
+						{
+						$ASNDataEx/ProfileID/text()
+						}
+					</ProfileID>
+				else ()
+			}
+			{
+				if( $ASNDataEx/ASN_Number ) then
+					<ASNNumber>
+						{
+						$ASNDataEx/ASN_Number/text()
+						}
+					</ASNNumber>
+				else ()
+			}
+			{
+				if( $ASNDataEx/TransSetPurpCode ) then
+					<TransSetPurpCode>
+						{
+						$ASNDataEx/TransSetPurpCode/text()
+						}
+					</TransSetPurpCode>
+				else ()
+			}
+			{
+				if( $ASNDataEx/ASN_Date ) then
+					<CreatedDate>
+						{
+						xs:date(substring($ASNDataEx/ASN_Date/text(),1,10))
+						}
+					</CreatedDate>
+				else ()
+			}
+			{
+				if( $ASNDataEx/ShippedDate ) then
+					<ShippedDate>
+						{
+						xs:date(substring($ASNDataEx/ShippedDate/text(),1,10))
+						}
+					</ShippedDate>
+				else ()
+			}
+			{
+				if( $ASNDataEx/ShippedDateSpecified ) then
+					<ShippedDateSpecified>
+						{
+						local:fnTrueFalseToNoYesString($ASNDataEx/ShippedDateSpecified/text())
+						}
+					</ShippedDateSpecified>
+				else ()
+			}
+			{
+				if( $ASNDataEx/DeliveryDate ) then
+					<DeliveryDate>
+						{
+						xs:date(substring($ASNDataEx/DeliveryDate/text(),1,10))
+						}
+					</DeliveryDate>
+				else ()
+			}
+			{
+				if( $ASNDataEx/DeliveryDateSpecified ) then
+					<DeliveryDateSpecified>
+						{
+						local:fnTrueFalseToNoYesString($ASNDataEx/DeliveryDateSpecified/text())
+						}
+					</DeliveryDateSpecified>
+				else ()
+			}
+			{
+				for $AddrInfoEx in $ASNDataEx/AddrInfoEx 
+				return 
+				<TCAP_ASN_EdiAddrs>
+					{
+						if( $AddrInfoEx/AddressTypeCode ) then
+							<AddrId>
+								{
+								$AddrInfoEx/AddressTypeCode/text()
+								}
+							</AddrId>
+						else ()
+					}
+					{
+						if( $AddrInfoEx/AddressName ) then
+							<AddrName>
+								{
+								$AddrInfoEx/AddressName/text()
+								}
+							</AddrName>
+						else ()
+					}
+					{
+						if( $AddrInfoEx/City ) then
+							<City>
+								{
+								$AddrInfoEx/City/text()
+								}
+							</City>
+						else ()
+					}
+					{
+						if( $AddrInfoEx/Contact1 ) then
+							<Contact1>
+								{
+								$AddrInfoEx/Contact1/text()
+								}
+							</Contact1>
+						else ()
+					}
+					{
+						if( $AddrInfoEx/Contact2 ) then
+							<Contact2>
+								{
+								$AddrInfoEx/Contact2/text()
+								}
+							</Contact2>
+						else ()
+					}
+					{
+						if( $AddrInfoEx/Nation ) then
+							<Country>
+								{
+								$AddrInfoEx/Nation/text()
+								}
+							</Country>
+						else ()
+					}
+					{
+						if( $AddrInfoEx/LocationCode ) then
+							<LocCode>
+								{
+								$AddrInfoEx/LocationCode/text()
+								}
+							</LocCode>
+						else ()
+					}
+					{
+						if( $AddrInfoEx/LocationCodeQualifier ) then
+							<LocCodeQual>
+								{
+								$AddrInfoEx/LocationCodeQualifier/text()
+								}
+							</LocCodeQual>
+						else ()
+					}
+					{
+						if( $AddrInfoEx/StreetAddr1 ) then
+							<StAddr1>
+								{
+								$AddrInfoEx/StreetAddr1/text()
+								}
+							</StAddr1>
+						else ()
+					}
+					{
+						if( $AddrInfoEx/StreetAddr2 ) then
+							<StAddr2>
+								{
+								$AddrInfoEx/StreetAddr2/text()
+								}
+							</StAddr2>
+						else ()
+					}
+					{
+						if( $AddrInfoEx/State ) then
+							<State>
+								{
+								$AddrInfoEx/State/text()
+								}
+							</State>
+						else ()
+					}
+					{
+						if( $AddrInfoEx/Zip ) then
+							<Zip>
+								{
+								$AddrInfoEx/Zip/text()
+								}
+							</Zip>
+						else ()
+					}
+				</TCAP_ASN_EdiAddrs>
+			}
+			{
+				for $Dates in $ASNDataEx/Dates 
+				return 
+				<TCAP_ASN_EdiDates>
+					{
+						if( $Dates/Qualifier ) then
+							<DateQualifier>
+								{
+								$Dates/Qualifier/text()
+								}
+							</DateQualifier>
+						else ()
+					}
+					<EDIDate>
+						{
+						$Dates/RawDate/text()
+						}
+					</EDIDate>
+					{
+						if( $Dates/RawTime ) then
+							<EDITime>
+								{
+								$Dates/RawTime/text()
+								}
+							</EDITime>
+						else ()
+					}
+				</TCAP_ASN_EdiDates>
+			}
+			{
+				for $HdrNote in $ASNDataEx/HdrNote 
+				return 
+				<TCAP_ASN_EdiNotes>
+					<EdiNote>
+						{
+						$HdrNote/EdiNote/text()
+						}
+					</EdiNote>
+				</TCAP_ASN_EdiNotes>
+			}
+			{
+				for $RefData in $ASNDataEx/RefData 
+				return 
+				<TCAP_ASN_EdiRefs>
+					<EdiSegmentName>
+						{
+						$RefData/EdiSegmentName/text()
+						}
+					</EdiSegmentName>
+					<RefCode>
+						{
+						$RefData/ReferenceCode/text()
+						}
+					</RefCode>
+					<RefValue1>
+						{
+						$RefData/ReferenceValue1/text()
+						}
+					</RefValue1>
+					<RefValue2>
+						{
+						$RefData/ReferenceValue2/text()
+						}
+					</RefValue2>
+					<RefValue3>
+						{
+						$RefData/ReferenceValue3/text()
+						}
+					</RefValue3>
+					<RefValue4>
+						{
+						$RefData/ReferenceValue4/text()
+						}
+					</RefValue4>
+					<RefValue5>
+						{
+						$RefData/ReferenceValue5/text()
+						}
+					</RefValue5>
+					<RefValue6>
+						{
+						$RefData/ReferenceValue6/text()
+						}
+					</RefValue6>
+				</TCAP_ASN_EdiRefs>
+			}
+			{
+				for $PrcAdj in $ASNDataEx/EdiCharges 
+				return 
+				<TCAP_ASN_EdiCharges>
+					{
+					if( $PrcAdj/Amnt ) then
+						<Amnt>
+							{
+							$PrcAdj/Amnt/text()
+							}
+						</Amnt>
+					else()
+					}
+					{
+					if( $PrcAdj/Descr ) then
+						<Descr>
+							{
+							$PrcAdj/Descr/text()
+							}
+						</Descr>
+					else()
+					}
+					{
+					if( $PrcAdj/HandlingCode ) then
+						<HdlgCode>
+							{
+							$PrcAdj/HandlingCode/text()
+							}
+						</HdlgCode>
+					else()
+					}
+					{
+					if( $PrcAdj/Prct ) then
+						<Pct>
+							{
+							$PrcAdj/Prct/text()
+							}
+						</Pct>
+					else()
+					}
+					{
+					if( $PrcAdj/PrctQual ) then
+						<PctQual>
+							{
+							$PrcAdj/PrctQual/text()
+							}
+						</PctQual>
+					else()
+					}
+					{
+					if( $PrcAdj/AdjustmentType ) then
+						<PrcAdjType>
+							{
+							$PrcAdj/AdjustmentType/text()
+							}
+						</PrcAdjType>
+					else()
+					}
+					{
+					if( $PrcAdj/Qnty1 ) then
+						<Qty1>
+							{
+							$PrcAdj/Qnty1/text()
+							}
+						</Qty1>
+					else()
+					}
+					{
+					if( $PrcAdj/Qnty2 ) then
+						<Qty2>
+							{
+							$PrcAdj/Qnty2/text()
+							}
+						</Qty2>
+					else()
+					}
+					{
+					if( $PrcAdj/QualifierCode ) then
+						<QualCode>
+							{
+							$PrcAdj/QualifierCode/text()
+							}
+						</QualCode>
+					else()
+					}
+					{
+					if( $PrcAdj/Rate ) then
+						<Rate>
+							{
+							$PrcAdj/Rate/text()
+							}
+						</Rate>
+					else()
+					}
+					{
+					if( $PrcAdj/UnitOfMeasure ) then
+					<UofM>
+							{
+							$PrcAdj/UnitOfMeasure/text()
+							}
+						</UofM>
+					else()
+					}
+					{
+					if( $PrcAdj/AdjApplied ) then
+						<AdjApplied>
+							{
+							local:fnTrueFalseToNoYesString($PrcAdj/AdjApplied/text())
+							}
+						</AdjApplied>
+					else()
+					}
+				</TCAP_ASN_EdiCharges>
+			}
+		</TCAPASNTrans>
+	}
+</TCAPASNHdr>

@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVASalesLineDbt_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of table SalesLine
+/// </summary>
+[ExtensionOf(tableStr(SalesLine))]
+internal final class AVASalesLineDbt_Extension
+{
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>initFromSalesTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Init from sales table record
+    /// </summary>
+    /// <param name = "_salesTable">_salesTable</param>
+    /// <param name = "_ignoreInventDim">_salesTable</param>
+    public void  initFromSalesTable(SalesTable _salesTable, boolean _ignoreInventDim)
+    {
+        SalesLine                       salesLine;
+        SalesTable                      salesTable;
+
+        next initFromSalesTable(_salesTable, _ignoreInventDim);
+        
+        salesLine  = this; 
+        salesTable = salesLine.salesTable();
+
+        if (salesLine.ItemId)
+        {
+            AVAUnitPriceCalcEventHandler::calcSalesUnitPrice(salesLine, false, false);
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeDeliveryScheduleOrderLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes a delivery schedule order line.
+    /// </summary>
+    /// <returns>
+    /// The initialized delivery schedule order line.
+    /// </returns>
+    protected SalesLine initializeDeliveryScheduleOrderLine()
+    {
+        SalesLine deliveryScheduleLine;
+
+        deliveryScheduleLine = next initializeDeliveryScheduleOrderLine();
+
+        deliveryScheduleLine.AVADescription     = this.AVADescription;
+        deliveryScheduleLine.AVAExternalItemTxt = this.AVAExternalItemTxt;
+        deliveryScheduleLine.AVAExternalItemId  = this.AVAExternalItemId;
+
+        return deliveryScheduleLine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initFromOrderLineWithMultipleDeliveries</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Update sales order line without updating the associated delivery schedule lines.
+    /// </summary>
+    /// <param name="dropInvent">
+    /// A Boolean value that indicates whether the inventory movement that is associated with the line must
+    /// be updated; optional.
+    /// </param>
+    /// <remarks>
+    /// When calling this method, it is the responsibility of the caller to update the order line.
+    /// This is typically done when updating multiple delivery lines in a single transaction and the order line recalculation is performed only once.
+    /// </remarks>
+   // public void updateWithoutUpdatingDeliveryScheduleLines(boolean _dropInvent = false)
+  //  {
+       // this
+    //}
+
+    /// <summary>
+    /// Initializes a delivery line, depending on the order line.
+    /// </summary>
+    /// <param name="_salesLine">
+    /// The specified order line to use to initialize values.
+    /// </param>
+    /// <param name="_onlyCommercialAttributes">
+    /// A Boolean value that indicates whether only commercial attributes are initialized; optional.
+    /// </param>
+    /// <remarks>
+    /// When the <paramref name="_onlyCommercialAttributes" /> parameter is true it is used to reset
+    /// commercial attributes on an existing delivery line. When the <paramref
+    /// name="_onlyCommercialAttributes" /> parameter is false it is used to initialize new delivery lines.
+    /// </remarks>
+    public void initFromOrderLineWithMultipleDeliveries(SalesLine _salesLine, boolean _onlyCommercialAttributes)
+    {
+        next    initFromOrderLineWithMultipleDeliveries(_salesLine,  _onlyCommercialAttributes);
+
+        this.AVADescription     = _salesLine.AVADescription;
+        this.AVAExternalItemTxt = _salesLine.AVAExternalItemTxt;
+        this.AVAExternalItemId  = _salesLine.AVAExternalItemId;
+
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

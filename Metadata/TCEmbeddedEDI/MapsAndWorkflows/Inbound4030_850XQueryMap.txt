@@ -1,0 +1,1830 @@
+﻿(: Module-AR :)
+(: Function-Order :)
+(: SubFunction-SalesOrder :)
+(: DocClass-X12_850_4030Class :)
+(: DataEngine-Default :)
+declare function local:fnTrueFalseToNoYesString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="false" code="No"/>
+		<method name="False" code="No"/>
+		<method name="true" code="Yes"/>
+		<method name="True" code="Yes"/>
+	</methodCodes>
+	return data($methodCodes//method[@name=$inCode]/@code)
+};
+
+declare function local:fnQtyReservationLookupString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="0" code="None"/>
+		<method name="1" code="None"/>
+		<method name="2" code="Automatic"/>
+		<method name="3" code="Explosion"/>
+	</methodCodes>
+return data($methodCodes//method[@name=$inCode]/@code)
+};
+
+declare function local:fnErpChargeCategoryLookupString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="0" code="Fixed"/>
+		<method name="1" code="Pcs"/>
+		<method name="2" code="Percent"/>
+		<method name="3" code="InterCompanyPercent"/>
+	</methodCodes>
+	return data($methodCodes//method[@name=$inCode]/@code)
+};
+declare function local:fnCountryLookupString($inCode as xs:string) as xs:string
+{
+	let $methodCodes := <methodCodes>
+		<method name="US" code="USA"/>
+		<method name="USA" code="USA"/>
+	</methodCodes>
+
+	return 
+	if ($methodCodes//method[@name=$inCode]) then 
+		($methodCodes//method[@name=$inCode]/@code)
+	else
+		($inCode)
+
+};
+
+<vSyncSalesOrderQuery>
+	<SalesOrderHeader>
+		<SalesType>Sales</SalesType> 
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/CurrencyCode ) then
+				<CurrCd>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/CurrencyCode/text()
+					}
+				</CurrCd>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/ClientCode ) then
+				<OrdCustAcct>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/ClientCode/text()
+					}
+				</OrdCustAcct>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/InvoiceAccount ) then
+				<InvCustAcct>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/InvoiceAccount/text()
+					}
+				</InvCustAcct>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/DeadlineDate ) then
+				<Deadline>
+					{
+					xs:date(substring(/X12_850_4030Class/TS_850/SalesOrder/DeadlineDate/text(),1,10))
+					}
+				</Deadline>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/PaymentTerms ) then
+				<Payment>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/PaymentTerms/text()
+					}
+				</Payment>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/DiscountCode ) then
+				<CashDisc>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/DiscountCode/text()
+					}
+				</CashDisc>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/ShipToName ) then
+				<DlvName>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/ShipToName/text()
+					}
+				</DlvName>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/ShippingMethod ) then
+				<DlvMode>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/ShippingMethod/text()
+					}
+				</DlvMode>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/ShipFromSite ) then
+				<InventSiteId>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/ShipFromSite/text()
+					}
+				</InventSiteId>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/ShipFromWarehouse ) then
+				<InventLocationId>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/ShipFromWarehouse/text()
+					}
+				</InventLocationId>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/SalesAgreementId ) then
+				<MatchingAgreement>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/SalesAgreementId/text()
+					}
+				</MatchingAgreement>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/SalesPerson and /X12_850_4030Class/TS_850/SalesOrder/SalesPerson/text() != "0") then
+			(
+				<SalesResponsible>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/SalesPerson/text()
+					}
+				</SalesResponsible>,
+				<SalesTaker>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/SalesPerson/text()
+					}
+				</SalesTaker>
+			)
+			else ()
+		}
+		{
+			if (/X12_850_4030Class/TS_850/SalesOrder/ErpPONumLoc) then
+			(
+				if (/X12_850_4030Class/TS_850/SalesOrder/ErpPONumLoc/text()="CustomerRef") then
+				(
+					if (/X12_850_4030Class/TS_850/SalesOrder/PurchaseOrderNumber ) then
+						<CustomerRef>
+							{
+							/X12_850_4030Class/TS_850/SalesOrder/PurchaseOrderNumber/text()
+							}
+						</CustomerRef>
+					else (),
+					if (/X12_850_4030Class/TS_850/SalesOrder/ReleaseNumber/text()) then
+						<PurchOrderFormNum>
+							{
+								/X12_850_4030Class/TS_850/SalesOrder/ReleaseNumber/text()
+							}
+						</PurchOrderFormNum>
+					else()
+				)
+				else
+				(
+					if (/X12_850_4030Class/TS_850/SalesOrder/PurchaseOrderNumber ) then
+						<PurchOrderFormNum>
+							{
+							/X12_850_4030Class/TS_850/SalesOrder/PurchaseOrderNumber/text()
+							}
+						</PurchOrderFormNum>
+					else (),
+					if (/X12_850_4030Class/TS_850/SalesOrder/ReleaseNumber/text()) then
+						<CustomerRef>
+							{
+								/X12_850_4030Class/TS_850/SalesOrder/ReleaseNumber/text()
+							}
+						</CustomerRef>
+					else()
+				)
+			)
+			else 
+			(
+				if( /X12_850_4030Class/TS_850/SalesOrder/PurchaseOrderNumber ) then
+					<PurchOrderFormNum>
+						{
+						/X12_850_4030Class/TS_850/SalesOrder/PurchaseOrderNumber/text()
+						}
+					</PurchOrderFormNum>
+				else (),
+				if (/X12_850_4030Class/TS_850/SalesOrder/ReleaseNumber/text()) then
+					<CustomerRef>
+						{
+							/X12_850_4030Class/TS_850/SalesOrder/ReleaseNumber/text()
+						}
+					</CustomerRef>
+				else()
+			)
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/ReceiptDateReq ) then
+				<RcptDateReq>
+					{
+					xs:date(substring(/X12_850_4030Class/TS_850/SalesOrder/ReceiptDateReq/text(),1,10))
+					}
+				</RcptDateReq>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/QtyOption ) then
+				<Reservation>
+					{
+					local:fnQtyReservationLookupString(/X12_850_4030Class/TS_850/SalesOrder/QtyOption/text())
+					}
+				</Reservation>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/SalesOrigin ) then
+				<SalesOriginId>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/SalesOrigin/text()
+					}
+				</SalesOriginId>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/ShippingDateReq ) then
+				<ShipDateReq>
+					{
+					xs:date(substring(/X12_850_4030Class/TS_850/SalesOrder/ShippingDateReq/text(),1,10))
+					}
+				</ShipDateReq>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/DueDate ) then
+				<FixedDueDate>
+					{
+					xs:date(substring(/X12_850_4030Class/TS_850/SalesOrder/DueDate/text(),1,10))
+					}
+				</FixedDueDate>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/DeadlineDate ) then
+				<Deadline>
+					{
+					xs:date(substring(/X12_850_4030Class/TS_850/SalesOrder/DeadlineDate/text(),1,10))
+					}
+				</Deadline>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/ShipToAddressID and string-length(/X12_850_4030Class/TS_850/SalesOrder/ShipToAddressID/text()) > 0) then
+				<DeliveryPostalAddress>
+					{
+					/X12_850_4030Class/TS_850/SalesOrder/ShipToAddressID/text()
+					}
+				</DeliveryPostalAddress>
+			else ()
+		}
+		{
+			if( /X12_850_4030Class/TS_850/SalesOrder/ShipToAddress ) then
+			(
+				if( /X12_850_4030Class/TS_850/SalesOrder/ShipToName ) then
+					<DeliveryAddressDescription>
+						{
+						/X12_850_4030Class/TS_850/SalesOrder/ShipToName/text()
+						}
+					</DeliveryAddressDescription>
+				else (),
+				if( /X12_850_4030Class/TS_850/SalesOrder/ShipToCity ) then
+					<DeliveryCity>
+						{
+						/X12_850_4030Class/TS_850/SalesOrder/ShipToCity/text()
+						}
+					</DeliveryCity>
+				else (),
+				if( /X12_850_4030Class/TS_850/SalesOrder/ShipToCounty and string-length(/X12_850_4030Class/TS_850/SalesOrder/ShipToCounty/text()) > 0 ) then
+					<DeliveryCountyId>
+						{
+						/X12_850_4030Class/TS_850/SalesOrder/ShipToCounty/text()
+						}
+					</DeliveryCountyId>
+				else (),
+				if( /X12_850_4030Class/TS_850/SalesOrder/ShipToCountry ) then
+					<DeliveryCountryRegionId>
+						{
+						local:fnCountryLookupString(fn:upper-case(/X12_850_4030Class/TS_850/SalesOrder/ShipToCountry/text()))
+						}
+					</DeliveryCountryRegionId>
+				else (<DeliveryCountryRegionId>USA</DeliveryCountryRegionId>),
+				if( /X12_850_4030Class/TS_850/SalesOrder/ShipToState ) then
+					<DeliveryStateId>
+						{
+						/X12_850_4030Class/TS_850/SalesOrder/ShipToState/text()
+						}
+					</DeliveryStateId>
+				else (),
+				if( /X12_850_4030Class/TS_850/SalesOrder/ShipToStreet ) then
+					<DeliveryStreet>
+						{
+						/X12_850_4030Class/TS_850/SalesOrder/ShipToStreet/text()
+						}
+					</DeliveryStreet>
+				else (),
+				if( /X12_850_4030Class/TS_850/SalesOrder/ShipToZip ) then
+					<DeliveryZipCode>
+						{
+						/X12_850_4030Class/TS_850/SalesOrder/ShipToZip/text()
+						}
+					</DeliveryZipCode>
+				else (),
+				<IsDeliveryAddressOrderSpecific>No</IsDeliveryAddressOrderSpecific>
+			)
+		else ()
+		}
+		<ContractNum>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/ContractNum/text()
+			}
+		</ContractNum>
+		<CustPONum>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/CustPONum/text()
+			}
+		</CustPONum>
+		<DcID>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/DcID/text()
+			}
+		</DcID>
+		<StoreID>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/StoreID/text()
+			}
+		</StoreID>
+		<InboundMessageID>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/MailboxMessageID/text()
+			}
+		</InboundMessageID>
+		<AppServerGuid>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/AppServerGuid/text()
+			}
+		</AppServerGuid>
+		<AppServerRecID>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/AppServerRecID/text()
+			}
+		</AppServerRecID>
+		<ShipToID>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/ShipToID/text()
+			}
+		</ShipToID>
+		<BillToID>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/BillToID/text()
+			}
+		</BillToID>
+		<MarkForID>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/MarkForID/text()
+			}
+		</MarkForID>
+		<OrderPurposeCode>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/OrderPurposeCode/text()
+			}
+		</OrderPurposeCode>
+		<OrderTypeCode>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/OrderTypeCode/text()
+			}
+		</OrderTypeCode>
+		<ProfileID>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/ProfileID/text()
+			}
+		</ProfileID>
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/OrderCreationDate ) then
+		<EdiOrderCreationDate>
+			{
+			xs:date(substring(/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/OrderCreationDate/text(),1,10))
+			}
+		</EdiOrderCreationDate>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/RequestedShipDate ) then
+		<EDIRequestedShipDate>
+			{
+			xs:date(substring(/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/RequestedShipDate/text(),1,10))
+			}
+		</EDIRequestedShipDate>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/ReqShipDateAdjustDays ) then
+		<ReqShipDateAdjustDays>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/ReqShipDateAdjustDays/text()
+			}
+		</ReqShipDateAdjustDays>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/ShipLeadTimeDays ) then
+		<ShipLeadTimeDays>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/ShipLeadTimeDays/text()
+			}
+		</ShipLeadTimeDays>
+		else ()
+		}
+		<ReleaseNum>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/ReleaseNum/text()
+			}
+		</ReleaseNum>
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/ErpOrderCreationDate ) then
+		<ErpOrderCreationDate>
+			{
+			xs:date(substring(/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/ErpOrderCreationDate/text(),1,10))
+			}
+		</ErpOrderCreationDate>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/ShipToQualifier ) then
+		<ShipToQualifier>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/ShipToQualifier/text()
+			}
+		</ShipToQualifier>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/BillToQualifier ) then
+		<BillToQualifier>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/BillToQualifier/text()
+			}
+		</BillToQualifier>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/MarkForQualifier ) then
+		<MarkForQualifier>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/MarkForQualifier/text()
+			}
+		</MarkForQualifier>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/StoreIDQualifier ) then
+		<StoreIDQual>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/StoreIDQualifier/text()
+			}
+		</StoreIDQual>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/DCIDQualifier ) then
+		<DCIDQual>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/DCIDQualifier/text()
+			}
+		</DCIDQual>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/BuyerID ) then
+		<BuyerID>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/BuyerID/text()
+			}
+		</BuyerID>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/BuyerIDQualifier ) then
+		<BuyerIDQualifier>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/BuyerIDQualifier/text()
+			}
+		</BuyerIDQualifier>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/PaySvcID ) then
+		<PaySvcID>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/PaySvcID/text()
+			}
+		</PaySvcID>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/PaySvcIDQualifier ) then
+		<PaySvcIDQualifier>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/PaySvcIDQualifier/text()
+			}
+		</PaySvcIDQualifier>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/DepartmentId ) then
+		<DepartmentID>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/DepartmentId/text()
+			}
+		</DepartmentID>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/VendorId ) then
+		<VendorID>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/VendorId/text()
+			}
+		</VendorID>
+		else ()
+		}
+		{
+		if( /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/RemitToId ) then
+		<RemitToID>
+			{
+			/X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/RemitToId/text()
+			}
+		</RemitToID>
+		else ()
+		}
+		{
+		for $RefData in /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/RefData
+		return
+		<EDIHDRRefData>
+			{
+			if( $RefData/EdiSegmentName ) then
+			<EdiSegmentName>
+				{
+				$RefData/EdiSegmentName/text()
+				}
+			</EdiSegmentName>
+			else ()
+			}
+			{
+			if( $RefData/ReferenceCode ) then
+			<RefCode>
+				{
+				$RefData/ReferenceCode/text()
+				}
+			</RefCode>
+			else ()
+			}
+			{
+			if( $RefData/ReferenceValue1 ) then
+			<RefValue1>
+				{
+				$RefData/ReferenceValue1/text()
+				}
+			</RefValue1>
+			else ()
+			}
+			{
+			if( $RefData/ReferenceValue2 ) then
+			<RefValue2>
+				{
+				$RefData/ReferenceValue2/text()
+				}
+			</RefValue2>
+			else ()
+			}
+			{
+			if( $RefData/ReferenceValue3 ) then
+			<RefValue3>
+				{
+				$RefData/ReferenceValue3/text()
+				}
+			</RefValue3>
+			else ()
+			}
+			{
+			if( $RefData/ReferenceValue4 ) then
+			<RefValue4>
+				{
+				$RefData/ReferenceValue4/text()
+				}
+			</RefValue4>
+			else ()
+			}
+			{
+			if( $RefData/ReferenceValue5 ) then
+			<RefValue5>
+				{
+				$RefData/ReferenceValue5/text()
+				}
+			</RefValue5>
+			else ()
+			}
+			{
+			if( $RefData/ReferenceValue6 ) then
+			<RefValue6>
+				{
+				$RefData/ReferenceValue6/text()
+				}
+			</RefValue6>
+			else ()
+			}
+		</EDIHDRRefData>
+		}
+		{
+		for $NotesData in /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/HdrNote
+		return
+		<EDIHDRNotesEx>
+			<EdiNote>
+				{
+				$NotesData/EdiNote/text()
+				}
+			</EdiNote>
+		</EDIHDRNotesEx>
+		}
+		{
+		for $Dates in /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/Dates 
+		return 
+		<TCEDIDateExHdr>
+				{
+					if( $Dates/Qualifier ) then
+						<DateQualifier>
+							{
+							$Dates/Qualifier/text()
+							}
+						</DateQualifier>
+					else ()
+				}
+				<EDIDate>
+					{
+					$Dates/RawDate/text()
+					}
+				</EDIDate>
+				{
+					if( $Dates/RawTime ) then
+						<EDITime>
+							{
+							$Dates/RawTime/text()
+							}
+						</EDITime>
+					else ()
+				}
+		</TCEDIDateExHdr>
+		}
+		{
+		for $AddrInfoEx in /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/AddrInfoEx
+		return
+		<EDIHDRAddrEx>
+			<AddrId>
+				{
+				$AddrInfoEx/AddressTypeCode/text()
+				}
+			</AddrId>
+			<AddrName>
+				{
+				$AddrInfoEx/AddressName/text()
+				}
+			</AddrName>
+			<City>
+				{
+				$AddrInfoEx/City/text()
+				}
+			</City>
+			<Contact1>
+				{
+				$AddrInfoEx/Contact1/text()
+				}
+			</Contact1>
+			<Contact2>
+				{
+				$AddrInfoEx/Contact2/text()
+				}
+			</Contact2>
+			<Country>
+				{
+				$AddrInfoEx/Nation/text()
+				}
+			</Country>
+			<LocCode>
+				{
+				$AddrInfoEx/LocationCode/text()
+				}
+			</LocCode>
+			<LocCodeQual>
+				{
+				$AddrInfoEx/LocationCodeQualifier/text()
+				}
+			</LocCodeQual>
+			<StAddr1>
+				{
+				$AddrInfoEx/StreetAddr1/text()
+				}
+			</StAddr1>
+			<StAddr2>
+				{
+				$AddrInfoEx/StreetAddr2/text()
+				}
+			</StAddr2>
+			<State>
+				{
+				$AddrInfoEx/State/text()
+				}
+			</State>
+			<Zip>
+				{
+				$AddrInfoEx/Zip/text()
+				}
+			</Zip>
+		</EDIHDRAddrEx>
+		}
+		{
+		for $PrcAdj in /X12_850_4030Class/TS_850/SalesOrder/ExtSalesOrderData/PrcAdj 
+		return 
+		<EDIHDRPrcAdjEx>
+			{
+				if ($PrcAdj/Amnt) then 
+					<Amnt>
+						{
+						$PrcAdj/Amnt/text()
+						}
+					</Amnt>
+				else ()
+			}
+			{
+				if ($PrcAdj/Descr) then
+					<Descr>
+						{
+						$PrcAdj/Descr/text()
+						}
+					</Descr>
+				else ()
+			}
+			{
+				if ($PrcAdj/HandlingCode) then
+					<HdlgCode>
+						{
+						$PrcAdj/HandlingCode/text()
+						}
+					</HdlgCode>
+				else ()
+			}
+			{
+				if ($PrcAdj/Prct) then
+					<Pct>
+						{
+						$PrcAdj/Prct/text()
+						}
+					</Pct>
+				else ()
+			}
+			{
+				if ($PrcAdj/PrctQual) then
+					<PctQual>
+						{
+						$PrcAdj/PrctQual/text()
+						}
+					</PctQual>
+				else ()
+			}
+			{
+				if ($PrcAdj/AdjustmentType) then
+					<PrcAdjType>
+						{
+						$PrcAdj/AdjustmentType/text()
+						}
+					</PrcAdjType>
+				else ()
+			}
+			{
+				if ($PrcAdj/Qnty1) then
+					<Qty1>
+						{
+						$PrcAdj/Qnty1/text()
+						}
+					</Qty1>
+				else ()
+			}
+			{
+				if ($PrcAdj/Qnty2) then
+					<Qty2>
+						{
+						$PrcAdj/Qnty2/text()
+						}
+					</Qty2>
+				else ()
+			}
+			{
+				if ($PrcAdj/QualifierCode) then
+					<QualCode>
+						{
+						$PrcAdj/QualifierCode/text()
+						}
+					</QualCode>
+				else ()
+			}
+			{
+				if ($PrcAdj/Rate) then
+				<Rate>
+					{
+					$PrcAdj/Rate/text()
+					}
+				</Rate>
+				else ()
+			}
+			{
+				if ($PrcAdj/UnitOfMeasure) then
+					<UofM>
+						{
+						$PrcAdj/UnitOfMeasure/text()
+						}
+					</UofM>
+				else ()
+			}
+			<AdjApplied>
+				{
+				local:fnTrueFalseToNoYesString($PrcAdj/AdjApplied/text())
+				}
+			</AdjApplied>
+			{
+				if ($PrcAdj/HdrAdjAppliedToLines) then
+					<HdrAdjAppliedToLines>
+						{
+						local:fnTrueFalseToNoYesString($PrcAdj/HdrAdjAppliedToLines/text())
+						}
+					</HdrAdjAppliedToLines>
+				else ()
+			}
+		</EDIHDRPrcAdjEx>
+		}
+		{
+		for $PriceAdjustments in /X12_850_4030Class/TS_850/SalesOrder/PrcAdj
+		return
+		<MarkupTransHeader>
+			{
+			if( $PriceAdjustments/ErpCat and 
+				$PriceAdjustments/ErpCat/text()="2" and
+				$PriceAdjustments/Prct ) 
+			then
+					<Value>
+						{
+						$PriceAdjustments/Prct/text()
+						}
+					</Value>
+			else ()
+			}
+			{
+			if( $PriceAdjustments/ErpCat and 
+				( $PriceAdjustments/ErpCat/text()="3" ) and
+				$PriceAdjustments/Prct ) 
+			then
+					<Value>
+						{
+						$PriceAdjustments/Prct/text()
+						}
+					</Value>
+			else ()
+			}
+			{
+			if( $PriceAdjustments/ErpCat and 
+				( $PriceAdjustments/ErpCat/text()="0" ) and
+				$PriceAdjustments/Amnt ) 
+			then
+					<Value>
+						{
+						$PriceAdjustments/Amnt/text()
+						}
+					</Value>
+			else ()
+			}
+			{
+			if( $PriceAdjustments/ErpCat and 
+				( $PriceAdjustments/ErpCat/text()="1" ) and
+				$PriceAdjustments/Rate ) 
+			then
+					<Value>
+						{
+						$PriceAdjustments/Rate/text()
+						}
+					</Value>
+			else ()
+			}
+			{
+			if( $PriceAdjustments/ErpType ) then
+				<MarkupCode>
+					{
+					$PriceAdjustments/ErpType/text()
+					}
+				</MarkupCode>
+			else ()
+			}
+			{
+			if( $PriceAdjustments/ErpCat ) then
+				<MarkupCategory>
+					{
+					local:fnErpChargeCategoryLookupString( $PriceAdjustments/ErpCat/text() )
+					}
+				</MarkupCategory>
+			else ()
+			}
+			{
+			if( $PriceAdjustments/ErpKeep ) then
+				<Keep>
+					{
+					local:fnTrueFalseToNoYesString($PriceAdjustments/ErpKeep/text())
+					}
+				</Keep>
+			else ()
+			}
+		</MarkupTransHeader>
+		}
+		{
+		for $PO1Grp in /X12_850_4030Class/TS_850/BasePO1Grp 
+		let $SalesLine := $PO1Grp/SalesLineObj
+		where xs:boolean($SalesLine/IncludeOnOrder)
+		return 
+		<SalesOrderLine>
+			{
+				if( $SalesLine/ExternalLineNum ) then
+					<CustomersLineNumber>
+						{
+						$SalesLine/ExternalLineNum/text()
+						}
+					</CustomersLineNumber>
+				else ()
+			}
+			{
+				if( $SalesLine/ShipToName ) then
+					<DeliveryName>
+						{
+						$SalesLine/ShipToName/text()
+						}
+					</DeliveryName>
+				else ()
+			}
+			{
+				if( $SalesLine/ExternalItemID ) then
+					<ExternalItemId>
+						{
+						$SalesLine/ExternalItemID/text()
+						}
+					</ExternalItemId>
+				else ()
+			}
+			<ItemId>
+				{
+				$SalesLine/ItemID/text()
+				}
+			</ItemId>
+			{
+				if( $SalesLine/UnitPrc ) then
+					(<SalesPrice>
+						{
+						$SalesLine/UnitPrc/text()
+						}
+					</SalesPrice>)
+				else ()
+			}
+			{
+				if( $SalesLine/QtyOrdered ) then
+					(<SalesQty>
+            {
+            $SalesLine/QtyOrdered/text()
+            }
+          </SalesQty>)
+				else ()
+			}
+			{
+				if( $SalesLine/CWQty ) then
+					(<PdsCWQty>
+            {
+            $SalesLine/CWQty/text()
+            }
+          </PdsCWQty>)
+				else ()
+			}
+			{
+				if( $SalesLine/UnitOfMeasure ) then
+				<SalesUnit>
+					{
+					$SalesLine/UnitOfMeasure/text()
+					}
+				</SalesUnit>
+				else ()
+			}
+			{
+			if( $SalesLine/ShipDateReq ) then
+			<ShippingDateRequested>
+				{
+				xs:date(substring($SalesLine/ShipDateReq/text(),1,10))
+				}
+			</ShippingDateRequested>
+			else ()
+			}
+			{
+			if( $SalesLine/RcptDateReq ) then
+			<ReceiptDateRequested>
+				{
+				xs:date(substring($SalesLine/RcptDateReq/text(),1,10))
+				}
+			</ReceiptDateRequested>
+			else ()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/CtpPrice ) then
+				<CtpPrc>
+					{
+					$SalesLine/SalesLineDataEx/CtpPrice/text()
+					}
+				</CtpPrc>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/CtpPriceQualifier ) then
+				<CtpPrcQual>
+					{
+					$SalesLine/SalesLineDataEx/CtpPriceQualifier/text()
+					}
+				</CtpPrcQual>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/Currency ) then
+				<Cur>
+					{
+					$SalesLine/SalesLineDataEx/Currency/text()
+					}
+				</Cur>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/InnerPackQuantity ) then
+				<InnerPackQty>
+					{
+					$SalesLine/SalesLineDataEx/InnerPackQuantity/text()
+					}
+				</InnerPackQty>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/ItemDescription ) then
+				<ItemDescr>
+					{
+					$SalesLine/SalesLineDataEx/ItemDescription/text()
+					}
+				</ItemDescr>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/ItemPrice ) then
+				<ItemPrc>
+					{
+					$SalesLine/SalesLineDataEx/ItemPrice/text()
+					}
+				</ItemPrc>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/ItemUM ) then
+				<ItemUM>
+					{
+					$SalesLine/SalesLineDataEx/ItemUM/text()
+					}
+				</ItemUM>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/PackQuantity ) then
+				<PackQty>
+					{
+					$SalesLine/SalesLineDataEx/PackQuantity/text()
+					}
+				</PackQty>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/PackUM ) then
+				<PackUM>
+					{
+					$SalesLine/SalesLineDataEx/PackUM/text()
+					}
+				</PackUM>
+				else()
+				}
+				{
+				if( $SalesLine/SalesLineDataEx/QntyOrdered ) then
+				<QtyOrd>
+					{
+					$SalesLine/SalesLineDataEx/QntyOrdered/text()
+					}
+				</QtyOrd>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/ExternalItemIdQualifier ) then
+				<ExtItemQualifier>
+					{
+					$SalesLine/SalesLineDataEx/ExternalItemIdQualifier/text()
+					}
+				</ExtItemQualifier>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/ExternalItemId and string-length($SalesLine/SalesLineDataEx/ExternalItemId/text()) > 0) then
+				<ExtItemId>
+					{
+					$SalesLine/SalesLineDataEx/ExternalItemId/text()
+					}
+				</ExtItemId>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/EdiColorCode and string-length($SalesLine/SalesLineDataEx/EdiColorCode/text()) > 0) then
+				<EdiColor>
+					{
+					$SalesLine/SalesLineDataEx/EdiColorCode/text()
+					}
+				</EdiColor>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/EdiSizeCode and string-length($SalesLine/SalesLineDataEx/EdiSizeCode/text()) > 0 ) then
+				<EdiSize>
+					{
+					$SalesLine/SalesLineDataEx/EdiSizeCode/text()
+					}
+				</EdiSize>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/EdiStyleCode and string-length($SalesLine/SalesLineDataEx/EdiStyleCode/text()) > 0 ) then
+				<EdiStyle>
+					{
+					$SalesLine/SalesLineDataEx/EdiStyleCode/text()
+					}
+				</EdiStyle>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/EdiR2StyleCode ) then
+				<EdiR2Style>
+					{
+					$SalesLine/SalesLineDataEx/EdiR2StyleCode/text()
+					}
+				</EdiR2Style>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/DateActiveBegin ) then
+				<DateActiveBegin>
+					{
+					$SalesLine/SalesLineDataEx/DateActiveBegin/text()
+					}
+				</DateActiveBegin>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/DateActiveEnd ) then
+				<DateActiveEnd>
+					{
+					$SalesLine/SalesLineDataEx/DateActiveEnd/text()
+					}
+				</DateActiveEnd>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/ShipToLocationID ) then
+				<ShipToLocationID>
+					{
+					$SalesLine/SalesLineDataEx/ShipToLocationID/text()
+					}
+				</ShipToLocationID>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/MarkForLocationID ) then
+				<MarkForLocationID>
+					{
+					$SalesLine/SalesLineDataEx/MarkForLocationID/text()
+					}
+				</MarkForLocationID>
+				else()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/UMConversionRatio ) then
+				<UMConversionRatio>
+					{
+					$SalesLine/SalesLineDataEx/UMConversionRatio/text()
+					}
+				</UMConversionRatio>
+				else ()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/PriceUMConverted ) then
+				<PriceUMConverted>
+					{
+					local:fnTrueFalseToNoYesString($SalesLine/SalesLineDataEx/PriceUMConverted/text())
+					}
+				</PriceUMConverted>
+				else ()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/QtyMult ) then
+				<QtyMultiplier>
+					{
+					$SalesLine/SalesLineDataEx/QtyMult/text()
+					}
+				</QtyMultiplier>
+				else ()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/RequestedShipDate ) then
+				<EDIRequestedShipDate>
+					{
+					xs:date(substring($SalesLine/SalesLineDataEx/RequestedShipDate/text(),1,10))
+					}
+				</EDIRequestedShipDate>
+				else ()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/ReqShipDateAdjustDays ) then
+				<ReqShipDateAdjustDays>
+					{
+					$SalesLine/SalesLineDataEx/ReqShipDateAdjustDays/text()
+					}
+				</ReqShipDateAdjustDays>
+				else ()
+			}
+			{
+				if( $SalesLine/SalesLineDataEx/ShipLeadTimeDays ) then
+				<ShipLeadTimeDays>
+					{
+					$SalesLine/SalesLineDataEx/ShipLeadTimeDays/text()
+					}
+				</ShipLeadTimeDays>
+				else ()
+			}
+			{
+				if( $SalesLine/ItemDetailData/Color and string-length($SalesLine/ItemDetailData/Color/text()) > 0) then
+				<InventColorId>
+					{
+					$SalesLine/ItemDetailData/Color/text()
+					}
+				</InventColorId>
+				else()
+			}
+			{
+				if( $SalesLine/ItemDetailData/Size and string-length($SalesLine/ItemDetailData/Size/text()) > 0) then
+				<InventSizeId>
+					{
+					$SalesLine/ItemDetailData/Size/text()
+					}
+				</InventSizeId>
+				else()
+			}
+			{
+				if( $SalesLine/ItemDetailData/Style  and string-length($SalesLine/ItemDetailData/Style/text()) > 0 ) then
+				<ConfigId>
+					{
+					$SalesLine/ItemDetailData/Style/text()
+					}
+				</ConfigId>
+				else()
+			}
+			{
+				if( $SalesLine/ItemDetailData/R2Style  and string-length($SalesLine/ItemDetailData/R2Style/text()) > 0 ) then
+				<InventStyleId>
+					{
+					$SalesLine/ItemDetailData/R2Style/text()
+					}
+				</InventStyleId>
+				else()
+			}
+			{
+				if( $SalesLine/ItemDetailData/InventorySite  and string-length($SalesLine/ItemDetailData/InventorySite/text()) > 0 ) then
+				<InventSiteId>
+					{
+					$SalesLine/ItemDetailData/InventorySite/text()
+					}
+				</InventSiteId>
+				else()
+			}
+			{
+				if( $SalesLine/ItemDetailData/InventoryWarehouse and string-length($SalesLine/ItemDetailData/InventoryWarehouse/text()) > 0 ) then
+				<InventLocationId>
+					{
+					$SalesLine/ItemDetailData/InventoryWarehouse/text()
+					}
+				</InventLocationId>
+				else()
+			}
+			{
+				if( $SalesLine/ItemDetailData/InventoryDimensionId and string-length($SalesLine/ItemDetailData/InventoryDimensionId/text()) > 0 ) then
+				<InventDimId>
+				</InventDimId>
+				else()
+			} 
+			{
+			for $RefData1 in $SalesLine/SalesLineDataEx/RefData
+			return
+			<EDILineRefData>
+				{
+				if( $RefData1/EdiSegmentName ) then
+				<EdiSegmentName>
+					{
+					$RefData1/EdiSegmentName/text()
+					}
+				</EdiSegmentName>
+				else ()
+				}
+				{
+				if( $RefData1/ReferenceCode ) then
+				<RefCode>
+					{
+					$RefData1/ReferenceCode/text()
+					}
+				</RefCode>
+				else ()
+				}
+				{
+				if( $RefData1/ReferenceValue1 ) then
+				<RefValue1>
+					{
+					$RefData1/ReferenceValue1/text()
+					}
+				</RefValue1>
+				else ()
+				}
+				{
+				if( $RefData1/ReferenceValue2 ) then
+				<RefValue2>
+					{
+					$RefData1/ReferenceValue2/text()
+					}
+				</RefValue2>
+				else ()
+				}
+				{
+				if( $RefData1/ReferenceValue3 ) then
+				<RefValue3>
+					{
+					$RefData1/ReferenceValue3/text()
+					}
+				</RefValue3>
+				else ()
+				}
+				{
+				if( $RefData1/ReferenceValue4 ) then
+				<RefValue4>
+					{
+					$RefData1/ReferenceValue4/text()
+					}
+				</RefValue4>
+				else ()
+				}
+				{
+				if( $RefData1/ReferenceValue5 ) then
+				<RefValue5>
+					{
+					$RefData1/ReferenceValue5/text()
+					}
+				</RefValue5>
+				else ()
+				}
+				{
+				if( $RefData1/ReferenceValue6 ) then
+				<RefValue6>
+					{
+					$RefData1/ReferenceValue6/text()
+					}
+				</RefValue6>
+				else ()
+				}
+			</EDILineRefData>
+			}
+			{
+				for $AddrInfoEx1 in $SalesLine/SalesLineDataEx/AddrInfoEx 
+				return 
+				<EDILineAddrEx>
+					{
+					if( $AddrInfoEx1/AddressTypeCode ) then
+						<AddrId>
+							{
+							$AddrInfoEx1/AddressTypeCode/text()
+							}
+						</AddrId>
+					else()
+					}
+					{
+					if( $AddrInfoEx1/AddressName ) then
+						<AddrName>
+							{
+							$AddrInfoEx1/AddressName/text()
+							}
+						</AddrName>
+					else()
+					}
+					{
+					if( $AddrInfoEx1/City ) then
+						<City>
+							{
+							$AddrInfoEx1/City/text()
+							}
+						</City>
+					else()
+					}
+					{
+					if( $AddrInfoEx1/Contact1 ) then
+						<Contact1>
+							{
+							$AddrInfoEx1/Contact1/text()
+							}
+						</Contact1>
+					else()
+					}
+					{
+					if( $AddrInfoEx1/Contact2 ) then
+						<Contact2>
+							{
+							$AddrInfoEx1/Contact2/text()
+							}
+						</Contact2>
+					else()
+					}
+					{
+					if( $AddrInfoEx1/Country ) then
+						<Country>
+							{
+							$AddrInfoEx1/Country/text()
+							}
+						</Country>
+					else()
+					}
+					{
+					if( $AddrInfoEx1/LocationCode ) then
+						<LocCode>
+							{
+							$AddrInfoEx1/LocationCode/text()
+							}
+						</LocCode>
+					else()
+					}
+					{
+					if( $AddrInfoEx1/LocationCodeQualifier ) then
+						<LocCodeQual>
+							{
+							$AddrInfoEx1/LocationCodeQualifier/text()
+							}
+						</LocCodeQual>
+					else()
+					}
+					{
+					if( $AddrInfoEx1/StreetAddr1 ) then
+						<StAddr1>
+							{
+							$AddrInfoEx1/StreetAddr1/text()
+							}
+						</StAddr1>
+					else()
+					}
+					{
+					if( $AddrInfoEx1/StreetAddr2 ) then
+						<StAddr2>
+							{
+							$AddrInfoEx1/StreetAddr2/text()
+							}
+						</StAddr2>
+					else()
+					}
+					{
+					if( $AddrInfoEx1/State ) then
+						<State>
+							{
+							$AddrInfoEx1/State/text()
+							}
+						</State>
+					else()
+					}
+					{
+					if( $AddrInfoEx1/Zip ) then
+						<Zip>
+							{
+							$AddrInfoEx1/Zip/text()
+							}
+						</Zip>
+					else()
+					}
+				</EDILineAddrEx>
+			}
+			{
+				for $PrcAdj1 in $SalesLine/SalesLineDataEx/PrcAdj 
+				return 
+				<EDILinePrcAdjEx>
+					{
+					if( $PrcAdj1/Amnt ) then
+						<Amnt>
+							{
+							$PrcAdj1/Amnt/text()
+							}
+						</Amnt>
+					else()
+					}
+					{
+					if( $PrcAdj1/Descr ) then
+						<Descr>
+							{
+							$PrcAdj1/Descr/text()
+							}
+						</Descr>
+					else()
+					}
+					{
+					if( $PrcAdj1/HandlingCode ) then
+						<HdlgCode>
+							{
+							$PrcAdj1/HandlingCode/text()
+							}
+						</HdlgCode>
+					else()
+					}
+					{
+					if( $PrcAdj1/Prct ) then
+						<Pct>
+							{
+							$PrcAdj1/Prct/text()
+							}
+						</Pct>
+					else()
+					}
+					{
+					if( $PrcAdj1/PrctQual ) then
+						<PctQual>
+							{
+							$PrcAdj1/PrctQual/text()
+							}
+						</PctQual>
+					else()
+					}
+					{
+					if( $PrcAdj1/AdjustmentType ) then
+						<PrcAdjType>
+							{
+							$PrcAdj1/AdjustmentType/text()
+							}
+						</PrcAdjType>
+					else()
+					}
+					{
+					if( $PrcAdj1/Qnty1 ) then
+						<Qty1>
+							{
+							$PrcAdj1/Qnty1/text()
+							}
+						</Qty1>
+					else()
+					}
+					{
+					if( $PrcAdj1/Qnty2 ) then
+						<Qty2>
+							{
+							$PrcAdj1/Qnty2/text()
+							}
+						</Qty2>
+					else()
+					}
+					{
+					if( $PrcAdj1/QualifierCode ) then
+						<QualCode>
+							{
+							$PrcAdj1/QualifierCode/text()
+							}
+						</QualCode>
+					else()
+					}
+					{
+					if( $PrcAdj1/Rate ) then
+						<Rate>
+							{
+							$PrcAdj1/Rate/text()
+							}
+						</Rate>
+					else()
+					}
+					{
+					if( $PrcAdj1/UnitOfMeasure ) then
+						<UofM>
+							{
+							$PrcAdj1/UnitOfMeasure/text()
+							}
+						</UofM>
+					else()
+					}
+					<AdjApplied>
+						{
+						local:fnTrueFalseToNoYesString($PrcAdj1/AdjApplied/text())
+						}
+					</AdjApplied>
+					{
+						if ($PrcAdj1/HdrAdjAppliedToLines) then
+							<HdrAdjAppliedToLines>
+								{
+								local:fnTrueFalseToNoYesString($PrcAdj1/HdrAdjAppliedToLines/text())
+								}
+							</HdrAdjAppliedToLines>
+						else ()
+					}
+				</EDILinePrcAdjEx>
+			}
+			{
+				for $ItmCodeData in $SalesLine/SalesLineDataEx/ItmCodeData 
+				return 
+				<ItemInfoEx>
+					<Code>
+						{
+						$ItmCodeData/ItemCode/text()
+						}
+					</Code>
+					<CodeQual>
+						{
+						$ItmCodeData/ItemCodeQualifier/text()
+						}
+					</CodeQual>
+				</ItemInfoEx>
+			}
+			{
+				for $NotesData in $SalesLine/SalesLineDataEx/ItmNote
+				return
+				<EDILineNotexEx>
+					<EdiNote>
+						{
+						$NotesData/EdiNote/text()
+						}
+					</EdiNote>
+				</EDILineNotexEx>
+			}
+			{
+			for $Dates1 in $SalesLine/SalesLineDataEx/Dates 
+			return 
+			<TCEDIDateExSL>
+				{
+					if( $Dates1/Qualifier ) then
+						<DateQualifier>
+							{
+							$Dates1/Qualifier/text()
+							}
+						</DateQualifier>
+					else ()
+				}
+				<EDIDate>
+					{
+					$Dates1/RawDate/text()
+					}
+				</EDIDate>
+				{
+					if( $Dates1/RawTime ) then
+						<EDITime>
+							{
+							$Dates1/RawTime/text()
+							}
+						</EDITime>
+					else ()
+				}
+			</TCEDIDateExSL>
+			}
+			{
+				for $SubLineData in $SalesLine/SalesLineDataEx/SubLineData
+				return
+				<EDISubLineEx>
+					{
+					if( $SubLineData/SubLineNumber ) then
+					<SubLineNumber>
+						{
+						$SubLineData/SubLineNumber/text()
+						}
+					</SubLineNumber>
+					else ()
+					}
+					{
+					if( $SubLineData/RelationCode ) then
+					<RelationCode>
+						{
+						$SubLineData/RelationCode/text()
+						}
+					</RelationCode>
+					else ()
+					}
+					{
+					if( $SubLineData/Quantity ) then
+					<QtyOrd>
+						{
+						$SubLineData/Quantity/text()
+						}
+					</QtyOrd>
+					else ()
+					}
+					{
+					if( $SubLineData/UnitOfMeasure ) then
+					<ItemUM>
+						{
+						$SubLineData/UnitOfMeasure/text()
+						}
+					</ItemUM>
+					else ()
+					}
+					{
+					if( $SubLineData/Price ) then
+					<ItemPrc>
+						{
+						$SubLineData/Price/text()
+						}
+					</ItemPrc>
+					else ()
+					}
+					{
+					for $ItmCodeData in $SubLineData/ItmCodeData
+					return
+					<SLItemInfoEx>
+						<Code>
+							{
+							$ItmCodeData/ItemCode/text()
+							}
+						</Code>
+						<CodeQual>
+							{
+							$ItmCodeData/ItemCodeQualifier/text()
+							}
+						</CodeQual>
+					</SLItemInfoEx>
+					}
+				</EDISubLineEx>
+			}
+			{
+			for $PriceAdjustments in $SalesLine/PrcAdj
+			return
+			<MarkupTransLine>
+				{
+				if( $PriceAdjustments/ErpType ) then
+					<MarkupCode>
+						{
+						$PriceAdjustments/ErpType/text()
+						}
+					</MarkupCode>
+				else ()
+				}
+				{
+				if( $PriceAdjustments/ErpCat ) then
+					<MarkupCategory>
+						{
+						local:fnErpChargeCategoryLookupString( $PriceAdjustments/ErpCat/text() )
+						}
+					</MarkupCategory>
+				else ()
+				}
+				{
+				if( $PriceAdjustments/ErpCat and $PriceAdjustments/ErpCat/text() = '0' and $PriceAdjustments/Amnt) then
+					<Value>
+						{
+						$PriceAdjustments/Amnt/text()
+						}
+					</Value>
+				else if ( $PriceAdjustments/ErpCat and $PriceAdjustments/ErpCat/text() = '1' and $PriceAdjustments/Rate) then
+					<Value>
+						{
+						$PriceAdjustments/Rate/text()
+						}
+					</Value>
+				else if ( $PriceAdjustments/ErpCat and $PriceAdjustments/ErpCat/text() = '2' and $PriceAdjustments/Prct) then
+					<Value>
+						{
+						$PriceAdjustments/Prct/text()
+						}
+					</Value>
+				else ()
+				}
+				{
+				if( $PriceAdjustments/ErpKeep ) then
+					<Keep>
+						{
+						local:fnTrueFalseToNoYesString($PriceAdjustments/ErpKeep/text())
+						}
+					</Keep>
+				else ()
+				}
+			</MarkupTransLine>
+			}
+		</SalesOrderLine>
+		}
+	</SalesOrderHeader>
+</vSyncSalesOrderQuery>

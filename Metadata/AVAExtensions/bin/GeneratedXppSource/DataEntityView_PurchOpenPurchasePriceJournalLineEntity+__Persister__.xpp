@@ -1,0 +1,864 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.PriceDiscAdmTrans_ID(1)
+    #define.InventDim_ID(2)
+    #define.PriceDiscAdmTable_ID(3)
+    
+    // Data source buffers
+    PriceDiscAdmTrans m_PriceDiscAdmTrans;
+    InventDim m_InventDim;
+    PriceDiscAdmTable m_PriceDiscAdmTable;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('PriceDiscAdmTrans'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('InventDim'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('PriceDiscAdmTable'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(InventDim _inventDim, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_inventDim.isFieldSet(fieldnum(InventDim,InventColorId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,configId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,InventSizeId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,InventStyleId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,InventVersionId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,InventSiteId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,InventLocationId)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _inventDim) ? true : false;
+        return rtrn;
+    }
+    private boolean isAnyFieldSet_DS3(PriceDiscAdmTable _priceDiscAdmTable, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_priceDiscAdmTable.isFieldSet(fieldnum(PriceDiscAdmTable,JournalNum)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _priceDiscAdmTable) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, PriceDiscAdmTrans _priceDiscAdmTrans)
+    {
+        InventDim inventDim_ = _entityCtx.getRuntimeContextByName('InventDim').getBuffer();
+        // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+        if(_priceDiscAdmTrans.InventDimId != inventDim_.inventDimId)
+        {
+            _priceDiscAdmTrans.InventDimId = inventDim_.inventDimId;
+        }
+        
+        PriceDiscAdmTable priceDiscAdmTable_ = _entityCtx.getRuntimeContextByName('PriceDiscAdmTable').getBuffer();
+        // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+        if(_priceDiscAdmTrans.JournalNum != priceDiscAdmTable_.JournalNum)
+        {
+            _priceDiscAdmTrans.JournalNum = priceDiscAdmTable_.JournalNum;
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('PriceDiscAdmTrans').getDatabaseOperation();
+        PurchOpenPurchasePriceJournalLineEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!this.validateDataSourceField(dataSourceDBOperation, 'PriceDiscAdmTrans.InventDimId', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, InventDimId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+        {
+            validationFailed = true;
+        }
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(PurchOpenPurchasePriceJournalLineEntity, TradeAgreementJournalNumber)))
+        {
+            if(!this.validateDataSourceField(dataSourceDBOperation, 'PriceDiscAdmTrans.JournalNum', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, JournalNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [PriceDiscAdmTrans].
+            {
+                // handle datasources which are part of extensions and need to be saved before [InventDim]
+                if(!this.preSaveDataSource(_entityCtx, 'InventDim'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('InventDim');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    InventDim resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        InventDim inventDim_ = _dataSourceCtx.getBuffer();
+                        if((inventDim_.inventDimId) || (inventDim_.SHA1HashHex))
+                        {
+                            container dataSourceKeys = ["inventDimId", "SHA1HashHex"];
+                            container resolvedRecordValues = [resolvedRecord.inventDimId, resolvedRecord.SHA1HashHex];
+                            container dataSourceConflictingValues = [inventDim_.inventDimId, inventDim_.SHA1HashHex];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [InventDim].
+                if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+                {
+                    // returns from here if an inner joined data source fails to be saved.
+                    return false;
+                }
+                this.postSaveDataSource();
+            }
+            {
+                // handle datasources which are part of extensions and need to be saved before [PriceDiscAdmTable]
+                if(!this.preSaveDataSource(_entityCtx, 'PriceDiscAdmTable'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('PriceDiscAdmTable');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS3(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    PriceDiscAdmTable resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        PriceDiscAdmTable priceDiscAdmTable_ = _dataSourceCtx.getBuffer();
+                        if((priceDiscAdmTable_.JournalNum))
+                        {
+                            container dataSourceKeys = ["JournalNum"];
+                            container resolvedRecordValues = [resolvedRecord.JournalNum];
+                            container dataSourceConflictingValues = [priceDiscAdmTable_.JournalNum];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [PriceDiscAdmTable].
+                if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+                {
+                    // returns from here if an inner joined data source fails to be saved.
+                    return false;
+                }
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [PriceDiscAdmTrans]
+            if(!this.preSaveDataSource(_entityCtx, 'PriceDiscAdmTrans'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('PriceDiscAdmTrans');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [PriceDiscAdmTrans].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [PriceDiscAdmTrans]
+            if(!this.preSaveDataSource(_entityCtx, 'PriceDiscAdmTrans'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('PriceDiscAdmTrans');
+            // deletes data source [PriceDiscAdmTrans].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [PriceDiscAdmTrans].
+            {
+                // handle datasources which are part of extensions and need to be saved before [InventDim]
+                if(!this.preSaveDataSource(_entityCtx, 'InventDim'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('InventDim');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [InventDim].
+                if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+                {
+                    // returns from here if an inner joined data source fails to be saved.
+                    return false;
+                }
+                this.postSaveDataSource();
+            }
+            {
+                // handle datasources which are part of extensions and need to be saved before [PriceDiscAdmTable]
+                if(!this.preSaveDataSource(_entityCtx, 'PriceDiscAdmTable'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('PriceDiscAdmTable');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [PriceDiscAdmTable].
+                if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+                {
+                    // returns from here if an inner joined data source fails to be saved.
+                    return false;
+                }
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, PriceDiscAdmTrans _priceDiscAdmTrans, PurchOpenPurchasePriceJournalLineEntity _purchOpenPurchasePriceJournalLineEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, TradeAgreementJournalNumber), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, JournalNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, LineNumber), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, LineNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, FromQuantity), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, QuantityAmountFrom), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ToQuantity), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, QuantityAmountTo), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, QuantityUnitSymbol), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, UnitId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceApplicableFromDate), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, FromDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceApplicableToDate), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, ToDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, Price), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Amount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceCurrencyCode), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Currency), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, AttributeBasedPricingId), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, PDSCalculationId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, FixedPriceCharges), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Markup), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PurchasePriceQuantity), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, PriceUnit), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProcurementLeadTimeDays), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, DeliveryTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, WillDeliveryDateControlDisregardLeadTime), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, DisregardLeadTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, IsProcurementLeadTimeUsingWorkingDays), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, CalendarDays), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, WillSearchContinue), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, SearchAgain), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProcessingLog), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Log), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, AccountRelation), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, AccountRelation), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, AccountCode), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, AccountCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ItemCode), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, ItemCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ItemRelation), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, ItemRelation), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _priceDiscAdmTrans, _purchOpenPurchasePriceJournalLineEntity);
+        _priceDiscAdmTrans.relation = this.string2Enum('PricePurch', 'PriceType');
+        _priceDiscAdmTrans.Module = this.string2Enum('Vend', 'ModuleInventCustVend');
+        _priceDiscAdmTrans.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, InventDim _inventDim, PurchOpenPurchasePriceJournalLineEntity _purchOpenPurchasePriceJournalLineEntity)
+    {
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('LedgerBasic')))
+        {
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductColorId), _inventDim, fieldnum(InventDim, InventColorId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductConfigurationId), _inventDim, fieldnum(InventDim, configId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductSizeId), _inventDim, fieldnum(InventDim, InventSizeId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductStyleId), _inventDim, fieldnum(InventDim, InventStyleId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductVersionId), _inventDim, fieldnum(InventDim, InventVersionId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceSiteId), _inventDim, fieldnum(InventDim, InventSiteId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceWarehouseId), _inventDim, fieldnum(InventDim, InventLocationId), 1);
+            
+            this.mapToDataSourceExtensions(_dataSourceCtx, _inventDim, _purchOpenPurchasePriceJournalLineEntity);
+            _inventDim.trackFieldExternallySet(false);
+        }
+    }
+    private void mapToDataSource_DS3(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, PriceDiscAdmTable _priceDiscAdmTable, PurchOpenPurchasePriceJournalLineEntity _purchOpenPurchasePriceJournalLineEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, JournalNum), _priceDiscAdmTable, fieldnum(PriceDiscAdmTable, JournalNum), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _priceDiscAdmTable, _purchOpenPurchasePriceJournalLineEntity);
+        _priceDiscAdmTable.Posted = this.string2Enum('No', 'NoYes');
+        _priceDiscAdmTable.trackFieldExternallySet(false);
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #PriceDiscAdmTrans_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #InventDim_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #PriceDiscAdmTable_ID:
+                this.mapToDataSource_DS3(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, PriceDiscAdmTrans _priceDiscAdmTrans, PurchOpenPurchasePriceJournalLineEntity _purchOpenPurchasePriceJournalLineEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, JournalNum), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, TradeAgreementJournalNumber), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, LineNum), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, LineNumber), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, QuantityAmountFrom), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, FromQuantity), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, QuantityAmountTo), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ToQuantity), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, UnitId), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, QuantityUnitSymbol), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, FromDate), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceApplicableFromDate), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, ToDate), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceApplicableToDate), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Amount), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, Price), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Currency), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceCurrencyCode), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, PDSCalculationId), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, AttributeBasedPricingId), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Markup), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, FixedPriceCharges), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, PriceUnit), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PurchasePriceQuantity), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, DeliveryTime), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProcurementLeadTimeDays), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, DisregardLeadTime), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, WillDeliveryDateControlDisregardLeadTime), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, CalendarDays), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, IsProcurementLeadTimeUsingWorkingDays), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, SearchAgain), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, WillSearchContinue), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Log), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProcessingLog), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, AccountRelation), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, AccountRelation), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, AccountCode), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, AccountCode), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, ItemCode), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ItemCode), false);
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, ItemRelation), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ItemRelation), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _priceDiscAdmTrans, _purchOpenPurchasePriceJournalLineEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _purchOpenPurchasePriceJournalLineEntity.fromViewDataSource(_dataSourceCtx.id(), _priceDiscAdmTrans);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, InventDim _inventDim, PurchOpenPurchasePriceJournalLineEntity _purchOpenPurchasePriceJournalLineEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, InventColorId), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductColorId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, configId), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductConfigurationId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, InventSizeId), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductSizeId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, InventStyleId), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductStyleId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, InventVersionId), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductVersionId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, InventSiteId), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceSiteId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, InventLocationId), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceWarehouseId), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _inventDim, _purchOpenPurchasePriceJournalLineEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _purchOpenPurchasePriceJournalLineEntity.fromViewDataSource(_dataSourceCtx.id(), _inventDim);
+    }
+    private void mapFromDataSource_DS3(DataEntityDataSourceRuntimeContext _dataSourceCtx, PriceDiscAdmTable _priceDiscAdmTable, PurchOpenPurchasePriceJournalLineEntity _purchOpenPurchasePriceJournalLineEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_priceDiscAdmTable, fieldnum(PriceDiscAdmTable, JournalNum), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, JournalNum), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _priceDiscAdmTable, _purchOpenPurchasePriceJournalLineEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _purchOpenPurchasePriceJournalLineEntity.fromViewDataSource(_dataSourceCtx.id(), _priceDiscAdmTable);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #PriceDiscAdmTrans_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #InventDim_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #PriceDiscAdmTable_ID:
+                this.mapFromDataSource_DS3(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #PriceDiscAdmTrans_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #InventDim_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #PriceDiscAdmTable_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS3(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(PurchOpenPurchasePriceJournalLineEntity _purchOpenPurchasePriceJournalLineEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, TradeAgreementJournalNumber)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, LineNumber)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, FromQuantity)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, ToQuantity)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, QuantityUnitSymbol)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceApplicableFromDate)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceApplicableToDate)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, Price)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceCurrencyCode)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, AttributeBasedPricingId)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, FixedPriceCharges)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, PurchasePriceQuantity)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProcurementLeadTimeDays)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, WillDeliveryDateControlDisregardLeadTime)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, IsProcurementLeadTimeUsingWorkingDays)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, WillSearchContinue)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProcessingLog)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, AccountRelation)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, AccountCode)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, ItemCode)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, ItemRelation)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_purchOpenPurchasePriceJournalLineEntity, 'PriceDiscAdmTrans', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(PurchOpenPurchasePriceJournalLineEntity _purchOpenPurchasePriceJournalLineEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductColorId)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductConfigurationId)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductSizeId)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductStyleId)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProductVersionId)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceSiteId)))
+        {
+            return true;
+        }
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceWarehouseId)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_purchOpenPurchasePriceJournalLineEntity, 'InventDim', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS3(PurchOpenPurchasePriceJournalLineEntity _purchOpenPurchasePriceJournalLineEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_purchOpenPurchasePriceJournalLineEntity.isFieldSet(fieldnum(PurchOpenPurchasePriceJournalLineEntity, JournalNum)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_purchOpenPurchasePriceJournalLineEntity, 'PriceDiscAdmTable', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #PriceDiscAdmTrans_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #InventDim_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            case #PriceDiscAdmTable_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS3(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, PurchOpenPurchasePriceJournalLineEntity _purchOpenPurchasePriceJournalLineEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, PriceDiscAdmTrans _priceDiscAdmTrans)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, LineNumber), 'PurchOpenPurchasePriceJournalLineEntity.LineNumber', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, LineNum), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, FromQuantity), 'PurchOpenPurchasePriceJournalLineEntity.FromQuantity', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, QuantityAmountFrom), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ToQuantity), 'PurchOpenPurchasePriceJournalLineEntity.ToQuantity', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, QuantityAmountTo), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, QuantityUnitSymbol), 'PurchOpenPurchasePriceJournalLineEntity.QuantityUnitSymbol', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, UnitId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceApplicableFromDate), 'PurchOpenPurchasePriceJournalLineEntity.PriceApplicableFromDate', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, FromDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceApplicableToDate), 'PurchOpenPurchasePriceJournalLineEntity.PriceApplicableToDate', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, ToDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, Price), 'PurchOpenPurchasePriceJournalLineEntity.Price', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Amount), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PriceCurrencyCode), 'PurchOpenPurchasePriceJournalLineEntity.PriceCurrencyCode', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Currency), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, AttributeBasedPricingId), 'PurchOpenPurchasePriceJournalLineEntity.AttributeBasedPricingId', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, PDSCalculationId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, FixedPriceCharges), 'PurchOpenPurchasePriceJournalLineEntity.FixedPriceCharges', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Markup), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, PurchasePriceQuantity), 'PurchOpenPurchasePriceJournalLineEntity.PurchasePriceQuantity', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, PriceUnit), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProcurementLeadTimeDays), 'PurchOpenPurchasePriceJournalLineEntity.ProcurementLeadTimeDays', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, DeliveryTime), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, WillDeliveryDateControlDisregardLeadTime), 'PurchOpenPurchasePriceJournalLineEntity.WillDeliveryDateControlDisregardLeadTime', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, DisregardLeadTime), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, IsProcurementLeadTimeUsingWorkingDays), 'PurchOpenPurchasePriceJournalLineEntity.IsProcurementLeadTimeUsingWorkingDays', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, CalendarDays), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, WillSearchContinue), 'PurchOpenPurchasePriceJournalLineEntity.WillSearchContinue', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, SearchAgain), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ProcessingLog), 'PurchOpenPurchasePriceJournalLineEntity.ProcessingLog', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Log), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, AccountRelation), 'PurchOpenPurchasePriceJournalLineEntity.AccountRelation', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, AccountRelation), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, AccountCode), 'PurchOpenPurchasePriceJournalLineEntity.AccountCode', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, AccountCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ItemCode), 'PurchOpenPurchasePriceJournalLineEntity.ItemCode', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, ItemCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _purchOpenPurchasePriceJournalLineEntity, fieldnum(PurchOpenPurchasePriceJournalLineEntity, ItemRelation), 'PurchOpenPurchasePriceJournalLineEntity.ItemRelation', _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, ItemRelation), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _purchOpenPurchasePriceJournalLineEntity, _dataSourceCtx, _priceDiscAdmTrans) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #PriceDiscAdmTrans_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, PriceDiscAdmTrans _priceDiscAdmTrans, PriceDiscAdmTrans _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, JournalNum), _matchingRecord, fieldnum(PriceDiscAdmTrans, JournalNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, LineNum), _matchingRecord, fieldnum(PriceDiscAdmTrans, LineNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, QuantityAmountFrom), _matchingRecord, fieldnum(PriceDiscAdmTrans, QuantityAmountFrom), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, QuantityAmountTo), _matchingRecord, fieldnum(PriceDiscAdmTrans, QuantityAmountTo), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, UnitId), _matchingRecord, fieldnum(PriceDiscAdmTrans, UnitId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, FromDate), _matchingRecord, fieldnum(PriceDiscAdmTrans, FromDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, ToDate), _matchingRecord, fieldnum(PriceDiscAdmTrans, ToDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Amount), _matchingRecord, fieldnum(PriceDiscAdmTrans, Amount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Currency), _matchingRecord, fieldnum(PriceDiscAdmTrans, Currency), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, PDSCalculationId), _matchingRecord, fieldnum(PriceDiscAdmTrans, PDSCalculationId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Markup), _matchingRecord, fieldnum(PriceDiscAdmTrans, Markup), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, PriceUnit), _matchingRecord, fieldnum(PriceDiscAdmTrans, PriceUnit), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, DeliveryTime), _matchingRecord, fieldnum(PriceDiscAdmTrans, DeliveryTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, DisregardLeadTime), _matchingRecord, fieldnum(PriceDiscAdmTrans, DisregardLeadTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, CalendarDays), _matchingRecord, fieldnum(PriceDiscAdmTrans, CalendarDays), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, SearchAgain), _matchingRecord, fieldnum(PriceDiscAdmTrans, SearchAgain), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, Log), _matchingRecord, fieldnum(PriceDiscAdmTrans, Log), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, AccountRelation), _matchingRecord, fieldnum(PriceDiscAdmTrans, AccountRelation), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, AccountCode), _matchingRecord, fieldnum(PriceDiscAdmTrans, AccountCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, ItemCode), _matchingRecord, fieldnum(PriceDiscAdmTrans, ItemCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, ItemRelation), _matchingRecord, fieldnum(PriceDiscAdmTrans, ItemRelation), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(PurchOpenPurchasePriceJournalLineEntity), _priceDiscAdmTrans, _matchingRecord);
+        // map data changes in unbound FK fields
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTrans, fieldnum(PriceDiscAdmTrans, InventDimId), _matchingRecord, fieldnum(PriceDiscAdmTrans, InventDimId), 1);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, InventDim _inventDim, InventDim _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, InventColorId), _matchingRecord, fieldnum(InventDim, InventColorId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, configId), _matchingRecord, fieldnum(InventDim, configId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, InventSizeId), _matchingRecord, fieldnum(InventDim, InventSizeId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, InventStyleId), _matchingRecord, fieldnum(InventDim, InventStyleId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, InventVersionId), _matchingRecord, fieldnum(InventDim, InventVersionId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, InventSiteId), _matchingRecord, fieldnum(InventDim, InventSiteId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, InventLocationId), _matchingRecord, fieldnum(InventDim, InventLocationId), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(PurchOpenPurchasePriceJournalLineEntity), _inventDim, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS3(DataEntityDataSourceRuntimeContext _dataSourceCtx, PriceDiscAdmTable _priceDiscAdmTable, PriceDiscAdmTable _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _priceDiscAdmTable, fieldnum(PriceDiscAdmTable, JournalNum), _matchingRecord, fieldnum(PriceDiscAdmTable, JournalNum), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(PurchOpenPurchasePriceJournalLineEntity), _priceDiscAdmTable, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #PriceDiscAdmTrans_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #InventDim_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #PriceDiscAdmTable_ID:
+                this.mapToMatchingRecord_DS3(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+        // Ensure that the entity configuration key is enabled
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('PriceDisc')))
+        {
+            // Entity configuration key is disabled
+            throw error(strfmt("@ApplicationPlatform:DataEntityConfigKeyDisabled",'PriceDisc'));
+        }
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('LedgerBasic')))
+        {
+            // Inner joined data source configuration key is disabled
+            throw error(strfmt("@ApplicationPlatform:DataEntityDataSourceConfigKeyDisabled",'InventDim','LedgerBasic'));
+        }
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #InventDim_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS2(_originalRecord, _updatedRecord);
+                break;
+            case #PriceDiscAdmTable_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS3(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'PriceDiscAdmTrans', m_PriceDiscAdmTrans, this.getDataSourceId('PriceDiscAdmTrans'), this.getDataSourceRuntimeId('PriceDiscAdmTrans'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'InventDim', m_InventDim, this.getDataSourceId('InventDim'), this.getDataSourceRuntimeId('InventDim'), false/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'PriceDiscAdmTable', m_PriceDiscAdmTable, this.getDataSourceId('PriceDiscAdmTable'), this.getDataSourceRuntimeId('PriceDiscAdmTable'), false/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS2(InventDim _originalRecord, InventDim _updatedRecord)
+    {
+        if (_originalRecord.InventColorId != _updatedRecord.InventColorId)
+        {
+            return true;
+        }
+        if (_originalRecord.configId != _updatedRecord.configId)
+        {
+            return true;
+        }
+        if (_originalRecord.InventSizeId != _updatedRecord.InventSizeId)
+        {
+            return true;
+        }
+        if (_originalRecord.InventStyleId != _updatedRecord.InventStyleId)
+        {
+            return true;
+        }
+        if (_originalRecord.InventVersionId != _updatedRecord.InventVersionId)
+        {
+            return true;
+        }
+        if (_originalRecord.InventSiteId != _updatedRecord.InventSiteId)
+        {
+            return true;
+        }
+        if (_originalRecord.InventLocationId != _updatedRecord.InventLocationId)
+        {
+            return true;
+        }
+        return false;
+    }
+    private boolean hasDataSourceRecordChanged_DS3(PriceDiscAdmTable _originalRecord, PriceDiscAdmTable _updatedRecord)
+    {
+        if (_originalRecord.JournalNum != _updatedRecord.JournalNum)
+        {
+            return true;
+        }
+        return false;
+    }
+    private PriceDiscAdmTrans LookForUniqueKeyMatch_DS1(PurchOpenPurchasePriceJournalLineEntity _purchOpenPurchasePriceJournalLineEntity, PriceDiscAdmTrans _priceDiscAdmTrans)
+    {
+        PriceDiscAdmTrans priceDiscAdmTrans_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                priceDiscAdmTrans_
+        where
+            priceDiscAdmTrans_.JournalNum == _priceDiscAdmTrans.JournalNum && priceDiscAdmTrans_.LineNum == _priceDiscAdmTrans.LineNum && priceDiscAdmTrans_.RecId == _priceDiscAdmTrans.RecId
+        ;
+        
+        if (priceDiscAdmTrans_)
+        {
+            return priceDiscAdmTrans_;
+        }
+        
+        return priceDiscAdmTrans_;
+    }
+    private InventDim LookForUniqueKeyMatch_DS2(PurchOpenPurchasePriceJournalLineEntity _purchOpenPurchasePriceJournalLineEntity, InventDim _inventDim)
+    {
+        InventDim inventDim_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        inventDim_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                InventColorId, configId, InventSizeId, InventStyleId, InventVersionId, InventSiteId, InventLocationId, inventDimId
+            from
+                inventDim_
+        where
+            inventDim_.RecId == _inventDim.RecId
+        ;
+        
+        if (inventDim_)
+        {
+            return inventDim_;
+        }
+        
+        return inventDim_;
+    }
+    private PriceDiscAdmTable LookForUniqueKeyMatch_DS3(PurchOpenPurchasePriceJournalLineEntity _purchOpenPurchasePriceJournalLineEntity, PriceDiscAdmTable _priceDiscAdmTable)
+    {
+        PriceDiscAdmTable priceDiscAdmTable_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        priceDiscAdmTable_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                JournalNum
+            from
+                priceDiscAdmTable_
+        where
+            priceDiscAdmTable_.JournalNum == _priceDiscAdmTable.JournalNum
+        ;
+        
+        if (priceDiscAdmTable_)
+        {
+            return priceDiscAdmTable_;
+        }
+        
+        return priceDiscAdmTable_;
+    }
+
+}
+

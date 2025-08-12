@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAWhsItemBusinessEventHelper</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Item data event helper class 
+/// </summary>
+internal final class AVAWhsItemBusinessEventHelper
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>callBusinessEvents</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Call business events 
+    /// </summary>
+    /// <param name = "_itemId">_itemId</param>
+    public static void callBusinessEvents(ItemId _itemId, str _operation)
+    {
+        InventTable                           inventTable;
+        EcoResProduct                         ecoResProduct;
+        EngChgProductVersion                  engChgProductVersion;
+        WHSInventTable                        whsInventTable;
+        InventTableModule                     inventTableModule;
+        EcoResTrackingDimensionGroup          ecoResTrackingDimensionGroup;
+        EcoResTrackingDimensionGroupFldSetup  ecoResTrackingDimensionGroupFldSetup;
+        EngChgReleasedProductVersion          engChgReleasedProductVersion;
+        EcoResTrackingDimensionGroupItem      ecoResTrackingDimensionGroupItem;
+
+        while select ItemId,Product,PmfProductType from inventTable
+                    where  inventTable.ItemId == _itemId
+                    join RecId from ecoResProduct
+                    where    ecoResProduct.RecId == inventTable.Product
+              outer join EngineeringVersionId from engChgProductVersion
+                    where engChgProductVersion.ProductMaster ==  ecoResProduct.RecId
+              outer join EffectiveFromDate, EffectiveToDate, Active from engChgReleasedProductVersion
+                    where   engChgReleasedProductVersion.EngineeringProductVersion == engChgProductVersion.RecId
+                        &&      engChgReleasedProductVersion.ItemId ==  inventTable.ItemId
+             outer join  TrackingDimensionGroup,RecId from  ecoResTrackingDimensionGroupItem
+                    where  ecoResTrackingDimensionGroupItem.ItemId ==  inventTable.ItemId
+                        && ecoResTrackingDimensionGroupItem.ItemDataAreaId ==  inventTable.DataAreaId
+             outer  join AVAExternalSerial from   ecoResTrackingDimensionGroup
+                        where   ecoResTrackingDimensionGroup.RecId == ecoResTrackingDimensionGroupItem.TrackingDimensionGroup
+            outer join IsActive from ecoResTrackingDimensionGroupFldSetup
+                    where ecoResTrackingDimensionGroupFldSetup.TrackingDimensionGroup ==               ecoResTrackingDimensionGroup.RecId  
+                          &&   ecoResTrackingDimensionGroupFldSetup.DimensionFieldId == 
+                            fieldNum(InventDim, inventBatchId)
+            outer join ProdQty from  whsInventTable
+                    where   whsInventTable.ItemId == inventTable.ItemId
+            outer join UnitId from inventTableModule
+               where inventTableModule.ItemId == inventTable.ItemId
+                && inventTableModule.ModuleType == ModuleInventPurchSales::Invent
+        {
+            AVAItemBusinessEvent::construct(inventTable, engChgProductVersion, whsInventTable, inventTableModule, 
+                ecoResTrackingDimensionGroup, ecoResTrackingDimensionGroupFldSetup, engChgReleasedProductVersion, _operation).send();
+        }                                           
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>callBusinessEventsVersion</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Call from EngChgProductVersion
+    /// </summary>
+    /// <param name = "_engChgProductVersion">_engChgProductVersion</param>
+    public static void callBusinessEventsVersion(EngChgProductVersion _engChgProductVersion, str _operation)
+    {
+        InventTable                           inventTable;
+        EcoResProduct                         ecoResProduct;
+        EngChgProductVersion                  engChgProductVersion;
+        WHSInventTable                        whsInventTable;
+        InventTableModule                     inventTableModule;
+        EcoResTrackingDimensionGroup          ecoResTrackingDimensionGroup;
+        EcoResTrackingDimensionGroupFldSetup  ecoResTrackingDimensionGroupFldSetup;
+        EngChgReleasedProductVersion          engChgReleasedProductVersion;
+        EcoResTrackingDimensionGroupItem      ecoResTrackingDimensionGroupItem;
+
+        
+        select firstonly ItemId,Product,PmfProductType from inventTable
+                    join RecId from ecoResProduct
+                    where    ecoResProduct.RecId == inventTable.Product
+                      &&     inventTable.Product ==  _engChgProductVersion.ProductMaster
+              outer join EngineeringVersionId from engChgProductVersion
+                    where engChgProductVersion.ProductMaster ==  ecoResProduct.RecId
+                        &&  engChgProductVersion.Product == _engChgProductVersion.Product
+                        &&  engChgProductVersion.EngineeringVersionId == _engChgProductVersion.EngineeringVersionId
+              outer join EffectiveFromDate, EffectiveToDate, Active from engChgReleasedProductVersion
+                    where   engChgReleasedProductVersion.EngineeringProductVersion == engChgProductVersion.RecId
+                        &&      engChgReleasedProductVersion.ItemId ==  inventTable.ItemId
+             outer join  TrackingDimensionGroup,RecId from  ecoResTrackingDimensionGroupItem
+                    where  ecoResTrackingDimensionGroupItem.ItemId ==  inventTable.ItemId
+                        && ecoResTrackingDimensionGroupItem.ItemDataAreaId ==  inventTable.DataAreaId
+             outer  join AVAExternalSerial from   ecoResTrackingDimensionGroup
+                        where   ecoResTrackingDimensionGroup.RecId == ecoResTrackingDimensionGroupItem.TrackingDimensionGroup
+            outer join IsActive from ecoResTrackingDimensionGroupFldSetup
+                    where ecoResTrackingDimensionGroupFldSetup.TrackingDimensionGroup ==               ecoResTrackingDimensionGroup.RecId
+                          &&   ecoResTrackingDimensionGroupFldSetup.DimensionFieldId ==
+                            fieldNum(InventDim, inventBatchId)
+            outer join ProdQty from  whsInventTable
+               where   whsInventTable.ItemId == inventTable.ItemId
+            outer join UnitId from inventTableModule
+               where inventTableModule.ItemId == inventTable.ItemId
+                && inventTableModule.ModuleType == ModuleInventPurchSales::Invent;
+        
+        if (inventTable.ItemId)
+        {
+            AVAItemBusinessEvent::construct(inventTable, engChgProductVersion, whsInventTable, inventTableModule,
+                ecoResTrackingDimensionGroup, ecoResTrackingDimensionGroupFldSetup, engChgReleasedProductVersion, _operation).send();
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

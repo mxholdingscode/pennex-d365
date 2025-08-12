@@ -1,0 +1,38 @@
+<!-- Module-AP -->
+<!-- Function-ACK -->
+<!-- SubFunction-PurchaseOrder -->
+<ns0:InboundPOAckWF ProcessLevel="PreProcess" x:Name="InboundPOAckWF" KeepGoing="Continue"
+                       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/workflow"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:ns0="clr-namespace:TCLibraryAPWorkFlow.POP;Assembly=TCLibraryAPWorkFlow">
+  <ns0:InboundPOAckWF.POAckProcessor>
+    <ns0:InboundPOAck LockRequestedItemsCallback="{x:Null}" FindPurchaseOrderByVendorPONumberCallBack="{x:Null}" CrossReferences="{x:Null}" StoppedVendorCallBack="{x:Null}" GetItemBasePriceCallBack="{x:Null}" ItemPriceCallBack="{x:Null}" GetERPConnectionCallBack="{x:Null}" InboundMailItem="{x:Null}" ErrMsgDictionary="{x:Null}" DuplicatePOAckCallBack="{x:Null}" ValidErpItemCodeCallBack="{x:Null}" GetERPUtilityObjectCallBack="{x:Null}" GetPurchaseOrderLineDetailsCallBack="{x:Null}" XOMLWorkflow="{x:Null}">
+      <ns0:InboundPOAck.KeysToProcess>
+        <x:Array Type="{x:Type p7:String}" xmlns:p7="clr-namespace:System;Assembly=mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+      </ns0:InboundPOAck.KeysToProcess>
+    </ns0:InboundPOAck>
+  </ns0:InboundPOAckWF.POAckProcessor>
+  <ns0:InboundPOAckWF.LocalService>
+    <ns0:InboundPOAckWFService />
+  </ns0:InboundPOAckWF.LocalService>
+  <ns0:GetInbPOAckMsgServiceActivity x:Name="GetMsgService" MessageService="{ActivityBind InboundPOAckWF,Path=LocalService}" />
+  <CodeActivity x:Name="StartMsg" ExecuteCode="{ActivityBind InboundPOAckWF,Path=LogStartMessage}" />
+	<ns0:ACKMessageLoopIterationActivity Description="Processes a single POAck" EdiMessage="{ActivityBind InboundPOAckWF,Path=POAckProcessor.InboundMailItem.EDI_Message.MessageArray[0]}" PostThePOAckOnHold="False" x:Name="MessageProcessing" BasePOAckKeepGoing="{ActivityBind InboundPOAckWF,Path=KeepGoing}" KeepGoing="Continue" xmlns:ns11="clr-namespace:TCLibraryAPWorkFlow.POP">
+		<SequenceActivity x:Name="PostPOAck">
+			<IfElseActivity x:Name="ifElseActivity6">
+				<IfElseBranchActivity x:Name="ifElseBranchActivity11">
+					<IfElseBranchActivity.Condition>
+						<CodeCondition Condition="{ActivityBind MessageProcessing,Path=ContinueWorkflow}" />
+					</IfElseBranchActivity.Condition>
+					<CodeActivity x:Name="PostThePOAck" ExecuteCode="{ActivityBind MessageProcessing,Path=DoPostPOAck}" />
+				</IfElseBranchActivity>
+				<IfElseBranchActivity x:Name="ifElseBranchActivity12" />
+			</IfElseActivity>
+		</SequenceActivity>
+	</ns0:ACKMessageLoopIterationActivity>
+	<FaultHandlersActivity x:Name="faultHandlersActivity1">
+		<FaultHandlerActivity x:Name="faultHandlerActivity1" FaultType="{x:Type p7:Exception}" xmlns:p7="clr-namespace:System;Assembly=mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+			<CodeActivity x:Name="LogException" ExecuteCode="{ActivityBind InboundPOAckWF,Path=LogWFException}" />
+		</FaultHandlerActivity>
+	</FaultHandlersActivity>
+</ns0:InboundPOAckWF>

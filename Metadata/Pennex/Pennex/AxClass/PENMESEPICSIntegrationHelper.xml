@@ -1,0 +1,1546 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENMESEPICSIntegrationHelper</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Helper class to create journals and post for Picklist, Route card and End RAF.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 44627: EPICS Integration dated 16/05/2024
+/// </remarks>
+public final class PENMESEPICSIntegrationHelper
+{
+    #define.Underscore('_')
+    #define.Position(1)
+    #define.LineNum(1)
+    #define.newLine('\n')
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>startProductionOrder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the production order which is in released status.
+    /// </summary>
+    /// <param name = "_integrationInbound">PENMESEPICSIntegrationInbound</param>
+    public void startProductionOrder(PENMESEPICSIntegrationInbound   _integrationInbound)
+    {
+        ProdTable                       prodTable;
+        ProdParmStartUp                 prodParmStartUp;
+        ProdMultiStartUp                prodMultiStartUp;
+
+        prodTable = ProdTable::find(_integrationInbound.ProdId);
+
+        if (prodTable.ProdStatus == ProdStatus::Released)
+        {
+            prodMultiStartUp = ProdMultiStartUp::construct(null);
+            RunBaseMultiParm::initParm(prodMultiStartUp);
+            prodMultiStartUp.insert(prodTable, prodParmStartUp);
+
+            prodParmStartUp.StartUpProduction   = NoYes::Yes;
+            prodParmStartUp.StartUpQty          = prodTable.QtySched;
+            prodParmStartUp.PostDate            = _integrationInbound.StartedDate;
+            prodParmStartUp.BOMAutoConsump      = BOMAutoConsump::Never;
+            prodParmStartUp.RouteAutoConsump    = RouteAutoConsump::Never;
+            prodParmStartUp.FromOprNum          = ProdRoute::findFirst(prodTable.ProdId).OprNum;
+            prodParmStartUp.ToOprNum            = prodParmStartUp.FromOprNum;
+            prodParmStartUp.update();
+
+            prodMultiStartUp.runOnServer();
+        }
+        else if (prodTable.ProdStatus != ProdStatus::StartedUp)
+        {
+            throw Error(strfmt("@PEN:ProdStatusError", prodTable.ProdStatus));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createRAFJournals</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates RAF journal based on data from EPICS
+    /// </summary>
+    /// <param name = "_integrationInbound"><c>PENMESEPICSIntegrationInbound</c> buffer</param>
+    /// <returns>Journal id which is created</returns>
+    public ProdJournalId createRAFJournals(PENMESEPICSIntegrationInbound   _integrationInbound)
+    {
+        ProdParameters      prodParameters  = ProdParameters::find();
+        ProdJournalName     prodJournalName = ProdJournalName::find(prodParameters.PENMESEPICSRAFJournal);
+
+        // Creates RAF journal header
+        ProdJournalTable prodJournalTable = this.createRAFJournalHeader(_integrationInbound, prodJournalName);
+
+        // Creates RAF journal line
+        this.createRAFJournalLines(_integrationInbound, prodJournalTable, prodJournalName, prodParameters);
+
+        //Posting RAF journal
+        this.postRAFJournal(prodJournalTable.JournalId, _integrationInbound);
+
+        // Checks if the RAF journal is posted
+        // If yes, calls the code to start the license plate label print process
+        if (ProdJournalTable::find(prodJournalTable.JournalId).Posted)
+        {
+            this.printLicensePlateLabel(prodJournalTable.JournalId, _integrationInbound.Crew); // N Developed by Deepika for Enhancement 51180 for Passing crewNumber parameter dated 22/08/2024
+        }
+
+        return prodJournalTable.JournalId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createRAFJournalHeader</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates RAF journal header
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    /// <param name = "_prodJournalName">prodJournalName</param>
+    /// <returns>prodJournalTable</returns>
+    private ProdJournalTable createRAFJournalHeader(PENMESEPICSIntegrationInbound  _integrationInbound, ProdJournalName     _prodJournalName)
+    {
+        ProdJournalTable    prodJournalTable;
+        NumberSeq           numSeq = NumberSeq::newGetNum(ProdParameters::numRefProdJournalId());
+
+        prodJournalTable.initValue();
+        prodJournalTable.JournalType        = ProdJournalType::ReportFinished;
+        prodJournalTable.JournalNameId      = _prodJournalName.JournalNameId;
+        prodJournalTable.Description        = _prodJournalName.Description;
+        prodJournalTable.VoucherSeqRecId    = _prodJournalName.VoucherSeqRecId;
+        prodJournalTable.JournalId          = numSeq.num();
+        prodJournalTable.AcceptError        = NoYes::Yes;
+        prodJournalTable.ProdId             = _integrationInbound.ProdId;
+
+        if (!prodJournalTable.validateWrite())
+        {
+            throw error(strFmt("@PEN:WriteValidation", tablePName(ProdJournalTable)));
+        }
+        else
+        {
+            prodJournalTable.insert();
+        }
+
+        // mark the journal number as used
+        numSeq.used();
+
+        return prodJournalTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createRAFJournalLines</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates RAF journal lines
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    /// <param name = "_prodJournalTable">prodJournalTable</param>
+    /// <param name = "_prodJournalName">prodJournalName</param>
+    /// <param name = "_prodParameters">prodParameters</param>
+    private void createRAFJournalLines(PENMESEPICSIntegrationInbound  _integrationInbound,
+                                       ProdJournalTable               _prodJournalTable,
+                                       ProdJournalName                _prodJournalName,
+                                       ProdParameters                 _prodParameters)
+    {
+        ProdJournalProd     prodJournalProd;
+        InventDim           inventDim;
+
+        //Create new batch number for the item number or use the same batch if already exists
+        InventBatch batch;
+
+        // NS Developed by Deepika for Bug 51647 dated 09/09/2024
+        if (_integrationInbound.BatchNum && _integrationInbound.ItemId)
+        {
+            batch = InventBatch::find(_integrationInbound.BatchNum, _integrationInbound.ItemId);
+
+            if (batch.RecId == 0)
+            {
+                batch.inventBatchId = _integrationInbound.BatchNum;
+                batch.itemId = _integrationInbound.ItemId;
+                batch.prodDate = DateTimeUtil::getSystemDate(DateTimeUtil::getUserPreferredTimeZone());
+                batch.insert();
+            }
+        }
+        // NE Developed by Deepika for Bug 51647 dated 09/09/2024
+
+        inventDim.inventBatchId = batch.inventBatchId;
+
+        if (batch.PdsDispositionCode != _prodParameters.PENMESEPICSAvailBatchDisposition)
+        {
+            // Reset the batch number status to On hold
+            PdsResetDispositionStatus::setBatchDispositionCode(batch.ItemId, batch.inventBatchId, _prodParameters.PENMESEPICSOnholdBatchDisposition);
+        }
+
+        WMSLocation wmsLocation;
+
+        // Finding the location from the pack location
+        if (_integrationInbound.Press == PENMESEPICSPress::PressC)
+        {
+            select firstonly wmsLocation
+                where wmsLocation.wMSLocationId == _prodParameters.PENMESEPICSPressCPackLocation;
+        }
+        else if (_integrationInbound.Press == PENMESEPICSPress::PressD)
+        {
+            select firstonly wmsLocation
+                where wmsLocation.wMSLocationId == _prodParameters.PENMESEPICSPressDPackLocation;
+        }
+
+        ProdTable prodTable;
+
+        // NS Developed by Deepika for Task 45711 dated 07/06/2024
+        select firstonly ItemId, inventDimId from prodTable
+            where prodTable.ProdId == _integrationInbound.ProdId;
+
+        InventDim prodInventDim = InventDim::find(prodTable.InventDimId);
+        // NE Developed by Deepika for Task 45711 dated 07/06/2024
+
+        // CS Developed by Deepika for Task 45711 dated 07/06/2024
+        //// The assumption is to find the inventory dimensions from item on-hand
+        //InventSum inventSum;
+
+        //select firstonly InventVersionId, InventStatusId from inventSum
+        //    where inventSum.ItemId == prodTable.ItemId
+        //    && inventSum.InventLocationId == wmsLocation.inventLocationId
+        //    && inventSum.InventSiteId == wmsLocation.inventSiteId()
+        //    && inventSum.wmsLocationId == wmsLocation.wMSLocationId;
+        // CE Developed by Deepika for Task 45711 dated 07/06/2024
+
+        // NS Developed by Deepika for Bug 49140 dated 25/07/2024
+        WHSLicensePlate licensePlate = WHSLicensePlate::find(_integrationInbound.EPICSTicketNum);
+
+        //licensePlate.LicensePlateId = NumberSeq::newGetNum(WHSParameters::numRefWHSLicensePlateId()).num(); // C Developed by Deepika for Enhancement 51180 dated 22/08/2024
+        if (licensePlate.RecId == 0)
+        {
+            licensePlate.LicensePlateId = _integrationInbound.EPICSTicketNum; // N Developed by Deepika for Enhancement 51180 dated 22/08/2024
+
+            if (!licensePlate.validateWrite())
+            {
+                throw error(strFmt("@PEN:WriteValidation", tablePName(WHSLicensePlate)));
+            }
+            else
+            {
+                licensePlate.insert();
+            }
+        }
+        // NE Developed by Deepika for Bug 49140 dated 25/07/2024
+        
+        inventDim.wMSLocationId     = wmsLocation.wMSLocationId;
+        inventDim.InventLocationId  = wmsLocation.inventLocationId;
+        inventDim.InventSiteId      = wmsLocation.inventSiteId();
+        inventDim.InventVersionId   = prodInventDim.InventVersionId; // N Developed by Deepika for Task 45711 dated 07/06/2024
+        inventDim.InventStatusId    = prodInventDim.InventStatusId; // N Developed by Deepika for Task 45711 dated 07/06/2024
+        inventDim.LicensePlateId    = licensePlate.LicensePlateId; // N Developed by Deepika for Bug 49140 dated 25/07/2024
+       
+        inventDim                   = InventDim::findOrCreate(inventDim);
+
+        // Create RAF journal lines
+        NumberSequenceCode  voucherSeries   = NumberSequenceTable::find(_prodJournalName.VoucherSeqRecId).NumberSequence;
+        NumberSeq           numberSeq       = NumberSeq::newGetVoucherFromCode(voucherSeries, NumberSeqScopeFactory::createDefaultScope(), true);
+        str                 nextNum         = numberSeq.voucher();
+
+        prodJournalProd.initFromProdJournalTable(_prodJournalTable);
+        prodJournalProd.initValue();
+        prodJournalProd.Voucher         = nextNum;
+        prodJournalProd.QtyGood         = _integrationInbound.QtyGood;
+        prodJournalProd.PmfAcceptError  = NoYes::Yes;
+        prodJournalProd.PmfProductType  = PmfProductType::Formula;
+        prodJournalProd.InventDimId     = inventDim.inventDimId;
+        prodJournalProd.LineNum         = #LineNum;
+        prodJournalProd.InventTransId   = ProdTable::find(_integrationInbound.ProdId).InventTransId;
+        
+        if (!prodJournalProd.validateWrite())
+        {
+            throw error(strFmt("@PEN:WriteValidation", tablePName(ProdJournalProd)));
+        }
+        else
+        {
+            prodJournalProd.insert();
+        }
+
+        // mark the voucher number as used
+        numberSeq.used();
+
+        // update number of lines for journal header
+        ProdJournalTable::initTotal(_prodJournalTable);
+        _prodJournalTable.update();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postRAFJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Post RAF journal
+    /// </summary>
+    /// <param name = "_prodJournalId">Journal id which will be posted</param>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    private void postRAFJournal(ProdJournalId _prodJournalId, PENMESEPICSIntegrationInbound   _integrationInbound)
+    {
+        ProdJournalCheckPostProd prodJournalCheckPostProd = ProdJournalCheckPostProd::newPostJournal(_prodJournalId, false);
+        prodJournalCheckPostProd.runOperation();
+
+        PENMESEPICSIntegrationInbound inboundStaging;
+        // updating table once the journal records are inserted and posted.
+        select forupdate firstonly inboundStaging
+            where inboundStaging.RecId == _integrationInbound.RecId;
+        inboundStaging.IsPosted = NoYes::Yes;
+        inboundStaging.update();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>printLicensePlateLabel</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Prints the license plate label after RAF is posted successfully
+    /// </summary>
+    /// <param name = "_journalId">Journal id for which license plate label needs to be printed</param>
+    /// <param name = "_crewNumber">Crew number</param>
+    private void printLicensePlateLabel(ProdJournalId _journalId, PENCrewNumber _crewNumber)
+    {
+        ProdJournalProd prodJournalProd;
+
+        select firstonly prodJournalProd
+            where prodJournalProd.JournalId == _journalId;
+
+        if (prodJournalProd.RecId)
+        {
+            PENMESBuildLicensePlatePostRAF buildLicensePlatePostRAF = new PENMESBuildLicensePlatePostRAF(prodJournalProd, WHSWorkTransType::ProdPut);
+
+            WHSLabelId labelId = buildLicensePlatePostRAF.buildLicensePlateLabel(prodJournalProd.InventDimId, prodJournalProd.QtyGood, _crewNumber); // N Developed by Deepika for Enhancement 51180 for Passing crewNumber parameter dated 22/08/2024
+
+            RefRecId routeRecId = buildLicensePlatePostRAF.findRoute(WHSWorkTransType::ProdPut, WHSLicensePlateLabel::find(labelId));
+
+            if (routeRecId)
+            {
+                buildLicensePlatePostRAF.printLicensePlateLabel(labelId);
+                info(strFmt("@PEN:LicensePlateLabelPrintComplete", labelId));
+            }
+            else
+            {
+                warning(strFmt("@DocentricAXLicensePlateLabels:LicensePlateLabelPrintToPrinterUsingSetupNoMatch", labelId));
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createPickListJournals</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates picklist journals and post.
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    /// <returns>prodJourTable</returns>
+    public ProdJournalTable createPickListJournals(PENMESEPICSIntegrationInbound  _integrationInbound)
+    {
+        ProdJournalTable                prodJourTable;
+        ProdParameters                  prodParameters = ProdParameters::find();
+        ProdJournalName                 prodJournalName = ProdJournalName::find(prodParameters.PENMESEPICSPicklistJournal);
+
+        prodJourTable = this.createPickListJournalHeaders(_integrationInbound, prodJournalName);
+
+        this.createPickListJournalLines(_integrationInbound, prodJourTable, prodParameters, prodJournalName);
+
+        this.postPickListJournals(prodJourTable, _integrationInbound);
+
+        return prodJourTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createPickListJournalHeaders</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates picklist journal header.
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    /// <param name = "_prodJournalName">prodJournalName</param>
+    /// <returns>prodJournalTable</returns>
+    private ProdJournalTable createPickListJournalHeaders(PENMESEPICSIntegrationInbound  _integrationInbound, ProdJournalName _prodJournalName)
+    {
+        ProdJournalTable    prodJournalTable;
+        NumberSeq           numSeq = NumberSeq::newGetNum(ProdParameters::numRefProdJournalId());
+
+        prodJournalTable.initValue();
+        prodJournalTable.JournalType        = ProdJournalType::Picklist;
+        prodJournalTable.JournalNameId      = _prodJournalName.JournalNameId;
+        prodJournalTable.Description        = _prodJournalName.Description;
+        prodJournalTable.VoucherSeqRecId    = _prodJournalName.VoucherSeqRecId;
+        prodJournalTable.JournalId          = numSeq.num();
+        prodJournalTable.AcceptError        = NoYes::Yes;
+        prodJournalTable.ProdId             = _integrationInbound.ProdId;
+        
+        if (!prodJournalTable.validateWrite())
+        {
+            throw error(strFmt("@PEN:WriteValidation", tablePName(ProdJournalTable)));
+        }
+        else
+        {
+            prodJournalTable.insert();
+        }
+
+        // mark the journal number as used
+        numSeq.used();
+
+        return prodJournalTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createPickListJournalLines</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates picklist journal lines.
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    /// <param name = "_prodJournalTable">prodJournalTable</param>
+    /// <param name = "_prodParameters">prodParameters</param>
+    /// <param name = "_prodJournalName">prodJournalName</param>
+    private void createPickListJournalLines(PENMESEPICSIntegrationInbound   _integrationInbound,
+                                            ProdJournalTable                _prodJournalTable,
+                                            ProdParameters                  _prodParameters,
+                                            ProdJournalName                 _prodJournalName)
+    {
+        ProdJournalBOM  prodJournalBOM;
+        //InventDim       inventDim; // C Developed by Deepika for Task 45711 dated 07/06/2024
+        UnitOfMeasure   unitOfMeasure;
+        WMSLocation     wmsLocation;
+        InventDimId     inventDimId;
+        InventSum       inventSum;
+        ProdBOM         prodBOM;
+
+        // CS Developed by Deepika for Task 45711 dated 07/06/2024
+        // Breaking the part number into item number and invent version id
+        //str itemVersionId = _integrationInbound.ItemId;
+
+        //int range = strScan(itemVersionId, #Underscore, #Position, strLen(itemVersionId));
+
+        //str itemId = subStr(itemVersionId, #Position, range - #Position);
+        //str versionId = subStr(itemVersionId, range + #Position, strLen(itemVersionId) - range);
+        // CE Developed by Deepika for Task 45711 dated 07/06/2024
+
+        // Finding the location from the pick location
+        if (_integrationInbound.Press == PENMESEPICSPress::PressC)
+        {
+            select firstonly wmsLocation
+                where wmsLocation.wMSLocationId == _prodParameters.PENMESEPICSPressCPickLocation;
+        }
+        else if (_integrationInbound.Press == PENMESEPICSPress::PressD)
+        {
+            select firstonly wmsLocation
+                where wmsLocation.wMSLocationId == _prodParameters.PENMESEPICSPressDPickLocation;
+        }
+
+        InventSiteId siteId = InventLocation::find(wmsLocation.InventLocationId).InventSiteId;
+
+        // The assumption is to find the inventory dimensions from item on-hand based on batch number and pick location
+        select firstonly InventDimId, ItemId from inventSum
+            where inventSum.InventLocationId == wmsLocation.inventLocationId
+            && inventSum.InventBatchId == _integrationInbound.BatchNum
+            && inventSum.InventSiteId == siteId
+            && inventSum.wmsLocationId == wmsLocation.wMSLocationId
+            && inventSum.AvailPhysical > 0; // N Developed by Deepika for Bug 51629 dated 05/09/2024
+
+        inventDimId = inventSum.InventDimId;
+
+        // CS Developed by Deepika for Task 45711 dated 07/06/2024
+        //// If inventory dimension is not found create a new one
+        //if (!inventDimId)
+        //{
+        //    inventDim.wMSLocationId     = wmsLocation.wMSLocationId;
+        //    inventDim.InventLocationId  = wmsLocation.inventLocationId;
+        //    inventDim.InventSiteId      = wmsLocation.inventSiteId();
+        //    inventDim.inventBatchId     = _integrationInbound.BatchNum;
+        //    inventDim.InventVersionId   = versionId;
+        //    inventDim                   = InventDim::findOrCreate(inventDim);
+
+        //    inventDimId = inventDim.InventDimId;
+        //}
+        // CE Developed by Deepika for Task 45711 dated 07/06/2024
+
+        // NS Developed by Deepika for Task 45711 dated 07/06/2024
+        if (!inventSum.ItemId)
+        {
+            throw error (strFmt("@PEN:ItemError", _integrationInbound.BatchNum, wmsLocation.wMSLocationId, _integrationInbound.EpicsID));
+        }
+        // NE Developed by Deepika for Task 45711 dated 07/06/2024
+
+        // create the journal lines
+        NumberSequenceCode voucherSeries = NumberSequenceTable::find(_prodJournalName.VoucherSeqRecId).NumberSequence;
+        NumberSeq numberSeq = NumberSeq::newGetVoucherFromCode(voucherSeries, NumberSeqScopeFactory::createDefaultScope(), true);
+        str nextNum = numberSeq.voucher();
+
+        // Converting the EPICS unit to D365 unit
+        select firstonly Symbol from unitOfMeasure
+            where unitOfMeasure.PENMESEPICSUnit == _integrationInbound.BOMUnitId;
+
+        // Get inventTransId
+        select firstonly InventTransId, DefaultDimension from prodBOM
+            where prodBOM.ProdId == _integrationInbound.ProdId
+            && prodBOM.ItemId == inventSum.ItemId; // N Developed by Deepika for Task 45711 dated 07/06/2024
+        
+        // NS Developed by Deepika for Bug 52577 dated 11/02/2025
+        ProdTable prodTable;
+        select firstonly DefaultDimension from prodTable
+            where prodTable.ProdId == _integrationInbound.ProdId;
+        // NE Developed by Deepika for Bug 52577 dated 11/02/2025
+
+        prodJournalBOM.initValue();
+        prodJournalBOM.JournalId            = _prodJournalTable.JournalId;
+        prodJournalBOM.ProdId               = _integrationInbound.ProdId;
+        prodJournalBOM.ItemId               = inventSum.ItemId; // N Developed by Deepika for Task 45711 dated 07/06/2024
+        prodJournalBOM.bomUnitId            = unitOfMeasure.Symbol;
+        prodJournalBOM.Voucher              = nextNum;
+        prodJournalBOM.bomConsump           = _integrationInbound.BOMConsump;
+        prodJournalBOM.InventConsump        = _integrationInbound.BOMConsump;
+        prodJournalBOM.LineNum              = #LineNum ;
+        prodJournalBOM.InventDimId          = inventDimId;
+        prodJournalBOM.InventTransId        = prodBOM.InventTransId;
+        prodJournalBOM.DefaultDimension     = prodBOM.DefaultDimension ? prodBOM.DefaultDimension : prodTable.DefaultDimension; // N Developed by Deepika for Bug 52577 dated 11/02/2025
+        prodJournalBOM.TransDate            = DateTimeUtil::getSystemDate(DateTimeUtil::getUserPreferredTimeZone());
+
+        if (!prodJournalBOM.validateWrite())
+        {
+            throw error(strFmt("@PEN:WriteValidation", tablePName(ProdJournalBOM)));
+        }
+        else
+        {
+            prodJournalBOM.insert();
+        }
+
+        // mark the voucher number as used
+        numberSeq.used();
+
+        // update number of lines for journal header
+        ProdJournalTable::initTotal(_prodJournalTable);
+        _prodJournalTable.update();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postPickListJournals</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Posts the picklist journal.
+    /// </summary>
+    /// <param name = "_prodJournalTable">prodJournalTable</param>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    private void postPickListJournals(ProdJournalTable _prodJournalTable, PENMESEPICSIntegrationInbound  _integrationInbound)
+    {
+        PENMESEPICSIntegrationInbound   inboundStaging;
+
+        //post the journal
+        ProdJournalCheckPostBOM prodJournalCheckPostBOM = ProdJournalCheckPostBOM::newPostJournal(_prodJournalTable.JournalId, true);
+        prodJournalCheckPostBOM.runOperation();
+
+        // updating table once the journal records are inserted and posted.
+        select forupdate firstonly inboundStaging
+            where inboundStaging.RecId == _integrationInbound.RecId;
+        inboundStaging.IsPosted = NoYes::Yes;
+        inboundStaging.update();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createRouteCardJournals</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates route card journals and post.
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    /// <returns>prodJourTable</returns>
+    public ProdJournalTable createRouteCardJournals(PENMESEPICSIntegrationInbound  _integrationInbound)
+    {
+        ProdParameters  prodParam = ProdParameters::find();
+
+        ProdJournalTable prodJourTable = this.createRouteCardJournalHeader(_integrationInbound, prodParam);
+
+        this.createRouteCardPressJournalLines(_integrationInbound, prodJourTable);
+
+        this.postRouteCardJournal(prodJourTable.JournalId, _integrationInbound);
+
+        return prodJourTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createRouteCardJournalHeader</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Create route card journal header.
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    /// <param name = "_prodParameters">prodParameters</param>
+    /// <returns>prodJournalTable</returns>
+    private ProdJournalTable createRouteCardJournalHeader(PENMESEPICSIntegrationInbound  _integrationInbound, ProdParameters _prodParameters)
+    {
+        ProdJournalTable    prodJournalTable;
+        NumberSeq           numSeq = NumberSeq::newGetNum(ProdParameters::numRefProdJournalId());
+
+        prodJournalTable.clear();
+        prodJournalTable.initValue();
+        prodJournalTable.JournalType        =   prodjournaltype::RouteCard;
+        prodJournalTable.ProdId             =   _integrationInbound.ProdId;
+        prodJournalTable.JournalNameId      =   _prodParameters.PENMESEPICSRoutecardJournal;
+        prodJournalTable.JournalId          =   numSeq.num();
+        prodJournalTable.Description        =   ProdJournalName::find(prodJournalTable.JournalNameId).Description;
+        prodJournalTable.VoucherSeqRecId    =   ProdJournalName::find(prodJournalTable.JournalNameId).VoucherSeqRecId;
+        prodJournalTable.VoucherDraw        =   journalVoucherDraw::Post;
+
+        if (!prodJournalTable.validateWrite())
+        {
+            throw error(strFmt("@PEN:WriteValidation", tablePName(ProdJournalTable)));
+        }
+        else
+        {
+            prodJournalTable.insert();
+        }
+
+        // mark the journal number as used
+        numSeq.used();
+
+        return prodJournalTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createRouteCardPressJournalLines</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates the route card journal lines based on Press.
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    /// <param name = "_prodJournalTable">prodJournalTable</param>
+    private void createRouteCardPressJournalLines(PENMESEPICSIntegrationInbound  _integrationInbound, ProdJournalTable    _prodJournalTable)
+    {
+        boolean         linesCreatedForPressC, linesCreatedForPressD;
+
+        switch (_integrationInbound.Press)
+        {
+            case PENMESEPICSPress::PressC:
+                linesCreatedForPressC = this.createRouteCardLinesForPressC(_prodJournalTable, _integrationInbound);
+                break;
+            case PENMESEPICSPress::PressD:
+                linesCreatedForPressD = this.createRouteCardLinesForPressD(_prodJournalTable, _integrationInbound);
+                break;
+        }
+
+        if (linesCreatedForPressC || linesCreatedForPressD) // N Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+        {
+            // update number of lines for journal header
+            ProdJournalTable::initTotal(_prodJournalTable);
+            _prodJournalTable.update();
+        }
+        else
+        {
+            throw Error ("@PEN:JourLinesNotCreated"); // N Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createRouteCardLinesForPressC</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates the route card journal lines for PressC
+    /// </summary>
+    /// <param name = "_prodJournalTable">prodJournalTable</param>
+    /// <param name = "_epicsIntegrationInbound">epicsIntegrationInbound</param>
+    /// <returns>true if journal lines are created otherwise false</returns>
+    private boolean createRouteCardLinesForPressC(ProdJournalTable _prodJournalTable, PENMESEPICSIntegrationInbound _epicsIntegrationInbound)
+    {
+        ProdRoute       prodRouteExtMachine, prodRouteExtLabour, prodRoutePackingMachine, prodRoutePackingLabour;
+        WrkCtrTable     wrkCtrTableExtMachine, wrkCtrTableExtLabor, wrkCtrTablePackingMachine, wrkCtrTablePackingLabor;
+        RouteOprId      routeOprIdExtMachine, routeOprIdExtLabour, routeOprIdPackingMachine, routeOprIdPackingLabour;
+        boolean         linesCreatedForPressC = false;
+        
+        ProdParameters prodParam = ProdParameters::find();
+ 
+        if (_epicsIntegrationInbound.ExtrusionMachineHours)
+        {
+            select firstonly prodRouteExtMachine
+                where prodRouteExtMachine.ProdId == _prodJournalTable.ProdId
+                && prodRouteExtMachine.WrkCtrIdCost == prodParam.PENMESEPICSPressCExtrMachine;
+ 
+            if (prodRouteExtMachine)
+            {
+                this.createRouteCardJournalLines(_prodJournalTable, prodRouteExtMachine, _epicsIntegrationInbound.ExtrusionMachineHours);
+                linesCreatedForPressC = true;
+            }
+            // NS Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+            else if (prodParam.PENMESEPICSPressCExtrMachine)
+            {
+                routeOprIdExtMachine = this.findOperationForExtrusion(prodParam);
+                if (routeOprIdExtMachine)
+                {
+                    wrkCtrTableExtMachine = WrkCtrTable::find(prodParam.PENMESEPICSPressCExtrMachine);
+                    this.createRouteCardJournalLinesFromResourceGroup(_prodJournalTable, wrkCtrTableExtMachine, _epicsIntegrationInbound.ExtrusionMachineHours, prodParam.PENExtrusionOprNum, routeOprIdExtMachine, prodParam.PENExtrusionRouteOprPriority);
+                    linesCreatedForPressC = true;
+                }
+                else
+                {
+                    throw error (strFmt("@PEN:ProdRouteRecNotFound", prodParam.PENExtrusionOprNum, prodParam.PENExtrusionRouteOprPriority));
+                }
+            }
+            // NE Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+        }
+
+        if (_epicsIntegrationInbound.ExtrusionLaborHours)
+        {
+            select firstonly prodRouteExtLabour
+                where prodRouteExtLabour.ProdId == _prodJournalTable.ProdId
+                && prodRouteExtLabour.WrkCtrIdCost == prodParam.PENMESEPICSPressCExtrLabor;
+ 
+            if (prodRouteExtLabour)
+            {
+                this.createRouteCardJournalLines(_prodJournalTable, prodRouteExtLabour, _epicsIntegrationInbound.ExtrusionLaborHours);
+                linesCreatedForPressC = true;
+            }
+            // NS Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+            else if (prodParam.PENMESEPICSPressCExtrLabor)
+            {
+                routeOprIdExtLabour = this.findOperationForExtrusion(prodParam);
+                if (routeOprIdExtLabour)
+                {
+                    wrkCtrTableExtLabor = WrkCtrTable::find(prodParam.PENMESEPICSPressCExtrLabor);
+                    this.createRouteCardJournalLinesFromResourceGroup(_prodJournalTable, wrkCtrTableExtLabor, _epicsIntegrationInbound.ExtrusionLaborHours, prodParam.PENExtrusionOprNum, routeOprIdExtLabour, prodParam.PENExtrusionRouteOprPriority);
+                    linesCreatedForPressC = true;
+                }
+                else
+                {
+                    throw error (strFmt("@PEN:ProdRouteRecNotFound", prodParam.PENExtrusionOprNum, prodParam.PENExtrusionRouteOprPriority));
+                }
+            }
+            // NE Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+        }
+
+        if (_epicsIntegrationInbound.PackMachineHours)
+        {
+            select firstonly prodRoutePackingMachine
+                where prodRoutePackingMachine.ProdId == _prodJournalTable.ProdId
+                && prodRoutePackingMachine.WrkCtrIdCost == prodParam.PENMESEPICSPressCPackMachine;
+
+            if (prodRoutePackingMachine)
+            {
+                this.createRouteCardJournalLines(_prodJournalTable, prodRoutePackingMachine, _epicsIntegrationInbound.PackMachineHours);
+                linesCreatedForPressC = true;
+            }
+            // NS Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+            else if (prodParam.PENMESEPICSPressCPackMachine)
+            {
+                routeOprIdPackingMachine = this.findOperationForPacking(prodParam);
+                if (routeOprIdPackingMachine)
+                {
+                    wrkCtrTablePackingMachine = WrkCtrTable::find(prodParam.PENMESEPICSPressCPackMachine);
+                    this.createRouteCardJournalLinesFromResourceGroup(_prodJournalTable, wrkCtrTablePackingMachine, _epicsIntegrationInbound.PackMachineHours, prodParam.PENPackOprNum, routeOprIdPackingMachine, prodParam.PENPackRouteOprPriority);
+                    linesCreatedForPressC = true;
+                }
+                else
+                {
+                    throw error (strFmt("@PEN:ProdRouteRecNotFound", prodParam.PENPackOprNum, prodParam.PENPackRouteOprPriority));
+                }
+            }
+            // NE Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+        }
+
+        if (_epicsIntegrationInbound.PackLaborHours)
+        {
+            select firstonly prodRoutePackingLabour
+                where prodRoutePackingLabour.ProdId == _prodJournalTable.ProdId
+                && prodRoutePackingLabour.WrkCtrIdCost == prodParam.PENMESEPICSPressCPackLabor;
+ 
+            if (prodRoutePackingLabour)
+            {
+                this.createRouteCardJournalLines(_prodJournalTable, prodRoutePackingLabour, _epicsIntegrationInbound.PackLaborHours);
+                linesCreatedForPressC = true;
+            }
+            // NS Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+            else if (prodParam.PENMESEPICSPressCPackLabor)
+            {
+                routeOprIdPackingLabour = this.findOperationForPacking(prodParam);
+                if (routeOprIdPackingLabour)
+                {
+                    wrkCtrTablePackingLabor = WrkCtrTable::find(prodParam.PENMESEPICSPressCPackLabor);
+                    this.createRouteCardJournalLinesFromResourceGroup(_prodJournalTable, wrkCtrTablePackingLabor, _epicsIntegrationInbound.PackLaborHours, prodParam.PENPackOprNum, routeOprIdPackingLabour, prodParam.PENPackRouteOprPriority);
+                    linesCreatedForPressC = true;
+                }
+                else
+                {
+                    throw error (strFmt("@PEN:ProdRouteRecNotFound", prodParam.PENPackOprNum, prodParam.PENPackRouteOprPriority));
+                }
+            }
+            // NE Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+        }
+
+        return linesCreatedForPressC;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createRouteCardLinesForPressD</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates the route card journal lines for PressD
+    /// </summary>
+    /// <param name = "_prodJournalTable">prodJournalTable</param>
+    /// <param name = "_epicsIntegrationInbound">epicsIntegrationInbound</param>
+    /// <returns>true if journal lines are created otherwise false</returns>
+    private boolean createRouteCardLinesForPressD(ProdJournalTable _prodJournalTable, PENMESEPICSIntegrationInbound _epicsIntegrationInbound)
+    {
+        ProdRoute       prodRouteExtMachine, prodRouteExtLabour, prodRoutePackingMachine, prodRoutePackingLabour;
+        WrkCtrTable     wrkCtrTableExtMachine, wrkCtrTableExtLabor, wrkCtrTablePackingMachine, wrkCtrTablePackingLabor;
+        RouteOprId      routeOprIdExtMachine, routeOprIdExtLabour, routeOprIdPackingMachine, routeOprIdPackingLabour;
+        boolean         linesCreatedForPressD = false;
+        
+        ProdParameters prodParam = ProdParameters::find();
+ 
+        if (_epicsIntegrationInbound.ExtrusionMachineHours)
+        {
+            select firstonly prodRouteExtMachine
+                where prodRouteExtMachine.ProdId == _prodJournalTable.ProdId
+                && prodRouteExtMachine.WrkCtrIdCost == prodParam.PENMESEPICSPressDExtrMachine;
+ 
+            if (prodRouteExtMachine)
+            {
+                this.createRouteCardJournalLines(_prodJournalTable, prodRouteExtMachine, _epicsIntegrationInbound.ExtrusionMachineHours);
+                linesCreatedForPressD = true;
+            }
+            // NS Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+            else if (prodParam.PENMESEPICSPressDExtrMachine)
+            {
+                routeOprIdExtMachine = this.findOperationForExtrusion(prodParam);
+                if (routeOprIdExtMachine)
+                {
+                    wrkCtrTableExtMachine = WrkCtrTable::find(prodParam.PENMESEPICSPressDExtrMachine);
+                    this.createRouteCardJournalLinesFromResourceGroup(_prodJournalTable, wrkCtrTableExtMachine, _epicsIntegrationInbound.ExtrusionMachineHours, prodParam.PENExtrusionOprNum, routeOprIdExtMachine, prodParam.PENExtrusionRouteOprPriority);
+                    linesCreatedForPressD = true;
+                }
+                else
+                {
+                    throw error (strFmt("@PEN:ProdRouteRecNotFound", prodParam.PENExtrusionOprNum, prodParam.PENExtrusionRouteOprPriority));
+                }
+            }
+            // NE Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+        }
+
+        if (_epicsIntegrationInbound.ExtrusionLaborHours)
+        {
+            select firstonly prodRouteExtLabour
+                where prodRouteExtLabour.ProdId == _prodJournalTable.ProdId
+                && prodRouteExtLabour.WrkCtrIdCost == prodParam.PENMESEPICSPressDExtrLabor;
+ 
+            if (prodRouteExtLabour)
+            {
+                this.createRouteCardJournalLines(_prodJournalTable, prodRouteExtLabour, _epicsIntegrationInbound.ExtrusionLaborHours);
+                linesCreatedForPressD = true;
+            }
+            // NS Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+            else if (prodParam.PENMESEPICSPressDExtrLabor)
+            {
+                routeOprIdExtLabour = this.findOperationForExtrusion(prodParam);
+                if (routeOprIdExtLabour)
+                {
+                    wrkCtrTableExtLabor = WrkCtrTable::find(prodParam.PENMESEPICSPressDExtrLabor);
+                    this.createRouteCardJournalLinesFromResourceGroup(_prodJournalTable, wrkCtrTableExtLabor, _epicsIntegrationInbound.ExtrusionLaborHours, prodParam.PENExtrusionOprNum, routeOprIdExtLabour, prodParam.PENExtrusionRouteOprPriority);
+                    linesCreatedForPressD = true;
+                }
+                else
+                {
+                    throw error (strFmt("@PEN:ProdRouteRecNotFound", prodParam.PENExtrusionOprNum, prodParam.PENExtrusionRouteOprPriority));
+                }
+            }
+            // NE Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+        }
+
+        if (_epicsIntegrationInbound.PackMachineHours)
+        {
+            select firstonly prodRoutePackingMachine
+                where prodRoutePackingMachine.ProdId == _prodJournalTable.ProdId
+                && prodRoutePackingMachine.WrkCtrIdCost == prodParam.PENMESEPICSPressDPackMachine;
+ 
+            if (prodRoutePackingMachine)
+            {
+                this.createRouteCardJournalLines(_prodJournalTable, prodRoutePackingMachine, _epicsIntegrationInbound.PackMachineHours);
+                linesCreatedForPressD = true;
+            }
+            // NS Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+            else if (prodParam.PENMESEPICSPressDPackMachine)
+            {
+                routeOprIdPackingMachine = this.findOperationForPacking(prodParam);
+                if (routeOprIdPackingMachine)
+                {
+                    wrkCtrTablePackingMachine = WrkCtrTable::find(prodParam.PENMESEPICSPressDPackMachine);
+                    this.createRouteCardJournalLinesFromResourceGroup(_prodJournalTable, wrkCtrTablePackingMachine, _epicsIntegrationInbound.PackMachineHours, prodParam.PENPackOprNum, routeOprIdPackingMachine, prodParam.PENPackRouteOprPriority);
+                    linesCreatedForPressD = true;
+                }
+                else
+                {
+                    throw error (strFmt("@PEN:ProdRouteRecNotFound", prodParam.PENPackOprNum, prodParam.PENPackRouteOprPriority));
+                }
+            }
+            // NE Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+        }
+
+        if (_epicsIntegrationInbound.PackLaborHours)
+        {
+            select firstonly prodRoutePackingLabour
+                where prodRoutePackingLabour.ProdId == _prodJournalTable.ProdId
+                && prodRoutePackingLabour.WrkCtrIdCost == prodParam.PENMESEPICSPressDPackLabor;
+ 
+            if (prodRoutePackingLabour)
+            {
+                this.createRouteCardJournalLines(_prodJournalTable, prodRoutePackingLabour, _epicsIntegrationInbound.PackLaborHours);
+                linesCreatedForPressD = true;
+            }
+            // NS Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+            else if (prodParam.PENMESEPICSPressDPackLabor)
+            {
+                routeOprIdPackingLabour = this.findOperationForPacking(prodParam);
+                if (routeOprIdPackingLabour)
+                {
+                    wrkCtrTablePackingLabor = WrkCtrTable::find(prodParam.PENMESEPICSPressDPackLabor);
+                    this.createRouteCardJournalLinesFromResourceGroup(_prodJournalTable, wrkCtrTablePackingLabor, _epicsIntegrationInbound.PackLaborHours, prodParam.PENPackOprNum, routeOprIdPackingLabour, prodParam.PENPackRouteOprPriority);
+                    linesCreatedForPressD = true;
+                }
+                else
+                {
+                    throw error (strFmt("@PEN:ProdRouteError", prodParam.PENPackOprNum, prodParam.PENPackRouteOprPriority));
+                }
+            }
+            // NE Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+        }
+
+        return linesCreatedForPressD;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>findOperationForPacking</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds route operation id for packing
+    /// </summary>
+    /// <param name = "_prodParam">ProdParameters</param>
+    /// <returns>Route operation id for packing</returns>
+    /// <remarks>
+    /// N Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+    /// </remarks>
+    private RouteOprId findOperationForPacking(ProdParameters _prodParam)
+    {
+        ProdRoute prodRoute;
+        select firstonly OprId from prodRoute
+            where prodRoute.OprPriority == _prodParam.PENPackRouteOprPriority
+            && prodRoute.OprNum == _prodParam.PENPackOprNum;
+
+        return prodRoute.OprId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>findOperationForExtrusion</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds route operation id for extrusion
+    /// </summary>
+    /// <param name = "_prodParam">ProdParameters</param>
+    /// <returns>Route operation id for extrusion</returns>
+    /// <remarks>
+    /// N Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+    /// </remarks>
+    private RouteOprId findOperationForExtrusion(ProdParameters _prodParam)
+    {
+        ProdRoute prodRoute;
+        select firstonly OprId from prodRoute
+            where prodRoute.OprPriority == _prodParam.PENExtrusionRouteOprPriority
+            && prodRoute.OprNum == _prodParam.PENExtrusionOprNum;
+
+        return prodRoute.OprId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createRouteCardJournalLinesFromResourceGroup</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates route card journal lines from resource group
+    /// </summary>
+    /// <param name = "_prodJournalTable">ProdJournalTable</param>
+    /// <param name = "_wrkCtrTable">WrkCtrTable</param>
+    /// <param name = "_hours">Hours</param>
+    /// <param name = "_oprNum">OprNum</param>
+    /// <param name = "_oprId">OprId</param>
+    /// <param name = "_oprPriority">OprPriority</param>
+    /// <remarks>
+    /// N Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+    /// </remarks>
+    private void createRouteCardJournalLinesFromResourceGroup(ProdJournalTable _prodJournalTable, WrkCtrTable _wrkCtrTable, ProdReportedHours _hours, OprNum _oprNum, RouteOprId _oprId, RouteOprPriority _oprPriority)
+    {
+        ProdJournalRoute    prodJournalRoute;
+
+        //Route card entry
+        prodJournalRoute.clear();
+        prodJournalRoute.JournalId          = _prodJournalTable.journalId;
+        prodJournalRoute.ProdId             = _prodJournalTable.ProdId;
+        prodJournalRoute.initValue();
+        prodJournalRoute.OprNum             = _oprNum;
+        prodJournalRoute.OprId              = _oprId;
+        prodJournalRoute.OprPriority        = _oprPriority;
+        prodJournalRoute.JobType            = RouteJobType::Process;
+        prodJournalRoute.CategoryHoursId    = _wrkCtrTable.SetUpCategoryId;
+        prodJournalRoute.CategoryQtyId      = _wrkCtrTable.ProcessCategoryId;
+        prodJournalRoute.DefaultDimension   = _wrkCtrTable.DefaultDimension;
+        prodJournalRoute.WrkCtrId           = _wrkCtrTable.WrkCtrId;
+        prodJournalRoute.Hours              = _hours;
+        // NS Developed by Deepika for Bug 50496: Route card not posting to voucher as rate isntn t populated on route card lines dated 12/08/2024
+        prodJournalRoute.HourPrice          = RouteCostCategory::find(_wrkCtrTable.SetUpCategoryId).CostPrice;
+        // NE Developed by Deepika for Bug 50496: Route card not posting to voucher as rate isntn t populated on route card lines dated 12/08/2024
+
+        if (!prodJournalRoute.validateWrite())
+        {
+            throw error(strFmt("@PEN:WriteValidation", tablePName(ProdJournalRoute)));
+        }
+        else
+        {
+            prodJournalRoute.insert();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createRouteCardJournalLines</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates route card journal lines
+    /// </summary>
+    /// <param name = "_prodJournalTable">prodJournalTable</param>
+    /// <param name = "_prodRoute">prodRoute</param>
+    /// <param name = "_hours">hours</param>
+    private void createRouteCardJournalLines(ProdJournalTable _prodJournalTable, ProdRoute _prodRoute, ProdReportedHours _hours)
+    {
+        ProdJournalRoute    prodJournalRoute;
+
+        //Route card entry
+        prodJournalRoute.clear();
+        prodJournalRoute.JournalId          = _prodJournalTable.journalId;
+        prodJournalRoute.ProdId             = _prodJournalTable.ProdId;
+        prodJournalRoute.initValue();
+        prodJournalRoute.OprNum             = _prodRoute.OprNum;
+        prodJournalRoute.OprId              = _prodRoute.OprId;
+        prodJournalRoute.OprPriority        = _prodRoute.OprPriority;
+        prodJournalRoute.JobType            = RouteJobType::Process;
+        prodJournalRoute.CategoryHoursId    = _prodRoute.SetUpCategoryId;
+        prodJournalRoute.CategoryQtyId      = _prodRoute.ProcessCategoryId;
+        prodJournalRoute.DefaultDimension   = _prodRoute.DefaultDimension;
+        prodJournalRoute.WrkCtrId           = _prodRoute.WrkCtrIdCost;
+        prodJournalRoute.Hours              = _hours;
+        // NS Developed by Deepika for Bug 50496: Route card not posting to voucher as rate isntn t populated on route card lines dated 12/08/2024
+        prodJournalRoute.HourPrice          = RouteCostCategory::find(_prodRoute.SetUpCategoryId).CostPrice;
+        // NE Developed by Deepika for Bug 50496: Route card not posting to voucher as rate isntn t populated on route card lines dated 12/08/2024
+
+        if (!prodJournalRoute.validateWrite())
+        {
+            throw error(strFmt("@PEN:WriteValidation", tablePName(ProdJournalRoute)));
+        }
+        else
+        {
+            prodJournalRoute.insert();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postRouteCardJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Posts the route card journals
+    /// </summary>
+    /// <param name = "_journalId">journalId</param>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    private void postRouteCardJournal(ProdJournalId _journalId, PENMESEPICSIntegrationInbound _integrationInbound)
+    {
+        PENMESEPICSIntegrationInbound   inboundStaging;
+        ProdJournalCheckPostRoute       prodJournalCheckPostRoute;
+
+        ProdJournalCheckPostRoute = ProdJournalCheckPostRoute::newPostJournal(_journalId,true);
+        ProdJournalCheckPostRoute.runOperation();
+
+        // updating table once the journal records are inserted and posted.
+        select forupdate firstonly inboundStaging
+            where inboundStaging.RecId == _integrationInbound.RecId;
+        inboundStaging.IsPosted = NoYes::Yes;
+        inboundStaging.update();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createEndRAFJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates End RAF journals and post.
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    /// <returns>ProdJournalTable</returns>
+    public ProdJournalTable createEndRAFJournal(PENMESEPICSIntegrationInbound  _integrationInbound)
+    {
+        ProdParameters      prodParameters = ProdParameters::find();
+        ProdJournalName     prodJournalName = ProdJournalName::find(prodParameters.PENMESEPICSRAFJournal);
+        ProdTable           prodTable;
+        ProdJournalTable    prodJournalTable;
+
+        select firstonly ItemId, InventTransId from prodTable
+            where prodTable.ProdId == _integrationInbound.ProdId;
+
+        // NS Developed by Deepika for Task 45711 dated 07/06/2024
+        if (!_integrationInbound.BatchNum && !_integrationInbound.EndRAF)
+        {
+            throw error ("@PEN:NothingToProcess");
+        }
+        // NE Developed by Deepika for Task 45711 dated 07/06/2024
+
+        if (_integrationInbound.EndRAF) // N Developed by Deepika for Task 45711 dated 07/06/2024
+        {
+            // Creates End RAF journal header
+            prodJournalTable = this.createRAFJournalHeader(_integrationInbound, prodJournalName);
+
+            // Create End RAF journal lines
+            this.createEndRAFJournalLine(_integrationInbound, prodJournalTable, prodJournalName, prodTable.InventTransId);
+        
+            // Posts the end RAF journal
+            this.postRAFJournal(prodJournalTable.JournalId, _integrationInbound);
+        }
+
+        return prodJournalTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>resetBatchDisposition</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Resets the batch disposition from On-hold to available.
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    /// <returns>true if the batch is moved from on hold to available</returns>
+    /// <remarks>N Developed by Deepika for Task 45711 dated 11/06/2024</remarks>
+    public boolean resetBatchDisposition(PENMESEPICSIntegrationInbound  _integrationInbound)
+    {
+        ProdParameters  prodParameters = ProdParameters::find();
+        ProdTable       prodTable;
+        boolean         batchReset = false;
+        
+        select firstonly ItemId from prodTable
+            where prodTable.ProdId == _integrationInbound.ProdId;
+
+        // NS Developed by Deepika for Bug 46025: RAF end is failing in integration when end flag is checked
+        InventBatch batch;
+        select firstonly batch
+            where batch.inventBatchId == _integrationInbound.BatchNum;
+
+        if (!batch)
+        {
+            throw error(strFmt("@PEN:BatcNumError", _integrationInbound.BatchNum, _integrationInbound.EpicsID));
+        }
+        // NE Developed by Deepika for Bug 46025: RAF end is failing in integration when end flag is checked
+
+        // NS Developed by Deepika for Bug 51629 dated 05/09/2024
+        //InventBatch inventBatch;
+        //select firstonly PdsDispositionCode from inventBatch
+        //    where inventBatch.ItemId        == prodTable.ItemId
+        //    && inventBatch.InventBatchId    == _integrationInbound.BatchNum;
+        // NE Developed by Deepika for Bug 51629 dated 05/09/2024
+
+        // NS Developed by Deepika for Enhancement 51985: EPICS disposition needs to flow from Extrusion to PEP dated 18/11/2024
+        InventBatch inventBatch = InventBatch::find(_integrationInbound.BatchNum, prodTable.ItemId, true);
+        if (_integrationInbound.MESEPICSDispositionCode)
+        {
+            inventBatch.PENMESEPICSDispositionCode = _integrationInbound.MESEPICSDispositionCode;
+            inventBatch.update();
+        }
+        // NE Developed by Deepika for Enhancement 51985: EPICS disposition needs to flow from Extrusion to PEP dated 18/11/2024
+
+        if (inventBatch.PdsDispositionCode != prodParameters.PENMESEPICSAvailBatchDisposition)
+        {
+            PdsResetDispositionStatus::setBatchDispositionCode(prodTable.ItemId, _integrationInbound.BatchNum, prodParameters.PENMESEPICSAvailBatchDisposition);
+            batchReset = true;
+        }
+        else if (inventBatch.PdsDispositionCode == prodParameters.PENMESEPICSAvailBatchDisposition)
+        {
+            batchReset = false;
+        }
+        
+        return batchReset;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createEndRAFJournalLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates End RAF journal line.
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    /// <param name = "_prodJournalTable">prodJournalTable</param>
+    /// <param name = "_prodJournalName">prodJournalName</param>
+    /// <param name = "_inventTransId">inventTransId</param>
+    private void createEndRAFJournalLine(PENMESEPICSIntegrationInbound  _integrationInbound,
+                                         ProdJournalTable               _prodJournalTable,
+                                         ProdJournalName                _prodJournalName,
+                                         InventTransId                  _inventTransId)
+    {
+        ProdJournalProd prodJournalProd;
+
+        // Create RAF journal lines
+        NumberSequenceCode  voucherSeries   = NumberSequenceTable::find(_prodJournalName.VoucherSeqRecId).NumberSequence;
+        NumberSeq           numberSeq       = NumberSeq::newGetVoucherFromCode(voucherSeries, NumberSeqScopeFactory::createDefaultScope(), true);
+        str                 nextNum         = numberSeq.voucher();
+
+        prodJournalProd.initFromProdJournalTable(_prodJournalTable);
+        prodJournalProd.initValue();
+        prodJournalProd.Voucher             = nextNum;
+        prodJournalProd.PmfAcceptError      = NoYes::Yes;
+        prodJournalProd.ProdFinished        = _integrationInbound.EndRAF;
+        prodJournalProd.PmfProductType      = PmfProductType::Formula;
+        prodJournalProd.LineNum             = #LineNum;
+        prodJournalProd.InventTransId       = _inventTransId;
+        prodJournalProd.TransDate           = DateTimeUtil::getSystemDate(DateTimeUtil::getUserPreferredTimeZone());
+
+        if (!prodJournalProd.validateWrite())
+        {
+            throw error(strFmt("@PEN:WriteValidation", tablePName(ProdJournalProd)));
+        }
+        else
+        {
+            prodJournalProd.insert();
+        }
+
+        // mark the voucher number as used
+        numberSeq.used();
+
+        // update number of lines for journal header
+        ProdJournalTable::initTotal(_prodJournalTable);
+        _prodJournalTable.update();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>checkIfPickListRouteCardRAFJournalsArePosted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks if there are any pending picklist, route card and RAF journals to be posted for the production order
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    /// <returns>The no of records not being posted for picklist, route card and RAF journals</returns>
+    public container checkIfPickListRouteCardRAFJournalsArePosted(PENMESEPICSIntegrationInbound _integrationInbound)
+    {
+        PENMESEPICSIntegrationInbound   pickListInboundStaging;
+        PENMESEPICSIntegrationInbound   routeCardInboundStaging;
+        PENMESEPICSIntegrationInbound   rafInboundStaging;
+
+        select count(RecId) from pickListInboundStaging
+            where pickListInboundStaging.ProdId == _integrationInbound.ProdId
+            && pickListInboundStaging.ProdOrderOperation == PENProdOrderOperation::PickList
+            && pickListInboundStaging.SysMessageState == SysMessageState::Queued;
+
+        select count(RecId) from routeCardInboundStaging
+            where routeCardInboundStaging.ProdId == _integrationInbound.ProdId
+            && routeCardInboundStaging.ProdOrderOperation == PENProdOrderOperation::RouteCard
+            && routeCardInboundStaging.SysMessageState == SysMessageState::Queued;
+
+        select count(RecId) from rafInboundStaging
+            where rafInboundStaging.ProdId == _integrationInbound.ProdId
+            && rafInboundStaging.ProdOrderOperation == PENProdOrderOperation::RAF
+            && rafInboundStaging.SysMessageState == SysMessageState::Queued;
+
+        return [pickListInboundStaging.RecId, routeCardInboundStaging.RecId, rafInboundStaging.RecId];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validateMESEPICSProdParameters</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validates the MES EPICS prodution parameters
+    /// </summary>
+    /// <returns>error message</returns>
+    private str validateMESEPICSProdParameters()
+    {
+        ProdParameters  prodParameters = ProdParameters::find();
+        str             integrationMessage = null;
+
+        if (!prodParameters.PENMESEPICSUser)
+        {
+            integrationMessage = integrationMessage + "@PEN:UserValueNotSet" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSCustomer)
+        {
+            integrationMessage = integrationMessage + "@PEN:CustValueNotSet" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSTypeCode)
+        {
+            integrationMessage = integrationMessage + "@PEN:TypeCodeNotSet" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSPicklistJournal)
+        {
+            integrationMessage = integrationMessage + "@PEN:PickListJourNotSet" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSRoutecardJournal)
+        {
+            integrationMessage = integrationMessage + "@PEN:RouteCardJourNotSet" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSRAFJournal)
+        {
+            integrationMessage = integrationMessage + "@PEN:RAFJourNotSet" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSOnholdBatchDisposition)
+        {
+            integrationMessage = integrationMessage + "@PEN:OnHoldDispNotSet" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSAvailBatchDisposition)
+        {
+            integrationMessage = integrationMessage + "@PEN:AvailDispNotSet" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSPressCExtrLabor)
+        {
+            integrationMessage = integrationMessage + "@PEN:PressCExtLaborError" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSPressCExtrMachine)
+        {
+            integrationMessage = integrationMessage + "@PEN:PressCExtMachError" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSPressCPackLabor)
+        {
+            integrationMessage = integrationMessage + "@PEN:PressCPackLaborError" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSPressCPackLocation)
+        {
+            integrationMessage = integrationMessage + "@PEN:PressCPackLocError" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSPressCPackMachine)
+        {
+            integrationMessage = integrationMessage + "@PEN:PressCPackMacError" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSPressCPickLocation)
+        {
+            integrationMessage = integrationMessage + "@PEN:PressCPickLocError" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSPressDExtrLabor)
+        {
+            integrationMessage = integrationMessage + "@PEN:PressDExtLaborError" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSPressDExtrMachine)
+        {
+            integrationMessage = integrationMessage + "@PEN:PressDExtMacError" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSPressDPackLabor)
+        {
+            integrationMessage = integrationMessage + "@PEN:PressDPackLaborError" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSPressDPackLocation)
+        {
+            integrationMessage = integrationMessage + "@PEN:PressDPackLocError" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSPressDPackMachine)
+        {
+            integrationMessage = integrationMessage + "@PEN:PressDPackMacError" + #newLine;
+        }
+        if (!prodParameters.PENMESEPICSPressDPickLocation)
+        {
+            integrationMessage = integrationMessage + "@PEN:PressDPickLocError" + #newLine;
+        }
+        // NS Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+        if (!prodParameters.PENExtrusionOprNum)
+        {
+            integrationMessage = integrationMessage + "@PEN:ExtOperNotSet" + #newLine;
+        }
+        if (!prodParameters.PENPackOprNum)
+        {
+            integrationMessage = integrationMessage + "@PEN:PackOperNotSet" + #newLine;
+        }
+        // NE Developed by Deepika for Bug 50035: Route card lines not created if press on MO is different dated 06/08/2024
+
+        return integrationMessage;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validateStagingRecords</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validates the staging table records
+    /// </summary>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    /// <returns>true if the records are valid otherwise false</returns>
+    public boolean validateStagingRecords(PENMESEPICSIntegrationInbound _integrationInbound)
+    {
+        boolean                         validateRecords;
+        PENMESEPICSIntegrationInbound   integrationInbound;
+        UnitOfMeasure                   unitOfMeasure;
+
+        select firstonly integrationInbound
+            where integrationInbound.RecId == _integrationInbound.RecId;
+
+        str integrationMessage = this.validateMESEPICSProdParameters();
+
+        // CS Developed by Deepika for Task 45711 dated 07/06/2024
+        //// Breaking the part number into item number and invent version id
+        //str itemVersionId = integrationInbound.ItemId;
+
+        //int range = strScan(itemVersionId, #Underscore, #Position, strLen(itemVersionId));
+
+        //str itemId = subStr(itemVersionId, #Position, range - #Position);
+
+        //select firstonly unitOfMeasure
+        //    where unitOfMeasure.PENMESEPICSUnit == integrationInbound.BOMUnitId;
+        // CE Developed by Deepika for Task 45711 dated 07/06/2024
+
+        if (integrationInbound.ProdOrderOperation != PENProdOrderOperation::StartPO && integrationInbound.ProdOrderOperation != PENProdOrderOperation::UpdateRAF)
+        {
+            if (!integrationInbound.Press)
+            {
+                integrationMessage = integrationMessage + strFmt("@PEN:PressTypeError", integrationInbound.EpicsID) + #newLine;
+            }
+        }
+
+        if (integrationInbound.ProdOrderOperation == PENProdOrderOperation::PickList)
+        {
+            if (integrationInbound.BOMUnitId)
+            {
+                select firstonly unitOfMeasure
+                    where unitOfMeasure.PENMESEPICSUnit == integrationInbound.BOMUnitId;
+
+                if (!unitOfMeasure)
+                {
+                    integrationMessage = integrationMessage + strFmt("@PEN:MESEpicsUnitError", integrationInbound.BOMUnitId, integrationInbound.EpicsID) + #newLine;
+                }
+            }
+
+            // CS Developed by Deepika for Task 45711 dated 07/06/2024
+            //if (!InventTable::find(itemId))
+            //{
+            //    integrationMessage = integrationMessage + strFmt("@PEN:ItemError", itemId, integrationInbound.EpicsID) + #newLine;
+            //}
+            // CE Developed by Deepika for Task 45711 dated 07/06/2024
+
+            if (!integrationInbound.BOMConsump)
+            {
+                integrationMessage = integrationMessage + strFmt("@PEN:ConsumQtyError", integrationInbound.EpicsID) + #newLine;
+            }
+
+            if (!integrationInbound.BOMUnitId)
+            {
+                integrationMessage = integrationMessage + strFmt("@PEN:UnitIdError", integrationInbound.EpicsID) + #newLine;
+            }
+
+            if (integrationInbound.BatchNum)
+            {
+                InventBatch batch;
+                select firstonly batch
+                    where batch.inventBatchId == integrationInbound.BatchNum;
+
+                if (!batch)
+                {
+                    integrationMessage = integrationMessage + strFmt("@PEN:BatcNumError", integrationInbound.BatchNum, integrationInbound.EpicsID) + #newLine;
+                }
+            }
+            else
+            {
+                integrationMessage = integrationMessage + strFmt("@PEN:BatchNumNotSpecified", integrationInbound.EpicsID) + #newLine;
+            }
+        }
+
+        if (integrationInbound.ProdOrderOperation == PENProdOrderOperation::RouteCard)
+        {
+            if (!integrationInbound.ExtrusionMachineHours && !integrationInbound.ExtrusionLaborHours && !integrationInbound.PackMachineHours && !integrationInbound.PackLaborHours)
+            {
+                integrationMessage = integrationMessage + strFmt("@PEN:ExtPackHourError", integrationInbound.EpicsID) + #newLine;
+            }
+        }
+
+        if (integrationMessage)
+        {
+            validateRecords = false;
+            this.updateErrorMsg(integrationMessage, integrationInbound);
+        }
+        else
+        {
+            validateRecords = true;
+
+            // Mark the checkbox readyToProcess to Yes for MO start and MO RAF
+            if (integrationInbound.ProdOrderOperation == PENProdOrderOperation::StartPO || integrationInbound.ProdOrderOperation == PENProdOrderOperation::RAF)
+            {
+                ttsbegin;
+                integrationInbound.selectForUpdate(true);
+                integrationInbound.ReadyToProcess = NoYes::Yes;
+                integrationInbound.update();
+                ttscommit;
+            }
+        }
+
+        return validateRecords;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateErrorMsg</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Update the error message for the failed records
+    /// </summary>
+    /// <param name = "_message"> message string </param>
+    /// <param name = "_integrationInbound"> PENMESEPICSIntegrationInbound </param>
+    public void updateErrorMsg(str _message, PENMESEPICSIntegrationInbound	_integrationInbound)
+    {
+        PENMESEPICSIntegrationInbound	integrationInboundUpd, moIntegrationInbound;
+
+        integrationInboundUpd = _integrationInbound;
+        
+        ttsbegin;
+        select firstonly forupdate moIntegrationInbound
+            where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+            && moIntegrationInbound.ProdOrderOperation == integrationInboundUpd.ProdOrderOperation
+            && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+        if (moIntegrationInbound)
+        {
+            moIntegrationInbound.InfologMessage = _message;
+            moIntegrationInbound.SysMessageState = SysMessageState::Failed;
+            moIntegrationInbound.update();
+        }
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

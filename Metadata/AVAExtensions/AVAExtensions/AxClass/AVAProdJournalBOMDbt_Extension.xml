@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAProdJournalBOMDbt_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class ProdJournalBOM
+/// </summary>
+[ExtensionOf(tableStr(ProdJournalBOM))]
+final class AVAProdJournalBOMDbt_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>insertJournalCreate</Name>
+				<Source><![CDATA[
+    public void insertJournalCreate( 
+        ProdJournalTransData    _prodJournalTransData,
+        ProdBOM                 _prodBOM,
+        boolean                 _endJob,
+        InventDimId             _inventDimId) 
+    {
+        if (_prodBOM && _inventDimId == '' && _prodBOM.AVAIsScrapItem == NoYes::Yes)
+        {
+            _inventDimId = this.InventDimId;
+        }
+
+        next insertJournalCreate(_prodJournalTransData, _prodBOM, _endJob, _inventDimId);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initFromProdBOM</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initialize from Prod BOM 
+    /// </summary>
+    /// <param name = "_prodBOM">_prodBOM</param>
+    public void initFromProdBOM(ProdBOM _prodBOM)  
+    {
+        ProdRoute                   prodRoute;
+        WrkCtrTable                 wrkCtrTable;
+        WrkCtrResourceGroup         resourceGroup;
+        WrkCtrResourceGroupResource resourceGroupResource;
+        WMSLocationIdInput          scrapInputLocation;
+        InventDim                   inventDim;
+        
+        next initFromProdBOM(_prodBOM);
+
+        if (_prodBOM.AVAIsScrapItem == NoYes::Yes)
+        {
+            prodRoute = _prodBOM.prodRoute();
+
+            if (prodRoute)
+            {
+                wrkCtrTable = prodRoute.getResource();
+
+                if (wrkCtrTable && wrkCtrTable.WrkCtrType == WrkCtrType::Group)
+                {
+                    select firstonly  resourceGroup
+                        where resourceGroup.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                    if (resourceGroup)
+                    {
+                        scrapInputLocation = resourceGroup.AVAScrapInputWMSLocationId;
+                    }
+                }
+                else
+                {
+                    select firstonly  resourceGroupResource
+                        where resourceGroupResource.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                    if (resourceGroupResource)
+                    {
+                        scrapInputLocation = resourceGroupResource.AVAScrapInputWMSLocationId;
+                    }
+                }
+
+                if (scrapInputLocation && this.InventDimId)
+                {
+                    inventDim = this.inventDim();
+
+                    inventDim.wMSLocationId = scrapInputLocation;
+                    inventDim = InventDim::findOrCreate(inventDim);
+
+                    this.setInventDimId(inventDim.inventDimId);
+                }
+
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

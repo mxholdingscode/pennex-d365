@@ -1,0 +1,328 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENVendPostPaymJournalDP</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>PENVendPostPaymJournalDP</c> class is a report data provider class for SSRS reporting.
+/// 44989 - Vendor posted payment journal
+/// </summary>
+[SRSReportQueryAttribute(querystr(VendPostPaymJournal))]
+class PENVendPostPaymJournalDP extends SrsReportDataProviderPreProcessTempDB
+{
+    private VendTrans tmpVendTrans;
+    private VendSettlement vendSettlement;
+    private LedgerJournalId lastJournalNum;
+    private AccountNum lastAccountNum;
+    private Amount sumPaymSettleAmountCur;
+    private LedgerJournalTable ledgerJournalTable;
+    private LedgerJournalTrans ledgerJournalTrans;
+    private PENVendPostPaymJournalTmp penVendPostPaymJournalTmp;
+    private RecId recId;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getVendPostPaymJournalTmp</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Fetches the data from the <c>PENVendPostPaymJournalTmp</c> table.
+    /// This was modified as per the requirement of enhancement 44989 - Vendor posted paymnet journal report
+    /// </summary>
+    /// <returns>
+    /// A populated instance of the <c>PENVendPostPaymJournalTmp</c> table.
+    /// </returns>
+    [SRSReportDataSetAttribute(tablestr(PENVendPostPaymJournalTmp))]
+    public PENVendPostPaymJournalTmp getVendPostPaymJournalTmp()
+    {
+        select penVendPostPaymJournalTmp
+            order by penVendPostPaymJournalTmp.JournalNum, 
+                     penVendPostPaymJournalTmp.PENPaymMode, 
+                     penVendPostPaymJournalTmp.MainAccountId;
+
+        return penVendPostPaymJournalTmp;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>insert</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Inserts data into the <c>PENVendPostPaymJournalTmp</c> table that is based on the input string.
+    /// </summary>
+    /// <param name="_detailsPrinted">
+    /// A value that specifies the period from which the data is coming.
+    /// </param>
+    private void insert(NoYes _detailsPrinted)
+    {
+        // write the relevant field data to the temporary data store
+        penVendPostPaymJournalTmp.DetailsPrinted = _detailsPrinted;
+        penVendPostPaymJournalTmp.JournalNum = ledgerJournalTable.JournalNum;
+        penVendPostPaymJournalTmp.Name = ledgerJournalTable.Name;
+        penVendPostPaymJournalTmp.LedgerDimension = ledgerJournalTrans.parmLedgerDimension();
+        penVendPostPaymJournalTmp.MainAccountId = ledgerJournalTrans.parmAccount();
+        penVendPostPaymJournalTmp.AccountName = ledgerJournalTrans.accountName();
+        penVendPostPaymJournalTmp.Txt = ledgerJournalTrans.Txt;
+        penVendPostPaymJournalTmp.LedgerJournalTransDate = ledgerJournalTrans.TransDate;
+        penVendPostPaymJournalTmp.Voucher = ledgerJournalTrans.Voucher;
+        penVendPostPaymJournalTmp.BankChequeNum = ledgerJournalTrans.BankChequeNum;
+        penVendPostPaymJournalTmp.AmountCurDebit = ledgerJournalTrans.AmountCurDebit;
+        penVendPostPaymJournalTmp.AmountCurCredit = ledgerJournalTrans.AmountCurCredit;
+        penVendPostPaymJournalTmp.CurrencyCode = ledgerJournalTrans.CurrencyCode;
+        penVendPostPaymJournalTmp.PENPaymMode = ledgerJournalTrans.PaymMode;
+
+        if (_detailsPrinted == NoYes::No)
+        {
+            penVendPostPaymJournalTmp.insert();
+            penVendPostPaymJournalTmp.clear();
+            return;
+        }
+
+        penVendPostPaymJournalTmp.InvoiceId = tmpVendTrans.Invoice;
+        penVendPostPaymJournalTmp.TransDate = tmpVendTrans.TransDate;
+        penVendPostPaymJournalTmp.VendCurrencyCode = tmpVendTrans.CurrencyCode;
+        penVendPostPaymJournalTmp.AmountCur = tmpVendTrans.AmountCur;
+        penVendPostPaymJournalTmp.SettleAmountCur = this.settleAmountCur();
+        penVendPostPaymJournalTmp.UtilizedCashDisc = -vendSettlement.UtilizedCashDisc;
+        penVendPostPaymJournalTmp.WriteoffAmount = vendSettlement.PennyDiff;
+        penVendPostPaymJournalTmp.RemainAmount = tmpVendTrans.remainAmountCur();
+        penVendPostPaymJournalTmp.PaymSettleAmount = this.paymSettleAmountCur();
+        penVendPostPaymJournalTmp.LedgerJournalTransAmount = ledgerJournalTrans.amount();
+
+        penVendPostPaymJournalTmp.insert();
+        recId = penVendPostPaymJournalTmp.RecId;
+        penVendPostPaymJournalTmp.clear();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>paymSettleAmountCur</Name>
+				<Source><![CDATA[
+    private Amount paymSettleAmountCur()
+    {
+        VendSettlement tmpVendSettlement;
+        Amount paymSettleAmountCur;
+
+        select firstonly crosscompany SettleAmountCur from tmpVendSettlement
+            where tmpVendSettlement.OffsetRecid == vendSettlement.TransRecId
+                && tmpVendSettlement.TransRecId == vendSettlement.OffsetRecid
+                && tmpVendSettlement.SettlementGroup == vendSettlement.SettlementGroup
+                && tmpVendSettlement.OffsetCompany == tmpVendTrans.company();
+
+        // No easy way to determine if settlement record is a reversal or not so going with the
+        // assumption that Payment and Payment currency amount will always carry same sign
+        paymSettleAmountCur = tmpVendSettlement.SettleAmountCur;
+
+        if (this.settleAmountCur() > 0)
+        {
+            if (!(paymSettleAmountCur > 0))
+            {
+                paymSettleAmountCur = -paymSettleAmountCur;
+            }
+        }
+        else
+        {
+            if (paymSettleAmountCur > 0)
+            {
+                paymSettleAmountCur = -paymSettleAmountCur;
+            }
+        }
+
+        return paymSettleAmountCur;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processReport</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Performs biz logic processing to populate the temporary table buffer and sends it to the report to
+    /// display.
+    /// </summary>
+    /// <remarks>
+    /// This method will be called by SSRS at runtime. The method should compute data and populate the data
+    /// tables that will be returned to SSRS.
+    /// </remarks>
+    public void processReport()
+    {
+        boolean detailsPrinted = false;
+        boolean isFirstInvoice = false;
+        boolean isFirstAccount = true;
+        Query query = new Query(this.parmQuery());
+        Set vendTransRecIdMap = new Set(Types::Int64);
+        QueryRun qr = new QueryRun(query);
+
+        while (qr.next())
+        {
+            LedgerJournalTrans ledgerJournalTransPayment;
+
+            ledgerJournalTable = qr.get(ledgerJournalTable.TableId);
+
+            if (ledgerJournalTable.JournalNum != lastJournalNum)
+            {
+                isFirstAccount = true;
+                lastJournalNum = ledgerJournalTable.JournalNum;
+            }
+
+            ledgerJournalTrans = qr.get(ledgerJournalTrans.TableId);
+            sumPaymSettleAmountCur = 0.0;
+            detailsPrinted = false;
+
+            if (ledgerJournalTrans.isCompanyIntercompany())
+            {
+                ledgerJournalTransPayment = LedgerJournalTrans::findIntercompanyPayment(ledgerJournalTrans);
+            }
+            else
+            {
+                ledgerJournalTransPayment = ledgerJournalTrans;
+            }
+
+            changecompany(ledgerJournalTransPayment.Company)
+            {
+                DimensionAttributeValueCombination  dimAttrValueCombo;
+                VendTrans                           orgVendTrans;
+                GeneralJournalEntry                 generalJournalEntry;
+                GeneralJournalAccountEntry          generalJournalAccountEntry, generalJournalAccountEntryCount;
+                VendSettlement                      vendSettlementAmountSum;
+                
+                Amount  settleAmountPerInvoice = 0;
+                 
+                while select orgvendtrans
+                    order by orgvendtrans.recid
+                    where orgvendtrans.voucher == ledgerjournaltranspayment.voucher
+                        && orgvendtrans.transdate == ledgerjournaltranspayment.transdate
+                        && orgvendtrans.transtype == ledgertranstype::payment
+                    join recid from dimattrvaluecombo
+                        where dimattrvaluecombo.recid == ledgerjournaltranspayment.ledgerdimension
+                        && dimattrvaluecombo.displayvalue == orgvendtrans.accountnum
+                {
+                    // Added check if the VendTrans.RecId exists in the set because of
+                    // scenarios where multiple vendor transaction exist with the same voucher number.
+                    if (vendTransRecIdMap.in(orgVendTrans.RecId))
+                    {
+                        // Already printed this vendor transactions settle, continue
+                        // to see it there additional customer transaction with same voucher
+                        continue;
+                    }
+                    else
+                    {
+                        vendTransRecIdMap.add(orgVendTrans.RecId);
+                        isFirstInvoice = false;
+
+                        select crosscompany sum(SettleAmountCur) from vendSettlementAmountSum
+                                    where vendSettlementAmountSum.OffsetRecid == orgVendTrans.RecId
+                                    && vendSettlementAmountSum.OffsetAccountNum == orgVendTrans.AccountNum
+                                    && vendSettlementAmountSum.OffsetCompany == orgVendTrans.company();
+                            
+                        penVendPostPaymJournalTmp.AmountCurDebitPerVoucher = ledgerJournalTrans.AmountCurDebit;
+                        penVendPostPaymJournalTmp.PaymSettleAmountUnique = abs(vendSettlementAmountSum.SettleAmountCur);
+
+                        // This code captures the general journal entry for vendor transaction
+                        // As per the requirement for enhancement 44989 - Vendor posted payment journal report
+                        while select MainAccount, AccountingCurrencyAmount, IsCredit, LedgerAccount, RecId from generalJournalAccountEntry
+                            join RecId from generalJournalEntry
+                            where generalJournalEntry.SubledgerVoucher == ledgerjournaltranspayment.Voucher
+                            && generalJournalEntry.SubledgerVoucherDataAreaId == ledgerjournaltranspayment.DataAreaId
+                            && generalJournalAccountEntry.GeneralJournalEntry == generalJournalEntry.RecId
+                        {
+                            select count(RecId) from generalJournalAccountEntryCount
+                                    where generalJournalAccountEntryCount.GeneralJournalEntry == generalJournalEntry.RecId;
+
+                            penVendPostPaymJournalTmp.LedgerAccount = generalJournalAccountEntry.LedgerAccount;
+                            penVendPostPaymJournalTmp.LegalEntity = ledgerJournalTransPayment.DataAreaId;
+                            penVendPostPaymJournalTmp.Company = ledgerJournalTransPayment.DataAreaId;
+                            penVendPostPaymJournalTmp.LedgerAccountDescription = MainAccount::find(generalJournalAccountEntry.MainAccount).localizedName();
+                            penVendPostPaymJournalTmp.Credit = abs(generalJournalAccountEntry.IsCredit ? generalJournalAccountEntry.AccountingCurrencyAmount : 0.00);
+                            penVendPostPaymJournalTmp.Debit = abs(generalJournalAccountEntry.IsCredit ? 0.00 : generalJournalAccountEntry.AccountingCurrencyAmount);
+                            //penVendPostPaymJournalTmp.TotalGeneralJournalEntry = generalJournalAccountEntryCount.RecId;
+
+                            detailsPrinted = true;
+                            
+                            if (!VendTrans::getSettleInvoiceCount(orgVendTrans.RecId))
+                            {
+                                detailsPrinted = false;
+                                isFirstAccount = true;
+
+                                if (!detailsPrinted)
+                                {
+                                    if (isFirstAccount)
+                                    {
+                                        penVendPostPaymJournalTmp.IsFirstAccount = NoYes::Yes;
+                                        //penVendPostPaymJournalTmp.TotalInvoices = 1;
+                                        isFirstAccount = false;
+                                    }
+
+                                    this.insert(NoYes::No);
+                                }
+                            }
+                            else
+                            {
+                                VendSettlement vendSettlementCount;
+
+                                select crosscompany count(RecId) from vendSettlementCount
+                                    where vendSettlementCount.OffsetRecid == orgVendTrans.RecId
+                                    && vendSettlementCount.OffsetAccountNum == orgVendTrans.AccountNum
+                                    && vendSettlementCount.OffsetCompany == orgVendTrans.company();
+
+                                while select crosscompany vendSettlement order by TransDate
+                                    where vendSettlement.OffsetRecid == orgVendTrans.RecId
+                                    && vendSettlement.OffsetAccountNum == orgVendTrans.AccountNum
+                                    && vendSettlement.OffsetCompany == orgVendTrans.company()
+                                {
+                                    tmpVendTrans = VendTrans::findByCompany(vendSettlement.company(), vendSettlement.TransRecId);
+                                    detailsPrinted = true;
+                                    sumPaymSettleAmountCur += this.paymSettleAmountCur();
+
+                                    penVendPostPaymJournalTmp.Company = ledgerJournalTransPayment.DataAreaId;
+                                    //penVendPostPaymJournalTmp.TotalInvoices = vendSettlementCount.RecId;
+
+                                    if (!isFirstInvoice)
+                                    {
+                                        isFirstInvoice = true;
+                                        penVendPostPaymJournalTmp.IsFirstInvoice = NoYes::Yes;
+                                    }
+                                    else
+                                    {
+                                        penVendPostPaymJournalTmp.IsFirstInvoice = NoYes::No;
+                                    }
+
+                                    if (isFirstAccount)
+                                    {
+                                        penVendPostPaymJournalTmp.IsFirstAccount = NoYes::Yes;
+                                        isFirstAccount = false;
+                                    }
+
+                                    this.insert(NoYes::Yes);
+                                }
+                            }
+                        }
+
+                        // found Vendor transaction for the voucher to can now break
+                        break;
+                    }
+                }
+            }
+
+            detailsPrinted = false;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>settleAmountCur</Name>
+				<Source><![CDATA[
+    private Amount settleAmountCur()
+    {
+        return -1 * ((vendSettlement.SettleAmountCur - vendSettlement.UtilizedCashDisc) + vendSettlement.PennyDiff);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

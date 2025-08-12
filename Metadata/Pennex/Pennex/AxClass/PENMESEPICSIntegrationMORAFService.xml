@@ -1,0 +1,497 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENMESEPICSIntegrationMORAFService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using Microsoft.DynamicsOnline.Infrastructure.Components.SharedServiceUnitStorage;
+using System.IO;
+using System.Net.Http;
+using System.Web;
+/// <summary>
+/// Service class for MES EPICS MO RAF inbound json
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 44627: EPICS Integration dated 27/05/2024
+/// </remarks>
+public class PENMESEPICSIntegrationMORAFService
+{
+    #define.newLine('\n')
+    #define.LineNum(1)
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>createMORAF</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Insert records to inbound table from custom serive call.
+    /// </summary>
+    /// <param name = "productionOrder">productionOrder</param>
+    [AifCollectionType('productionOrder', Types::Class, classStr(PENMESEPICSIntegrationHeaderContract))]
+    public void createMORAF(List productionOrder)
+    {
+        System.Exception systemException;
+        Microsoft.Dynamics.Ax.Xpp.InfoException infoEx;
+        Microsoft.Dynamics.Ax.Xpp.DuplicateKeyException duplicateEx;
+        Microsoft.Dynamics.Ax.Xpp.ErrorException errorEx;
+        Microsoft.Dynamics.Ax.Xpp.DeadlockException deadLockEx;
+        Microsoft.Dynamics.Ax.Xpp.UpdateConflictException updateConflictEx;
+        Microsoft.Dynamics.Ax.Xpp.WarningException warningEx;
+
+        PENMESEPICSIntegrationInbound           mesIntegrationInbound;
+        ListEnumerator						    enumerator = productionOrder.getEnumerator();
+        PENMESEPICSIntegrationHeaderContract    mesIntegrationRequest;
+        ProdTable								prodTable;
+        ProdJournalId                           journalId;
+
+        while (enumerator.moveNext())
+        {
+            mesIntegrationRequest = enumerator.current();
+            changecompany (mesIntegrationRequest.parmdataAreaID())
+            {
+                prodTable = prodTable::find(mesIntegrationRequest.parmProdOrderNumber());
+
+                if (prodTable && mesIntegrationRequest.parmPress() && mesIntegrationRequest.parmRAFQty() && mesIntegrationRequest.parmBatchNum()
+                    && mesIntegrationRequest.parmEpicsTicketNum() && mesIntegrationRequest.parmCrewNum()) // N Developed by Deepika for Enhancement 51180 dated 22/08/2024
+                {
+                    try
+                    {
+                        ttsbegin;
+                        mesIntegrationInbound.ProdId             = mesIntegrationRequest.parmProdOrderNumber();
+                        mesIntegrationInbound.ItemId             = prodTable.ItemId;
+                        mesIntegrationInbound.ProdOrderOperation = PENProdOrderOperation::RAF;
+                        mesIntegrationInbound.SysMessageState    = SysMessageState::Queued;
+                        mesIntegrationInbound.Press              = mesIntegrationRequest.parmPress();
+                        mesIntegrationInbound.QtyGood            = mesIntegrationRequest.parmRAFQty();
+                        mesIntegrationInbound.BOMUnitId          = mesIntegrationRequest.parmBOMUnitId();
+                        mesIntegrationInbound.BatchNum           = mesIntegrationRequest.parmBatchNum();
+                        mesIntegrationInbound.EpicsID            = mesIntegrationRequest.parmepicsID();
+
+                        // NS Developed by Deepika for Enhancement 51180 dated 22/08/2024
+                        mesIntegrationInbound.EPICSTicketNum     = mesIntegrationRequest.parmEpicsTicketNum();
+                        mesIntegrationInbound.Crew               = mesIntegrationRequest.parmCrewNum();
+                        // NE Developed by Deepika for Enhancement 51180 dated 22/08/2024
+
+                        if (mesIntegrationInbound.validateWrite() && mesIntegrationInbound.ItemId != null)
+                        {
+                            mesIntegrationInbound.insert();
+                        }
+                        ttscommit;
+
+                        ProdStatus prodStatus = ProdTable::find(mesIntegrationInbound.ProdId).ProdStatus;
+                        if (prodStatus == ProdStatus::StartedUp)
+                        {
+                            // Execute the code to create and post RAF journals
+                            journalId = this.createRAFJournals(mesIntegrationInbound);
+
+                            // Checks if the RAF journal is posted
+                            // If yes, calls the code to start the license plate label print process
+                            if (ProdJournalTable::find(journalId).Posted)
+                            {
+                                this.printLicensePlateLabel(journalId, mesIntegrationInbound.Crew); // N Developed by Deepika for Enhancement 51180 for Passing crewNumber parameter dated 22/08/2024
+                            }
+
+                            this.updateProcessedMsg(strFmt("@PEN:RAFPostSuccess", journalId, mesIntegrationInbound.ProdId), mesIntegrationInbound);
+                        }
+                        else
+                        {
+                            // N Developed by Deepika for Task 45711 dated 11/06/2024
+                            this.updateErrorMsg(strFmt("@PEN:RAFJourCreate", mesIntegrationInbound.ProdId, prodStatus), mesIntegrationInbound);
+                        }
+                    }
+                    catch (warningEx)
+                    {
+                        str errorMsg = warningEx.Message + #newLine + this.errorMessage();
+                        this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+                    
+                        continue;
+                    }
+                    catch (errorEx)
+                    {
+                        str errorMsg = errorEx.Message + #newLine + this.errorMessage();
+                        this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+                    
+                        continue;
+                    }
+                    catch (infoEx)
+                    {
+                        str errorMsg = infoEx.Message + #newLine + this.errorMessage();
+                        this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+
+                        continue;
+                    }
+                    catch (updateConflictEx)
+                    {
+                        str errorMsg = updateConflictEx.Message;
+                        this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+                    
+                        continue;
+                    }
+                    catch (duplicateEx)
+                    {
+                        throw error(duplicateEx.Message);
+                        //str errorMsg = duplicateEx.Message + #newLine + this.errorMessage();
+                        //this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+
+                        //continue;
+                    }
+                    catch (deadLockEx)
+                    {
+                        str errorMsg = deadLockEx.Message + #newLine + this.errorMessage();
+                        this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+                    
+                        continue;
+                    }
+                    catch (systemException)
+                    {
+                        str errorMsg = systemException.Message + #newLine + this.errorMessage();
+                        this.updateErrorMsg(errorMsg, mesIntegrationInbound);
+
+                        continue;
+                    }
+                }
+                else if (!prodTable)
+                {
+                    throw error("@PEN:ProdOrdError");
+                }
+                else if(!mesIntegrationRequest.parmPress())
+                {
+                    throw error("@PEN:PressNotFound");
+                }
+                else if(!mesIntegrationRequest.parmRAFQty())
+                {
+                    throw error("@PEN:RAFQtyNotFound");
+                }
+                else if(!mesIntegrationRequest.parmBatchNum())
+                {
+                    throw error("@PEN:BatchNoNotFound");
+                }
+                // NS Developed by Deepika for Enhancement 51180 dated 22/08/2024
+                else if(!mesIntegrationRequest.parmEpicsTicketNum())
+                {
+                    throw error("@PEN:EpicsTicketNotFound");
+                }
+                else if(!mesIntegrationRequest.parmCrewNum())
+                {
+                    throw error("@PEN:CrewNumNotFound");
+                }
+                // NE Developed by Deepika for Enhancement 51180 dated 22/08/2024
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createRAFJournals</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates RAF journal based on data from EPICS
+    /// </summary>
+    /// <param name = "_integrationInbound"><c>PENMESEPICSIntegrationInbound</c> buffer</param>
+    /// <returns>Journal id which is created</returns>
+    private ProdJournalId createRAFJournals(PENMESEPICSIntegrationInbound   _integrationInbound)
+    {
+        ProdJournalTable    prodJournalTable;
+        ProdJournalProd     prodJournalProd;
+        InventDim           inventDim;
+
+        ProdParameters      prodParameters  = ProdParameters::find();
+        ProdJournalName     prodJournalName = ProdJournalName::find(prodParameters.PENMESEPICSRAFJournal);
+
+        ttsbegin;
+        prodJournalTable.initValue();
+        prodJournalTable.JournalType        = ProdJournalType::ReportFinished;
+        prodJournalTable.JournalNameId      = prodJournalName.JournalNameId;
+        prodJournalTable.Description        = prodJournalName.Description;
+        prodJournalTable.VoucherSeqRecId    = prodJournalName.VoucherSeqRecId;
+        prodJournalTable.JournalId          = NumberSeq::newGetNum(ProdParameters::numRefProdJournalId()).num();
+        prodJournalTable.AcceptError        = NoYes::Yes;
+        prodJournalTable.ProdId             = _integrationInbound.ProdId;
+
+        if (!prodJournalTable.validateWrite())
+        {
+            throw error(strFmt("@PEN:WriteValidation", tablePName(ProdJournalTable)));
+        }
+        else
+        {
+            prodJournalTable.insert();
+        }
+
+        //Create new batch number for the item number or use the same batch if already exists
+        InventBatch batch;
+
+        // NS Developed by Deepika for Bug 51647 dated 09/09/2024
+        if (_integrationInbound.BatchNum && _integrationInbound.ItemId)
+        {
+            batch = InventBatch::find(_integrationInbound.BatchNum, _integrationInbound.ItemId);
+
+            if (batch.RecId == 0)
+            {
+                batch.inventBatchId = _integrationInbound.BatchNum;
+                batch.itemId = _integrationInbound.ItemId;
+                batch.prodDate = DateTimeUtil::getSystemDate(DateTimeUtil::getUserPreferredTimeZone());
+                batch.insert();
+            }
+        }
+        // NE Developed by Deepika for Bug 51647 dated 09/09/2024
+
+        inventDim.inventBatchId = batch.inventBatchId;
+
+        if (batch.PdsDispositionCode != prodParameters.PENMESEPICSAvailBatchDisposition)
+        {
+            // Reset the batch number status to On hold
+            PdsResetDispositionStatus::setBatchDispositionCode(batch.ItemId, batch.inventBatchId, prodParameters.PENMESEPICSOnholdBatchDisposition);
+        }
+
+        WMSLocation wmsLocation;
+
+        // Finding the location from the pick location
+        if (_integrationInbound.Press == PENMESEPICSPress::PressC)
+        {
+            select firstonly wmsLocation
+                where wmsLocation.wMSLocationId == prodParameters.PENMESEPICSPressCPackLocation;
+        }
+        else if (_integrationInbound.Press == PENMESEPICSPress::PressD)
+        {
+            select firstonly wmsLocation
+                where wmsLocation.wMSLocationId == prodParameters.PENMESEPICSPressDPackLocation;
+        }
+
+        ProdTable prodTable;
+
+        // NS Developed by Deepika for Task 45711 dated 07/06/2024
+        select firstonly ItemId, inventDimId from prodTable
+            where prodTable.ProdId == _integrationInbound.ProdId;
+
+        InventDim prodInventDim = InventDim::find(prodTable.InventDimId);
+        // NE Developed by Deepika for Task 45711 dated 07/06/2024
+
+        // CS Developed by Deepika for Task 45711 dated 07/06/2024
+        //// The assumption is to find the inventory dimensions from item on-hand
+        //InventSum inventSum;
+
+        //select firstonly InventVersionId, InventStatusId from inventSum
+        //    where inventSum.ItemId == prodTable.ItemId
+        //    && inventSum.InventLocationId == wmsLocation.inventLocationId
+        //    && inventSum.InventSiteId == wmsLocation.inventSiteId()
+        //    && inventSum.wmsLocationId == wmsLocation.wMSLocationId;
+        // CE Developed by Deepika for Task 45711 dated 07/06/2024
+
+        // NS Developed by Deepika for Bug 49140 dated 25/07/2024
+        WHSLicensePlate licensePlate = WHSLicensePlate::find(_integrationInbound.EPICSTicketNum);
+
+        //licensePlate.LicensePlateId = NumberSeq::newGetNum(WHSParameters::numRefWHSLicensePlateId()).num(); // C Developed by Deepika for Enhancement 51180 dated 22/08/2024
+        if (licensePlate.RecId == 0)
+        {
+            licensePlate.LicensePlateId = _integrationInbound.EPICSTicketNum; // N Developed by Deepika for Enhancement 51180 dated 22/08/2024
+
+            if (!licensePlate.validateWrite())
+            {
+                throw error(strFmt("@PEN:WriteValidation", tablePName(WHSLicensePlate)));
+            }
+            else
+            {
+                licensePlate.insert();
+            }
+        }
+        // NE Developed by Deepika for Bug 49140 dated 25/07/2024
+        
+        inventDim.wMSLocationId     = wmsLocation.wMSLocationId;
+        inventDim.InventLocationId  = wmsLocation.inventLocationId;
+        inventDim.InventSiteId      = wmsLocation.inventSiteId();
+        inventDim.InventVersionId   = prodInventDim.InventVersionId; // N Developed by Deepika for Task 45711 dated 07/06/2024
+        inventDim.InventStatusId    = prodInventDim.InventStatusId; // N Developed by Deepika for Task 45711 dated 07/06/2024
+        inventDim.LicensePlateId    = licensePlate.LicensePlateId; // N Developed by Deepika for Bug 49140 dated 25/07/2024
+        
+        inventDim                   = InventDim::findOrCreate(inventDim);
+
+        // Create RAF journal lines
+        NumberSequenceCode  voucherSeries   = NumberSequenceTable::find(prodJournalName.VoucherSeqRecId).NumberSequence;
+        NumberSeq           numberSeq       = NumberSeq::newGetVoucherFromCode(voucherSeries, NumberSeqScopeFactory::createDefaultScope(), true);
+        str                 nextNum         = numberSeq.voucher();
+
+        prodJournalProd.initFromProdJournalTable(prodJournalTable);
+        prodJournalProd.initValue();
+        prodJournalProd.Voucher         = nextNum;
+        prodJournalProd.QtyGood         = _integrationInbound.QtyGood;
+        prodJournalProd.PmfAcceptError  = NoYes::Yes;
+        prodJournalProd.PmfProductType  = PmfProductType::Formula;
+        prodJournalProd.InventDimId     = inventDim.inventDimId;
+        prodJournalProd.LineNum         = #LineNum;
+        prodJournalProd.InventTransId   = ProdTable::find(_integrationInbound.ProdId).InventTransId;
+        
+        if (!prodJournalProd.validateWrite())
+        {
+            throw error(strFmt("@PEN:WriteValidation", tablePName(ProdJournalProd)));
+        }
+        else
+        {
+            prodJournalProd.insert();
+        }
+
+        // update number of lines for journal header
+        ProdJournalTable::initTotal(prodJournalTable);
+        prodJournalTable.update();
+
+        //Posting RAF journal
+        this.postRAFJournal(prodJournalTable.JournalId, _integrationInbound);
+        ttscommit;
+
+        return prodJournalTable.JournalId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postRAFJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Post RAF journal
+    /// </summary>
+    /// <param name = "_prodJournalId">Journal id which will be posted</param>
+    /// <param name = "_integrationInbound">integrationInbound</param>
+    private void postRAFJournal(ProdJournalId _prodJournalId, PENMESEPICSIntegrationInbound   _integrationInbound)
+    {
+        ProdJournalCheckPostProd prodJournalCheckPostProd = ProdJournalCheckPostProd::newPostJournal(_prodJournalId, false);
+        prodJournalCheckPostProd.runOperation();
+
+        PENMESEPICSIntegrationInbound inboundStaging;
+        // updating table once the journal records are inserted and posted.
+        select forupdate firstonly inboundStaging
+            where inboundStaging.RecId == _integrationInbound.RecId;
+        inboundStaging.IsPosted = NoYes::Yes;
+        inboundStaging.update();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>printLicensePlateLabel</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Prints the license plate label after RAF is posted successfully
+    /// </summary>
+    /// <param name = "_journalId">Journal id for which license plate label needs to be printed</param>
+    /// <param name = "_crewNumber">Crew number</param>
+    private void printLicensePlateLabel(ProdJournalId _journalId, PENCrewNumber _crewNumber)
+    {
+        ProdJournalProd prodJournalProd;
+
+        select firstonly prodJournalProd
+            where prodJournalProd.JournalId == _journalId;
+
+        if (prodJournalProd.RecId)
+        {
+            PENMESBuildLicensePlatePostRAF buildLicensePlatePostRAF = new PENMESBuildLicensePlatePostRAF(prodJournalProd, WHSWorkTransType::ProdPut);
+
+            WHSLabelId labelId = buildLicensePlatePostRAF.buildLicensePlateLabel(prodJournalProd.InventDimId, prodJournalProd.QtyGood, _crewNumber); // N Developed by Deepika for Enhancement 51180 for Passing crewNumber parameter dated 22/08/2024
+
+            RefRecId routeRecId = buildLicensePlatePostRAF.findRoute(WHSWorkTransType::ProdPut, WHSLicensePlateLabel::find(labelId));
+
+            if (routeRecId)
+            {
+                buildLicensePlatePostRAF.printLicensePlateLabel(labelId);
+                info(strFmt("@PEN:LicensePlateLabelPrintComplete", labelId));
+            }
+            else
+            {
+                warning(strFmt("@DocentricAXLicensePlateLabels:LicensePlateLabelPrintToPrinterUsingSetupNoMatch", labelId));
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>errorMessage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Concatinating the error info log messages.
+    /// </summary>
+    /// <returns> returns the error message </returns>
+    public str errorMessage()
+    {
+        SysInfoLogEnumerator    infoLogEnum;
+        SysInfologMessageStruct infoMessageStruct;
+        str                     integrationMessage;
+
+        infoLogEnum = SysInfoLogEnumerator::newData(infolog.infologData());
+
+        while(infoLogEnum.moveNext())
+        {
+            infoMessageStruct = SysInfologMessageStruct::construct(infoLogEnum.currentMessage());
+            integrationMessage = integrationMessage + infoMessageStruct.message() + #newLine;
+        }
+
+        return integrationMessage;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateProcessedMsg</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Update the proceesed message on record once it processed
+    /// </summary>
+    /// <param name = "_message"> _message </param>
+    /// <param name = "_integrationInbound"> PENMESEPICSIntegrationInbound </param>
+    public void updateProcessedMsg(str _message, PENMESEPICSIntegrationInbound _integrationInbound)
+    {
+        PENMESEPICSIntegrationInbound	integrationInboundUpd, moIntegrationInbound;
+
+        integrationInboundUpd = _integrationInbound;
+
+        ttsbegin;
+        select firstonly forupdate moIntegrationInbound
+            where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+            && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::RAF
+            && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+        if (moIntegrationInbound)
+        {
+            moIntegrationInbound.InfologMessage  = _message;
+            moIntegrationInbound.SysMessageState = SysMessageState::Processed;
+            moIntegrationInbound.update();
+        }
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateErrorMsg</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Update the error message for the failed records
+    /// </summary>
+    /// <param name = "_message"> message string </param>
+    /// <param name = "_integrationInbound"> PENMESEPICSIntegrationInbound </param>
+    public void updateErrorMsg(str _message, PENMESEPICSIntegrationInbound	_integrationInbound)
+    {
+        PENMESEPICSIntegrationInbound	integrationInboundUpd, moIntegrationInbound;
+
+        integrationInboundUpd = _integrationInbound;
+        
+        ttsbegin;
+        select firstonly forupdate moIntegrationInbound
+            where moIntegrationInbound.ProdId == integrationInboundUpd.ProdId
+            && moIntegrationInbound.ProdOrderOperation == PENProdOrderOperation::RAF
+            && moIntegrationInbound.RecId == integrationInboundUpd.RecId;
+
+        if (moIntegrationInbound)
+        {
+            moIntegrationInbound.InfologMessage  = _message;
+            moIntegrationInbound.SysMessageState = SysMessageState::Failed;
+            moIntegrationInbound.update();
+        }
+        ttscommit;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

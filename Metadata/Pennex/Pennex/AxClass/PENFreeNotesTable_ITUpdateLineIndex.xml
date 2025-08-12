@@ -1,0 +1,305 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENFreeNotesTable_ITUpdateLineIndex</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// RunBaseBatch class for updating the line creation sequence where it is found empty
+/// </summary>
+internal final class PENFreeNotesTable_ITUpdateLineIndex extends RunBaseBatch implements BatchRetryable, SysErrorMessageHelpScopeIBatchProvider
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>updateLineCreationSequenceNumberAll</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Loop through all companies for updating the line creation sequence
+    /// </summary>
+    private void updateLineCreationSequenceNumberAll()
+    {
+        CompanyInfo companyInfo;
+
+        while select crosscompany DataArea from companyInfo
+        {
+            this.updateLineCreationSequenceNumber(companyInfo.DataArea);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateLineCreationSequenceNumber</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Loop through all free notes for a single companies for updating the line creation sequence
+    /// </summary>
+    /// <param name = "_updDataAreaId">Legal entity for which the update will happen</param>
+    private void updateLineCreationSequenceNumber(DataAreaId _updDataAreaId)
+    {
+        changeCompany(_updDataAreaId)
+        {
+            FreeNotesTable_IT freeNotesTable_IT;
+
+            while select freeNotesTable_IT
+                order by RecId asc
+                where freeNotesTable_IT.LineCreationSequenceNumber == 0
+            {
+                this.updateSingleLineCreationSequenceNumber(freeNotesTable_IT);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateSingleLineCreationSequenceNumber</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Contains the code for updating the line creation sequence for a single advanced note
+    /// </summary>
+    /// <param name = "_freeNotesTable_IT">FreeNotesTable_IT buffer for which the update will happen</param>
+    private void updateSingleLineCreationSequenceNumber(FreeNotesTable_IT _freeNotesTable_IT)
+    {
+        #OCCRetryCount
+
+        try
+        {
+            ttsbegin;
+            _freeNotesTable_IT.selectForUpdate(true);
+            _freeNotesTable_IT.reread();
+            _freeNotesTable_IT.LineCreationSequenceNumber = _freeNotesTable_IT.LineCreationSequenceNumber ? _freeNotesTable_IT.LineCreationSequenceNumber : _freeNotesTable_IT.nextLineCreationSequence();
+            _freeNotesTable_IT.update();
+            ttscommit;
+        }
+        catch (Exception::UpdateConflict)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch(Exception::DuplicateKeyException)
+        {
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::DuplicateKeyExceptionNotRecovered;
+                }
+                else
+                {
+                    _freeNotesTable_IT.LineCreationSequenceNumber = _freeNotesTable_IT.nextLineCreationSequence();
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::DuplicateKeyException;
+            }
+        }
+        catch (Exception::Deadlock)
+        {
+            if (xSession::currentRetryCount() >= #RetryNum)
+            {
+                throw Exception::Deadlock;
+            }
+            else
+            {
+                retry;
+            }
+        }
+        catch (Exception::Warning)
+        {
+            exceptionTextFallThrough();
+        }
+        catch (Exception::Error)
+        {
+            throw;
+        }
+        catch
+        {
+            throw;
+        }
+        finally
+        {
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canGoBatchJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Determines whether the class is shown in the list of <c>Journal</c> types.
+    /// </summary>
+    /// <returns>
+    ///    true if the class is shown in the list of <c>Journal</c> types; otherwise, false.
+    /// </returns>
+    /// <remarks>
+    ///    A class that can be used in a batch journal is a class where the same parameters can be used
+    ///    repeatedly. The dialog can be shown and the parameters can be changed but parameters of some
+    ///    classes might build on data that is only valid for a short time. Running a class twice with the
+    ///    same parameters is not always possible. If <see cref="M:RunBaseBatch.canGoBatch" /> is false, this
+    ///    method will not have any effect.
+    /// </remarks>
+    public boolean canGoBatchJournal()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Contains the code that does the actual job of the class.
+    /// </summary>
+    public void run()
+    {
+        using (SysErrorMessageHelpScope scope = SysErrorMessageHelpScope::newErrorContextBatchServer(this))
+        {
+            this.updateLineCreationSequenceNumberAll();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runsImpersonated</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Indicates whether the batch job will be run with the account of the user that created the job.
+    /// </summary>
+    /// <returns>
+    ///    true if the batch job is run on the AOS server as the submitting user account; false, if the batch
+    ///    job will be executed on the client.
+    /// </returns>
+    /// <remarks>
+    ///    If you want a batch job that extends this class to run on a client, you must override this method
+    ///    to return false.Jobs that return true must not access any client-side functionality.If true is
+    ///    returned, the batch server will execute the job by using the <c>runAs</c> method.
+    /// </remarks>
+    public boolean runsImpersonated()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>description</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Method for class caption
+    /// </summary>
+    /// <returns>Split SO lines for CPE items log cleanup</returns>
+    static ClassDescription description()
+    {
+        return "@PEN:FreeNotesTable_ITUpdateIndex";
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Main method for PENFreeNotesTable_ITUpdateLineIndex
+    /// </summary>
+    /// <param name = "args">Arguments</param>
+    static void main(Args args)
+    {
+        PENFreeNotesTable_ITUpdateLineIndex update = new PENFreeNotesTable_ITUpdateLineIndex();
+
+        using (SysErrorMessageHelpScope scope = SysErrorMessageHelpScope::newErrorContextBatchController(update))
+        {
+            if (update.prompt())
+            {
+                update.runOperation();
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canRunInNewSession</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Describes whether the class is designed for execution in a new session.
+    /// </summary>
+    /// <returns>
+    /// true if the class is designed for execution the operation in a new session; otherwise, false.
+    /// </returns>
+    protected boolean canRunInNewSession()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isRetryable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Specifies if the batch task is retryable for transient exceptions or not.
+    /// </summary>
+    /// <returns>
+    /// If true is returned, the batch task is retryable, otherwise it is not.
+    /// </returns>
+    [Hookable(false)]
+    final boolean isRetryable()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>errorMessageHelpScopeFormName</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the form name used for the error context using a <c>SysErrorMessageHelpScope</c> class.
+    /// </summary>
+    /// <returns>The form name used for the error context.</returns>
+    [Hookable(false)]
+    public FormName errorMessageHelpScopeFormName()
+    {
+        return strFmt("@SYS309930", formStr(Dialog), classStr(PENFreeNotesTable_ITUpdateLineIndex));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>errorMessageHelpScopeActionName</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the action name used for the error context using a <c>SysErrorMessageHelpScope</c> class.
+    /// </summary>
+    /// <returns>The action name used for the error context.</returns>
+    [Hookable(false)]
+    public str errorMessageHelpScopeActionName()
+    {
+        return menuItemActionStr(PENFreeNotesTable_ITUpdateLineIndex);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

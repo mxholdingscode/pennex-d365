@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENWHSWorkExecuteDisplayMaterialConsumption_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for the <c>WHSWorkExecuteDisplayMaterialConsumption</c> class.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 51985: EPICS disposition needs to flow from Extrusion to PEP dated 18/11/2024
+/// </remarks>
+[ExtensionOf(classStr(WHSWorkExecuteDisplayMaterialConsumption))]
+final class PENWHSWorkExecuteDisplayMaterialConsumption_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>buildMaterialConsumptionControls</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method will check if the batch number has EPICS disposition code and will display it to the mobile device menu.
+    /// </summary>
+    /// <param name = "_con">container</param>
+    /// <param name = "_locationId">locationId</param>
+    /// <returns>container</returns>
+    protected container buildMaterialConsumptionControls(
+        container       _con,
+        WMSLocationId   _locationId)
+    {
+        #WHSRF
+
+        container con = next buildMaterialConsumptionControls(_con, _locationId);
+
+        if (pass.exists(#BatchId) && pass.lookup(#BatchId) != '')
+        {
+            PENMESEPICSDispositionCode epicsCode = InventBatch::find(pass.lookup(#BatchId), pass.lookup(#ItemId)).PENMESEPICSDispositionCode;
+            if (epicsCode)
+            {
+                str info = strFmt("@PEN:EPICSDispositionCode", pass.lookup(#BatchId), epicsCode);
+                con += [this.buildControl(#RFLabel, #RFText, info, 1, '', #WHSRFUndefinedDataType, '', 0, true, '', WHSRFColorText::Success)];
+            }
+        }
+
+        return con;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

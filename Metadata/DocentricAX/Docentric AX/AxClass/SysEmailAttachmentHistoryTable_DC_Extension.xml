@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SysEmailAttachmentHistoryTable_DC_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The class SysEmailAttachmentHistory_DC_Extension is an extension of the table SysEmailAttachmentHistory.
+/// </summary>
+[ExtensionOf(tableStr(SysEmailAttachmentHistory))]
+public final class SysEmailAttachmentHistoryTable_DC_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>insert</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Inserts a record in the SysEmailAttachmentHistory table.
+    /// </summary>
+    public void insert()
+    {
+        // Until we get extension point on SysEmailAttachmentHistory.insertNew(), we assume 
+        // that this method is called in the order of attachments in message.Attachments.
+        System.Net.Mail.MailMessage message = SysMailerThrottled::lastMessage_DC;
+        if (message != null && message.Attachments.Count > SysMailerThrottled::lastMessageAttachmentIndex_DC)
+        {
+            System.Net.Mail.Attachment attachment = message.Attachments.get_Item(SysMailerThrottled::lastMessageAttachmentIndex_DC);
+            SysMailerThrottled::lastMessageAttachmentIndex_DC++;
+
+            // Set the content disposition type (attachment, inline) for the specified attachment
+            this.ContentDispositionType_DC = symbol2Enum(enumNum(DocEmailContentDispositionType), attachment.ContentDisposition.DispositionType);
+        }
+        
+        // Call the base method
+        next insert();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,549 @@
+﻿(: Module-AR :)
+(: Function-ASN :)
+(: SubFunction-SOTPI :)
+(: DocClass-X12_856_4030Class :)
+(: DataEngine-Default :)
+declare namespace c = "http://www.w3.org/2001/XMLSchema";
+declare namespace d = "http://www.w3.org/2001/XMLSchema-instance";
+declare namespace s = "http://tempuri.org/SettingsLayout.xsd";
+declare namespace g = "http://tempuri.org/SystemGlobalsLayout.xsd";
+
+declare function local:repeat-string 
+  ( $stringToRepeat as xs:string? ,
+    $count as xs:integer )  as xs:string {
+       
+   string-join((for $i in 1 to $count return $stringToRepeat),
+                        '')
+ } ;
+
+declare function local:pad-integer-to-length 
+  ( $integerToPad as xs:anyAtomicType? ,
+    $length as xs:integer )  as xs:string {
+       
+   if ($length < string-length(string($integerToPad)))
+   then error(xs:QName('local:Integer_Longer_Than_Length'))
+   else concat
+         (local:repeat-string(
+            '0',$length - string-length(string($integerToPad))),
+          string($integerToPad))
+ } ;
+
+declare function local:fnDateTimeToEDIString($inDate as xs:dateTime) as xs:string
+{
+  let $yr := local:pad-integer-to-length(fn:year-from-dateTime($inDate),4)
+  let $mn := local:pad-integer-to-length(fn:month-from-dateTime($inDate),2)
+  let $dy := local:pad-integer-to-length(fn:day-from-dateTime($inDate),2)
+  let $hr := local:pad-integer-to-length(fn:hours-from-dateTime($inDate),2)
+  let $min := local:pad-integer-to-length(fn:minutes-from-dateTime($inDate),2)
+  let $sec := local:pad-integer-to-length(fn:round(fn:seconds-from-dateTime($inDate)),2)
+  let $str := fn:concat($yr,$mn,$dy,$hr,$min,$sec)
+
+  return $str
+};
+declare function local:fnDateToEDIString($inDate as xs:date) as xs:string
+{
+  let $yr := local:pad-integer-to-length(fn:year-from-date($inDate),4)
+  let $mn := local:pad-integer-to-length(fn:month-from-date($inDate),2)
+  let $dy := local:pad-integer-to-length(fn:day-from-date($inDate),2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+declare function local:fnAXDateStrToEDIString($inDate as xs:string) as xs:string
+{
+  let $yr := fn:substring($inDate, 1, 4)
+  let $mn := fn:substring($inDate, 6, 2)
+  let $dy := fn:substring($inDate, 9, 2)
+  let $str := fn:concat($yr,$mn,$dy)
+
+  return $str
+};
+
+declare function local:fnCarrierLookupString($inCode as xs:string) as xs:string
+{
+  let $methodCodes := <methodCodes>
+			<method name="Air" code="A"/>
+			<method name="Consolidated" code="C"/>
+			<method name="ExpeditedTruck" code="E"/>
+			<method name="LTL" code="LT"/>
+			<method name="Motor" code="M"/>
+			<method name="Private" code="P"/>
+			<method name="Pickup" code="H"/>
+			<method name="Default" code=""/>
+		      </methodCodes>
+  return data($methodCodes//method[@name=$inCode]/@code)
+
+
+};
+declare function local:fnPayMethodLookupString($inCode as xs:string) as xs:string
+{
+  let $methodCodes := <methodCodes>
+			<method name="Collect" code="CC"/>
+			<method name="Prepaid" code="PP"/>
+			<method name="ThirdParty" code="TP"/>
+			<method name="Default" code=""/>
+		      </methodCodes>
+  return data($methodCodes//method[@name=$inCode]/@code)
+
+
+};
+declare function local:index-of-deep-equal-node 
+  ( $nodes as node()* ,
+    $nodeToFind as node() )  as xs:integer* {
+       
+  for $seq in (1 to count($nodes))
+  return $seq[deep-equal($nodes[$seq],$nodeToFind)]
+ } ;
+
+declare function local:getItemInformation($inCarton as element()*) as element()*
+{
+for $tcSHP_CntnrItem in $inCarton/Items/Item 
+return 
+<BaseHLGrp>
+	<HL>
+		<HierchlIdNum>
+		{
+		$tcSHP_CntnrItem/HierachyID/text()
+		}
+		</HierchlIdNum>
+		<HierchlPrntIdNum>
+		{$tcSHP_CntnrItem/../../HierachyID/text()
+		}</HierchlPrntIdNum>
+		<HierchlLvlCd>I</HierchlLvlCd>
+	</HL>
+	<LIN>
+		<AsgndIdn>{xs:decimal($tcSHP_CntnrItem/LineID) cast as xs:int}</AsgndIdn>
+		{
+		if( $tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[CodeQual = 'UP']/Code ) then
+		<ProdSrvcIdQual>UP</ProdSrvcIdQual>
+		else ()
+		}
+		{
+		if( $tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[CodeQual = 'UP']/Code ) then
+		<ProdSrvcId>
+			{
+			$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[CodeQual = 'UP']/Code/text()
+			}
+		</ProdSrvcId>
+		else ()
+		}
+		{
+		if( $tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[CodeQual = 'IN']/Code ) then
+		<ProdSrvcIdQual1>IN</ProdSrvcIdQual1>
+		else ()
+		}
+		{
+		if( $tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[CodeQual = 'IN']/Code ) then
+		<ProdSrvcId1>
+			{
+			$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[CodeQual = 'IN']/Code/text()
+			}
+		</ProdSrvcId1>
+		else ()
+		}
+		{
+		if( $tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/ItemDescr ) then
+		<ProdSrvcIdQual2>VP</ProdSrvcIdQual2>
+		else ()
+		}
+		{
+		if( $tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/ItemDescr ) then
+		<ProdSrvcId2>
+			{
+			$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/ItemDescr/text()
+			}
+		</ProdSrvcId2>
+		else ()
+		}
+	</LIN>
+	<SN1>
+		<AsgndIdn>{xs:decimal($tcSHP_CntnrItem/LineID) cast as xs:int}</AsgndIdn>
+		<NumOfUnitsShpd>
+			{
+			$tcSHP_CntnrItem/QtyPacked/text()
+			}
+		</NumOfUnitsShpd>
+		<UorBforM>
+			{
+			$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/ItemUM/text()
+			}
+		</UorBforM>
+	</SN1>
+</BaseHLGrp>
+};
+
+declare function local:getBaseItemInformation($inCarton as element()*) as element()*
+{
+for $tcSHP_CntnrItem in $inCarton/Items/Item 
+return 
+<BaseHLGrp>
+	<HL>
+		<HierchlIdNum>
+		{
+		$tcSHP_CntnrItem/HierachyID/text()
+		}
+		</HierchlIdNum>
+		<HierchlPrntIdNum>
+		{$tcSHP_CntnrItem/../../HierachyID/text()
+		}</HierchlPrntIdNum>
+		<HierchlLvlCd>I</HierchlLvlCd>
+	</HL>
+	<LIN>
+		<AsgndIdn>{xs:decimal($tcSHP_CntnrItem/LineID) cast as xs:int}</AsgndIdn>
+		{
+		if( $tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[CodeQual = 'UP']/Code ) then
+		<ProdSrvcIdQual>UP</ProdSrvcIdQual>
+		else ()
+		}
+		{
+		if( $tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[CodeQual = 'UP']/Code ) then
+		<ProdSrvcId>
+			{
+			$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[CodeQual = 'UP']/Code/text()
+			}
+		</ProdSrvcId>
+		else ()
+		}
+		{
+		if( $tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[CodeQual = 'IN']/Code ) then
+		<ProdSrvcIdQual1>IN</ProdSrvcIdQual1>
+		else ()
+		}
+		{
+		if( $tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[CodeQual = 'IN']/Code ) then
+		<ProdSrvcId1>
+			{
+			$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/TCItemInfoEx[CodeQual = 'IN']/Code/text()
+			}
+		</ProdSrvcId1>
+		else ()
+		}
+		{
+		if( $tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/ItemDescr ) then
+		<ProdSrvcIdQual2>VP</ProdSrvcIdQual2>
+		else ()
+		}
+		{
+		if( $tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/ItemDescr ) then
+		<ProdSrvcId2>
+			{
+			$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/ItemDescr/text()
+			}
+		</ProdSrvcId2>
+		else ()
+		}
+	</LIN>
+	<SN1>
+		<AsgndIdn>{xs:decimal($tcSHP_CntnrItem/LineID) cast as xs:int}</AsgndIdn>
+		<NumOfUnitsShpd>
+			{
+			$tcSHP_CntnrItem/QtyPacked/text()
+			}
+		</NumOfUnitsShpd>
+		<UorBforM>
+			{
+			$tcSHP_CntnrItem/LineDetail/SalesLine_2/TCExtSalesLine/ItemUM/text()
+			}
+		</UorBforM>
+	</SN1>
+</BaseHLGrp>
+};
+declare function local:getContainerPacks($inPallet as element()*) as element()*
+{
+	for $tcSHP_Cntnr_1 in $inPallet/Containers/Container 
+	return 
+	(
+	<BaseHLGrp>
+		<HL>
+			<HierchlIdNum>
+			{
+			$tcSHP_Cntnr_1/HierachyID/text()
+			}
+			</HierchlIdNum>
+			<HierchlPrntIdNum>
+			{$tcSHP_Cntnr_1/../../HierachyID/text()
+			}</HierchlPrntIdNum>
+			<HierchlLvlCd>P</HierchlLvlCd>
+		</HL>
+		<MAN>
+			<MrkAndNumQual>UC</MrkAndNumQual>
+			<MrkAndNum>
+				{
+				$tcSHP_Cntnr_1/UCCNumber/text()
+				}
+			</MrkAndNum>
+		</MAN>
+	</BaseHLGrp>,
+	local:getItemInformation($tcSHP_Cntnr_1)
+	)
+
+};
+
+declare function local:getBaseContainerPacks($inOrder as element()*) as element()*
+{
+	for $tcSHP_Cntnr_1 in $inOrder/BaseContainers/Container 
+	return 
+	(
+	<BaseHLGrp>
+		<HL>
+			<HierchlIdNum>
+			{
+			$tcSHP_Cntnr_1/HierachyID/text()
+			}
+			</HierchlIdNum>
+			<HierchlPrntIdNum>
+			{$tcSHP_Cntnr_1/../../HierachyID/text()
+			}</HierchlPrntIdNum>
+			<HierchlLvlCd>P</HierchlLvlCd>
+		</HL>
+		<MAN>
+			<MrkAndNumQual>UC</MrkAndNumQual>
+			<MrkAndNum>
+				{
+				$tcSHP_Cntnr_1/UCCNumber/text()
+				}
+			</MrkAndNum>
+		</MAN>
+	</BaseHLGrp>,
+	local:getBaseItemInformation($tcSHP_Cntnr_1)
+	)
+
+};
+declare function local:getPalletPacks($inOrder as element()*) as element()*
+{
+	for $tcSHP_Pallet in $inOrder/Pallets/Pallet 
+	return 
+	(
+	<BaseHLGrp>
+		<HL>
+			<HierchlIdNum>
+			{
+			$tcSHP_Pallet/HierachyID/text()
+			}
+			</HierchlIdNum>
+			<HierchlPrntIdNum>
+			{$tcSHP_Pallet/../../HierachyID/text()
+			}</HierchlPrntIdNum>
+			<HierchlLvlCd>T</HierchlLvlCd>
+		</HL>
+		<MAN>
+			<MrkAndNumQual>UC</MrkAndNumQual>
+			<MrkAndNum>
+				{
+				$tcSHP_Pallet/UCCNumber/text()
+				}
+			</MrkAndNum>
+		</MAN>
+	</BaseHLGrp>,
+	local:getContainerPacks($tcSHP_Pallet),
+	local:getBaseItemInformation($tcSHP_Pallet)
+	)
+
+};
+
+let $tcSHP_Shpmnt := /OutDoc/TCSHP_Shipment[1]
+let $curDateTime := fn:current-dateTime()
+return 
+<X12_856_4030Class>
+<TS_856>
+	<HDR>
+		<ClientCode>
+			{
+			/OutDoc/CustomerXRef/s:ProfileID/text()
+			}
+		</ClientCode>
+		<OrigEDIDocClass>X</OrigEDIDocClass>
+		<EDIDocVersion>004030</EDIDocVersion>
+		<EDIDocType>856</EDIDocType>
+		<ProductionFlag>P</ProductionFlag>
+		<ComponentElementSeparater>+</ComponentElementSeparater>
+		<ElementSeparater>*</ElementSeparater>
+		<LineSeparater>~</LineSeparater>
+	</HDR>
+	<BSN>
+		<TransSetPurpCd>00</TransSetPurpCd>
+		<ShipmentIdentification>
+			{
+			/OutDoc/ASNNumbers/ASNNum[1]/text()
+(:			local:fnDateTimeToEDIString($curDateTime) :)
+			}
+		</ShipmentIdentification>
+		<Date>
+			{
+			substring(local:fnDateTimeToEDIString($curDateTime),1,8)
+			}
+		</Date>
+		<Time>
+			{
+			substring(local:fnDateTimeToEDIString($curDateTime),9,6)
+			}
+		</Time>
+		<HrchlStructCd/>
+		<TransTypCd>AS</TransTypCd>
+		<StatusReasonCode>NOR</StatusReasonCode>
+	</BSN>
+	<DTM>
+		<DateTimeQual>011</DateTimeQual>
+		<Date>
+			{
+			substring(local:fnDateTimeToEDIString($curDateTime),1,8)
+			}
+		</Date>
+		<Time>
+			{
+			substring(local:fnDateTimeToEDIString($curDateTime),9,6)
+			}
+		</Time>
+	</DTM>
+	<BaseHLGrp>
+		<HL>
+			<HierchlIdNum>1</HierchlIdNum>
+			<HierchlPrntIdNum/>
+			<HierchlLvlCd>S</HierchlLvlCd>
+			<HierchlChldCd>1</HierchlChldCd>
+		</HL>
+		<TD5>
+			<RtngSeqCd>B</RtngSeqCd>
+			<IdnCdQual>2</IdnCdQual>
+			<IdnCd>
+			{
+			$tcSHP_Shpmnt/SCACNumber/text()
+			}
+			</IdnCd>
+			<TransMthdTypCd>
+			{
+			$tcSHP_Shpmnt/CarrierType/text()
+			}
+			</TransMthdTypCd>
+		</TD5>
+		<TD3>
+			<EqpmntDescrCd>TL</EqpmntDescrCd>
+			<EqpmntInitial/>
+			<EqpmntNum>
+			{
+			$tcSHP_Shpmnt/TrailerNumber/text()
+			}
+			</EqpmntNum>
+		</TD3>
+		<REF>
+			<RefIdnQual>AO</RefIdnQual>
+			<RefIdn>
+			{
+			$tcSHP_Shpmnt/SealNumber/text()
+			}
+			</RefIdn>
+		</REF>
+		<REF>
+			<RefIdnQual>BM</RefIdnQual>
+			<RefIdn>
+			{
+			$tcSHP_Shpmnt/BOLNumber/text()
+			}
+			</RefIdn>
+		</REF>
+		<REF>
+			<RefIdnQual>CN</RefIdnQual>
+			<RefIdn>
+			{
+			$tcSHP_Shpmnt/PRONumber/text()
+			}
+			</RefIdn>
+		</REF>
+		{
+		if ($tcSHP_Shpmnt/ShipDate) then
+		<DTM>
+			<DateTimeQual>011</DateTimeQual>
+			<Date>
+			{
+			substring(local:fnAXDateStrToEDIString($tcSHP_Shpmnt/ShipDate),1,8)
+			}
+			</Date>
+		</DTM>
+		else ()
+		}
+		<FOB>
+			<ShpmntMthdOfPmnt>
+			{
+			$tcSHP_Shpmnt/PaymentMethod/text()
+			}
+			</ShpmntMthdOfPmnt>
+		</FOB>
+		<HLGrpN1Grp>
+			<N1>
+				<EntityIdrCd>ST</EntityIdrCd>
+				<Name>
+				{
+				if (/OutDoc/TCSHP_Shipment[1]/TCSHPOrderLookup[1]/SalesTable_1[1]) then
+				/OutDoc/TCSHP_Shipment[1]/TCSHPOrderLookup[1]/SalesTable_1[1]/DeliveryName/text()
+				else
+				/OutDoc/TCSHP_Shipment[1]/TCSHPOrderLookup[1]/SalesTable_2[1]/DeliveryName/text()
+				}
+				</Name>
+				<IdnCdQual>UL</IdnCdQual>
+				<IdnCd>
+				{
+				if (/OutDoc/TCSHP_Shipment[1]/TCSHPOrderLookup[1]/SalesTable_1[1]/TCExtSalesTable[1]) then
+				/OutDoc/TCSHP_Shipment[1]/TCSHPOrderLookup[1]/SalesTable_1[1]/TCExtSalesTable[1]/DcID/text()
+				else
+				/OutDoc/TCSHP_Shipment[1]/TCSHPOrderLookup[1]/SalesTable_2[1]/TCExtSalesTable[1]/DcID/text()
+				}
+				</IdnCd>
+			</N1>
+		</HLGrpN1Grp>
+		<HLGrpN1Grp>
+			<N1>
+				<EntityIdrCd>SF</EntityIdrCd>
+				<Name>
+				{
+				$tcSHP_Shpmnt/CompanyName/text()
+				}
+				</Name>
+			</N1>
+		</HLGrpN1Grp>
+	</BaseHLGrp>
+	{
+	for $tcSHP_Order in /OutDoc/Orders/Order 
+	return 
+	(
+	<BaseHLGrp>
+		<HL>
+			<HierchlIdNum>
+			{
+			$tcSHP_Order/HierachyID/text()
+			}
+			</HierchlIdNum>
+			<HierchlPrntIdNum>1</HierchlPrntIdNum>
+			<HierchlLvlCd>O</HierchlLvlCd>
+		</HL>
+		<PRF>
+			<PurchaseOrderNumber>
+			{
+			$tcSHP_Order/PONumber/text()
+			}
+			</PurchaseOrderNumber>
+		</PRF>
+		<PID>
+			<ItmDescrTyp>S</ItmDescrTyp>
+			<ProdDescrCd>VI</ProdDescrCd>
+			<Descr>FL</Descr>
+		</PID>
+		<TD1>
+			<PckgngCd>CTN</PckgngCd>
+			<LadngQty>
+			{
+			$tcSHP_Shpmnt/CartonCount/text()
+			}
+			</LadngQty>
+			<UorBforM>
+			{
+			$tcSHP_Shpmnt/ShipmentWeightUofM/text()
+			}
+			</UorBforM>
+		</TD1>
+	</BaseHLGrp>,
+	local:getPalletPacks($tcSHP_Order),
+	local:getBaseContainerPacks($tcSHP_Order)
+	)
+	}
+</TS_856>
+</X12_856_4030Class>

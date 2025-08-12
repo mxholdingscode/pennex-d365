@@ -1,0 +1,673 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.CompanyInfo_ID(1)
+    #define.LogisticsPostalAddress_ID(2)
+    #define.EXF_tAtmozCompanySettings_ID(3)
+    
+    // Data source buffers
+    CompanyInfo m_CompanyInfo;
+    LogisticsPostalAddress m_LogisticsPostalAddress;
+    EXF_tAtmozCompanySettings m_EXF_tAtmozCompanySettings;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('CompanyInfo'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('LogisticsPostalAddress'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('EXF_tAtmozCompanySettings'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(LogisticsPostalAddress _logisticsPostalAddress, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_logisticsPostalAddress.isFieldSet(fieldnum(LogisticsPostalAddress,Address)))
+        {
+            return true;
+        }
+        if(_logisticsPostalAddress.isFieldSet(fieldnum(LogisticsPostalAddress,City)))
+        {
+            return true;
+        }
+        if(_logisticsPostalAddress.isFieldSet(fieldnum(LogisticsPostalAddress,ZipCode)))
+        {
+            return true;
+        }
+        if(_logisticsPostalAddress.isFieldSet(fieldnum(LogisticsPostalAddress,CountryRegionId)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _logisticsPostalAddress) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, CompanyInfo _companyInfo)
+    {
+        LogisticsPostalAddress logisticsPostalAddress_ = _entityCtx.getRuntimeContextByName('LogisticsPostalAddress').getBuffer();
+        // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+        if(_companyInfo.PrimaryAddressLocation != logisticsPostalAddress_.Location)
+        {
+            _companyInfo.PrimaryAddressLocation = logisticsPostalAddress_.Location;
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('CompanyInfo').getDatabaseOperation();
+        EXF_tAtmozCompanyInfoEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(EXF_tAtmozCompanyInfoEntity, Location)))
+        {
+            if(!this.validateDataSourceFieldInCompanyContext(_entityCtx.getRuntimeContextByName('CompanyInfo'), _entityCtx.getRuntimeContextByName('LogisticsPostalAddress'), dataSourceDBOperation, 'CompanyInfo.PrimaryAddressLocation', _companyInfo, fieldnum(CompanyInfo, PrimaryAddressLocation), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private void foreignKeyPropagation_DS3(DataEntityRuntimeContext _entityCtx, EXF_tAtmozCompanySettings _eXF_tAtmozCompanySettings)
+    {
+        CompanyInfo companyInfo_ = _entityCtx.getRuntimeContextByName('CompanyInfo').getBuffer();
+        // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+        if(_eXF_tAtmozCompanySettings.CompanyId != companyInfo_.DataArea)
+        {
+            _eXF_tAtmozCompanySettings.CompanyId = companyInfo_.DataArea;
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('EXF_tAtmozCompanySettings').getDatabaseOperation();
+        EXF_tAtmozCompanyInfoEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!this.validateDataSourceFieldInCompanyContext(_entityCtx.getRuntimeContextByName('EXF_tAtmozCompanySettings'), _entityCtx.getRuntimeContextByName('CompanyInfo'), dataSourceDBOperation, 'EXF_tAtmozCompanySettings.CompanyId', _eXF_tAtmozCompanySettings, fieldnum(EXF_tAtmozCompanySettings, CompanyId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+        {
+            validationFailed = true;
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [CompanyInfo].
+            {
+                // handle datasources which are part of extensions and need to be saved before [LogisticsPostalAddress]
+                if(!this.preSaveDataSource(_entityCtx, 'LogisticsPostalAddress'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('LogisticsPostalAddress');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                // checks if there is any field that has been set for outer joined data source buffer.
+                if(!this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // insert/update operation is not applicable when there is no field that has been set.
+                    if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Insert || _dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                    {
+                        _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                    }
+                }
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    if(_dataSourceCtx.getBuffer().RecId == 0)
+                    {
+                        // change to insert operation for the new record.
+                        _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::Insert);
+                    }
+                }
+                // inserts/updates data source [LogisticsPostalAddress].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [CompanyInfo]
+            if(!this.preSaveDataSource(_entityCtx, 'CompanyInfo'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('CompanyInfo');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [CompanyInfo].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // insert/update data sources that reference [CompanyInfo].
+            {
+                // handle datasources which are part of extensions and need to be saved before [EXF_tAtmozCompanySettings]
+                if(!this.preSaveDataSource(_entityCtx, 'EXF_tAtmozCompanySettings'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tAtmozCompanySettings');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                // propagates foreign key values from referenced data sources.
+                this.foreignKeyPropagation_DS3(_entityCtx, _dataSourceCtx.getBuffer());
+                // inserts/updates data source [EXF_tAtmozCompanySettings].
+                if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+                {
+                    // returns from here if an inner joined data source fails to be saved.
+                    return false;
+                }
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // deletes data sources that reference [CompanyInfo].
+            {
+                // handle datasources which are part of extensions and need to be saved before [EXF_tAtmozCompanySettings]
+                if(!this.preSaveDataSource(_entityCtx, 'EXF_tAtmozCompanySettings'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('EXF_tAtmozCompanySettings');
+                // deletes data source [EXF_tAtmozCompanySettings].
+                if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+                {
+                    // returns from here if an inner joined data source fails to be saved.
+                    return false;
+                }
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [CompanyInfo]
+            if(!this.preSaveDataSource(_entityCtx, 'CompanyInfo'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('CompanyInfo');
+            // deletes data source [CompanyInfo].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [CompanyInfo].
+            {
+                // handle datasources which are part of extensions and need to be saved before [LogisticsPostalAddress]
+                if(!this.preSaveDataSource(_entityCtx, 'LogisticsPostalAddress'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('LogisticsPostalAddress');
+                // deletes data source [LogisticsPostalAddress].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, CompanyInfo _companyInfo, EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, Name), _companyInfo, fieldnum(CompanyInfo, Name), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, SearchName), _companyInfo, fieldnum(CompanyInfo, NameAlias), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, PartyID), _companyInfo, fieldnum(CompanyInfo, PartyNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, Location), _companyInfo, fieldnum(CompanyInfo, PrimaryAddressLocation), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, TaxRegistrationNumber), _companyInfo, fieldnum(CompanyInfo, CoRegNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, CompanyId), _companyInfo, fieldnum(CompanyInfo, DataArea), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, VATExemptNumberImport), _companyInfo, fieldnum(CompanyInfo, ImportVATNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, VATExemptNumberExport), _companyInfo, fieldnum(CompanyInfo, VATNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, VATNum), _companyInfo, fieldnum(CompanyInfo, VATNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, OrgId), _companyInfo, fieldnum(CompanyInfo, OrgId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, BranchId), _companyInfo, fieldnum(CompanyInfo, BranchId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, RegNum), _companyInfo, fieldnum(CompanyInfo, RegNum), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _companyInfo, _eXF_tAtmozCompanyInfoEntity);
+        _companyInfo.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, LogisticsPostalAddress _logisticsPostalAddress, EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, Address), _logisticsPostalAddress, fieldnum(LogisticsPostalAddress, Address), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, City), _logisticsPostalAddress, fieldnum(LogisticsPostalAddress, City), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, PostCode), _logisticsPostalAddress, fieldnum(LogisticsPostalAddress, ZipCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, CountryRegionId), _logisticsPostalAddress, fieldnum(LogisticsPostalAddress, CountryRegionId), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _logisticsPostalAddress, _eXF_tAtmozCompanyInfoEntity);
+        boolean _isAnyFieldSet_ = this.isAnyFieldSet_DS2(_logisticsPostalAddress, _dataSourceCtx, _entityCtx);
+        if(_isAnyFieldSet_)
+        {
+        }
+        _logisticsPostalAddress.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS3(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tAtmozCompanySettings _eXF_tAtmozCompanySettings, EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity)
+    {
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _eXF_tAtmozCompanySettings, _eXF_tAtmozCompanyInfoEntity);
+        _eXF_tAtmozCompanySettings.trackFieldExternallySet(false);
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #CompanyInfo_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #LogisticsPostalAddress_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #EXF_tAtmozCompanySettings_ID:
+                this.mapToDataSource_DS3(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, CompanyInfo _companyInfo, EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, Name), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, Name), false);
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, NameAlias), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, SearchName), false);
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, PartyNumber), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, PartyID), false);
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, PrimaryAddressLocation), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, Location), false);
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, CreatedDateTime), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, SysCreatedDateTime), true);
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, ModifiedDateTime), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, SysModifiedDateTime), true);
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, CoRegNum), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, TaxRegistrationNumber), false);
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, DataArea), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, CompanyId), false);
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, ImportVATNum), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, VATExemptNumberImport), false);
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, VATNum), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, VATExemptNumberExport), false);
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, VATNum), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, VATNum), false);
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, OrgId), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, OrgId), false);
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, BranchId), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, BranchId), false);
+        this.mapDataSourceFieldToEntityField(_companyInfo, fieldnum(CompanyInfo, RegNum), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, RegNum), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _companyInfo, _eXF_tAtmozCompanyInfoEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _eXF_tAtmozCompanyInfoEntity.fromViewDataSource(_dataSourceCtx.id(), _companyInfo);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, LogisticsPostalAddress _logisticsPostalAddress, EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_logisticsPostalAddress, fieldnum(LogisticsPostalAddress, Address), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, Address), false);
+        this.mapDataSourceFieldToEntityField(_logisticsPostalAddress, fieldnum(LogisticsPostalAddress, City), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, City), false);
+        this.mapDataSourceFieldToEntityField(_logisticsPostalAddress, fieldnum(LogisticsPostalAddress, ZipCode), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, PostCode), false);
+        this.mapDataSourceFieldToEntityField(_logisticsPostalAddress, fieldnum(LogisticsPostalAddress, CountryRegionId), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, CountryRegionId), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _logisticsPostalAddress, _eXF_tAtmozCompanyInfoEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _eXF_tAtmozCompanyInfoEntity.fromViewDataSource(_dataSourceCtx.id(), _logisticsPostalAddress);
+    }
+    private void mapFromDataSource_DS3(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tAtmozCompanySettings _eXF_tAtmozCompanySettings, EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity)
+    {
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _eXF_tAtmozCompanySettings, _eXF_tAtmozCompanyInfoEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _eXF_tAtmozCompanyInfoEntity.fromViewDataSource(_dataSourceCtx.id(), _eXF_tAtmozCompanySettings);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #CompanyInfo_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #LogisticsPostalAddress_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #EXF_tAtmozCompanySettings_ID:
+                this.mapFromDataSource_DS3(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #CompanyInfo_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #LogisticsPostalAddress_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #EXF_tAtmozCompanySettings_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS3(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, Name)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, SearchName)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, PartyID)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, Location)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, SysCreatedDateTime)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, SysModifiedDateTime)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, TaxRegistrationNumber)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, CompanyId)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, VATExemptNumberImport)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, VATExemptNumberExport)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, VATNum)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, OrgId)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, BranchId)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, RegNum)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_eXF_tAtmozCompanyInfoEntity, 'CompanyInfo', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, Address)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, City)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, PostCode)))
+        {
+            return true;
+        }
+        if(_eXF_tAtmozCompanyInfoEntity.isFieldSet(fieldnum(EXF_tAtmozCompanyInfoEntity, CountryRegionId)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_eXF_tAtmozCompanyInfoEntity, 'LogisticsPostalAddress', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS3(EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_eXF_tAtmozCompanyInfoEntity, 'EXF_tAtmozCompanySettings', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #CompanyInfo_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #LogisticsPostalAddress_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            case #EXF_tAtmozCompanySettings_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS3(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, CompanyInfo _companyInfo)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, Name), 'EXF_tAtmozCompanyInfoEntity.Name', _companyInfo, fieldnum(CompanyInfo, Name), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, SearchName), 'EXF_tAtmozCompanyInfoEntity.SearchName', _companyInfo, fieldnum(CompanyInfo, NameAlias), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, PartyID), 'EXF_tAtmozCompanyInfoEntity.PartyID', _companyInfo, fieldnum(CompanyInfo, PartyNumber), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, TaxRegistrationNumber), 'EXF_tAtmozCompanyInfoEntity.TaxRegistrationNumber', _companyInfo, fieldnum(CompanyInfo, CoRegNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, CompanyId), 'EXF_tAtmozCompanyInfoEntity.CompanyId', _companyInfo, fieldnum(CompanyInfo, DataArea), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, VATExemptNumberImport), 'EXF_tAtmozCompanyInfoEntity.VATExemptNumberImport', _companyInfo, fieldnum(CompanyInfo, ImportVATNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, VATExemptNumberExport), 'EXF_tAtmozCompanyInfoEntity.VATExemptNumberExport', _companyInfo, fieldnum(CompanyInfo, VATNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, VATNum), 'EXF_tAtmozCompanyInfoEntity.VATNum', _companyInfo, fieldnum(CompanyInfo, VATNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, OrgId), 'EXF_tAtmozCompanyInfoEntity.OrgId', _companyInfo, fieldnum(CompanyInfo, OrgId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, BranchId), 'EXF_tAtmozCompanyInfoEntity.BranchId', _companyInfo, fieldnum(CompanyInfo, BranchId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, RegNum), 'EXF_tAtmozCompanyInfoEntity.RegNum', _companyInfo, fieldnum(CompanyInfo, RegNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _eXF_tAtmozCompanyInfoEntity, _dataSourceCtx, _companyInfo) ? rtrn : false;
+        return rtrn;
+    }
+    private boolean validateDataSource_DS2(DataEntityRuntimeContext _entityCtx, EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, LogisticsPostalAddress _logisticsPostalAddress)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, Address), 'EXF_tAtmozCompanyInfoEntity.Address', _logisticsPostalAddress, fieldnum(LogisticsPostalAddress, Address), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, City), 'EXF_tAtmozCompanyInfoEntity.City', _logisticsPostalAddress, fieldnum(LogisticsPostalAddress, City), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, PostCode), 'EXF_tAtmozCompanyInfoEntity.PostCode', _logisticsPostalAddress, fieldnum(LogisticsPostalAddress, ZipCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, _dataSourceCtx.getCompany(), '', conNull(), _eXF_tAtmozCompanyInfoEntity, fieldnum(EXF_tAtmozCompanyInfoEntity, CountryRegionId), 'EXF_tAtmozCompanyInfoEntity.CountryRegionId', _logisticsPostalAddress, fieldnum(LogisticsPostalAddress, CountryRegionId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _eXF_tAtmozCompanyInfoEntity, _dataSourceCtx, _logisticsPostalAddress) ? rtrn : false;
+        return rtrn;
+    }
+    private boolean validateDataSource_DS3(DataEntityRuntimeContext _entityCtx, EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tAtmozCompanySettings _eXF_tAtmozCompanySettings)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _eXF_tAtmozCompanyInfoEntity, _dataSourceCtx, _eXF_tAtmozCompanySettings) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #CompanyInfo_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            case #LogisticsPostalAddress_ID:
+                rtrn = this.validateDataSource_DS2(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            case #EXF_tAtmozCompanySettings_ID:
+                rtrn = this.validateDataSource_DS3(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, CompanyInfo _companyInfo, CompanyInfo _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _companyInfo, fieldnum(CompanyInfo, Name), _matchingRecord, fieldnum(CompanyInfo, Name), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _companyInfo, fieldnum(CompanyInfo, NameAlias), _matchingRecord, fieldnum(CompanyInfo, NameAlias), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _companyInfo, fieldnum(CompanyInfo, PartyNumber), _matchingRecord, fieldnum(CompanyInfo, PartyNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _companyInfo, fieldnum(CompanyInfo, PrimaryAddressLocation), _matchingRecord, fieldnum(CompanyInfo, PrimaryAddressLocation), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _companyInfo, fieldnum(CompanyInfo, CoRegNum), _matchingRecord, fieldnum(CompanyInfo, CoRegNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _companyInfo, fieldnum(CompanyInfo, DataArea), _matchingRecord, fieldnum(CompanyInfo, DataArea), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _companyInfo, fieldnum(CompanyInfo, ImportVATNum), _matchingRecord, fieldnum(CompanyInfo, ImportVATNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _companyInfo, fieldnum(CompanyInfo, VATNum), _matchingRecord, fieldnum(CompanyInfo, VATNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _companyInfo, fieldnum(CompanyInfo, VATNum), _matchingRecord, fieldnum(CompanyInfo, VATNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _companyInfo, fieldnum(CompanyInfo, OrgId), _matchingRecord, fieldnum(CompanyInfo, OrgId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _companyInfo, fieldnum(CompanyInfo, BranchId), _matchingRecord, fieldnum(CompanyInfo, BranchId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _companyInfo, fieldnum(CompanyInfo, RegNum), _matchingRecord, fieldnum(CompanyInfo, RegNum), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(EXF_tAtmozCompanyInfoEntity), _companyInfo, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, LogisticsPostalAddress _logisticsPostalAddress, LogisticsPostalAddress _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _logisticsPostalAddress, fieldnum(LogisticsPostalAddress, Address), _matchingRecord, fieldnum(LogisticsPostalAddress, Address), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _logisticsPostalAddress, fieldnum(LogisticsPostalAddress, City), _matchingRecord, fieldnum(LogisticsPostalAddress, City), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _logisticsPostalAddress, fieldnum(LogisticsPostalAddress, ZipCode), _matchingRecord, fieldnum(LogisticsPostalAddress, ZipCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _logisticsPostalAddress, fieldnum(LogisticsPostalAddress, CountryRegionId), _matchingRecord, fieldnum(LogisticsPostalAddress, CountryRegionId), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(EXF_tAtmozCompanyInfoEntity), _logisticsPostalAddress, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS3(DataEntityDataSourceRuntimeContext _dataSourceCtx, EXF_tAtmozCompanySettings _eXF_tAtmozCompanySettings, EXF_tAtmozCompanySettings _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(EXF_tAtmozCompanyInfoEntity), _eXF_tAtmozCompanySettings, _matchingRecord);
+        // map data changes in unbound FK fields
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _eXF_tAtmozCompanySettings, fieldnum(EXF_tAtmozCompanySettings, CompanyId), _matchingRecord, fieldnum(EXF_tAtmozCompanySettings, CompanyId), 1);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #CompanyInfo_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #LogisticsPostalAddress_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #EXF_tAtmozCompanySettings_ID:
+                this.mapToMatchingRecord_DS3(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+    }
+    protected int getValidTimeStateUpdateModeForDataSource(DataEntityRuntimeContext _entityCtx, int _dataSourceId, str _dataSourceName)
+    {
+        int validTimeStateUpdate_ = ValidTimeStateUpdate::CreateNewTimePeriod;
+        
+        // returns ValidTimeStateUpdate value for date effective data sources.
+        
+        switch (_dataSourceId)
+        {
+            case #LogisticsPostalAddress_ID:
+                validTimeStateUpdate_ = ValidTimeStateUpdate::CreateNewTimePeriod;
+                break;
+            default : validTimeStateUpdate_ = super(_entityCtx,_dataSourceId,_dataSourceName);
+        }
+        return validTimeStateUpdate_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'CompanyInfo', m_CompanyInfo, this.getDataSourceId('CompanyInfo'), this.getDataSourceRuntimeId('CompanyInfo'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'LogisticsPostalAddress', m_LogisticsPostalAddress, this.getDataSourceId('LogisticsPostalAddress'), this.getDataSourceRuntimeId('LogisticsPostalAddress'), true/* optional */, false/* readonly */, false/* oneToMany */, true/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'EXF_tAtmozCompanySettings', m_EXF_tAtmozCompanySettings, this.getDataSourceId('EXF_tAtmozCompanySettings'), this.getDataSourceRuntimeId('EXF_tAtmozCompanySettings'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private CompanyInfo LookForUniqueKeyMatch_DS1(EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity, CompanyInfo _companyInfo)
+    {
+        CompanyInfo companyInfo_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                companyInfo_
+        where
+            companyInfo_.DataArea == _companyInfo.DataArea
+        ;
+        
+        if (companyInfo_)
+        {
+            return companyInfo_;
+        }
+        
+        select
+            forUpdate
+            firstOnly
+                companyInfo_
+        where
+            companyInfo_.PartyNumber == _companyInfo.PartyNumber
+        ;
+        
+        if (companyInfo_)
+        {
+            return companyInfo_;
+        }
+        
+        return companyInfo_;
+    }
+    private LogisticsPostalAddress LookForUniqueKeyMatch_DS2(EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity, LogisticsPostalAddress _logisticsPostalAddress)
+    {
+        LogisticsPostalAddress logisticsPostalAddress_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+            // Applying min/max date range since ApplyDateFilter is No for date effective data source.
+            validTimeState(minimumDateTime, maximumDateTime)
+                logisticsPostalAddress_
+        where
+            logisticsPostalAddress_.Location == _logisticsPostalAddress.Location && logisticsPostalAddress_.ValidFrom == _logisticsPostalAddress.ValidFrom
+        ;
+        
+        if (logisticsPostalAddress_)
+        {
+            return logisticsPostalAddress_;
+        }
+        
+        return logisticsPostalAddress_;
+    }
+    private EXF_tAtmozCompanySettings LookForUniqueKeyMatch_DS3(EXF_tAtmozCompanyInfoEntity _eXF_tAtmozCompanyInfoEntity, EXF_tAtmozCompanySettings _eXF_tAtmozCompanySettings)
+    {
+        EXF_tAtmozCompanySettings eXF_tAtmozCompanySettings_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                eXF_tAtmozCompanySettings_
+        where
+            eXF_tAtmozCompanySettings_.CompanyId == _eXF_tAtmozCompanySettings.CompanyId
+        ;
+        
+        if (eXF_tAtmozCompanySettings_)
+        {
+            return eXF_tAtmozCompanySettings_;
+        }
+        
+        return eXF_tAtmozCompanySettings_;
+    }
+
+}
+

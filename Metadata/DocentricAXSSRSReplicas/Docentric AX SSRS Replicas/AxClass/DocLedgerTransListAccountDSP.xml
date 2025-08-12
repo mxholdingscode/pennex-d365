@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocLedgerTransListAccountDSP</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The DocLedgerTransListAccountDSP class is a DSP class for the LedgerTransListAccount report.
+/// </summary>
+public class DocLedgerTransListAccountDSP extends DocDataSourceProviderSrsReporting
+{
+    private Map voucherUrlMap = new Map(Types::String, Types::String);
+    private Map taxCodeUrlMap = new Map(Types::String, Types::String);
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>description</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the class description.
+    /// </summary>
+    /// <returns>The class description</returns>
+    public ClassDescription description()
+    {
+        return 'Ledger transaction list DSP';
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addCustomLabels</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This overridden method adds additional custom labels to the DDSP to use them in template designer.
+    /// Learn more: https://ax.docentric.com/d365-how-to-manuals/d365-miscellaneous/d365-how-to-add-missing-labels-to-multilingual-reports/
+    /// </summary>
+    /// <param name = "_labelMap">Label map</param>
+    protected void addCustomLabels(Map _labelMap)
+    {
+        super(_labelMap);
+
+        _labelMap.insert(literalStr("@SYS4083"), 'From');
+        _labelMap.insert(literalStr("@SYS53942"), 'To');
+        _labelMap.insert(literalStr("@GCN205"), 'Printed by');
+        _labelMap.insert(literalStr("@SYS740"), 'Date');
+        _labelMap.insert(literalStr("@SYS13566"), 'Description');
+        _labelMap.insert(literalStr("@SYS9512"), 'Debit');
+        _labelMap.insert(literalStr("@SYS7084"), 'Credit');
+        _labelMap.insert(literalStr("@SYS26716"), 'Net difference');
+        _labelMap.insert(literalStr("@SYS182564"), 'Totals');
+        _labelMap.insert(literalStr("@SYS7426"), 'Page');
+        _labelMap.insert(literalStr("@SYS26401"), 'of');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addDataFieldsForRdpTableRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This is an overriden method that enables you to exclude particular fields from the currently
+    /// adding record of the RDP (report data provider) table to the report data source,
+    /// by using the _addingRecord.addAllFieldsExcept() method. You can also add additional data to
+    /// the currently adding record.
+    /// Use the methods: _addingRecord.addField(), _addingRecord.addCalculatedFieldXXX(),
+    /// _addingRecord.addDisplayMethod(), etc.
+    /// </summary>
+    /// <param name = "_addingRecord">Data record in the record tree based on the currently adding RDP record table buffer.</param>
+    /// <param name = "_rdpTableRecord">RDP (report data provider) table record.</param>
+    /// <param name = "_rdpTableName">RDP (report data provider) table name.</param>
+    protected void addDataFieldsForRdpTableRecord(DocXmlRecord _addingRecord, Common _rdpTableRecord, TableName _rdpTableName)
+    {
+        super(_addingRecord, _rdpTableRecord, _rdpTableName);
+
+        // Add deep links for specified fields
+        this.addDeepLinks(_addingRecord, _rdpTableRecord, _rdpTableName);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addDeepLinks</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds deep links for the specified fields.
+    /// </summary>
+    /// <param name = "_addingRecord">Data record in the record tree based on the currently adding RDP record table buffer</param>
+    /// <param name = "_rdpTableRecord">RDP (report data provider) table record.</param>
+    /// <param name = "_rdpTableName">RDP (report data provider) table name.</param>
+    protected void addDeepLinks(DocXmlRecord _addingRecord, Common _rdpTableRecord, TableName _rdpTableName)
+    {
+        const str DummyUrl = 'http://dummy_url';
+
+        if (tableStr(LedgerTransactionListTmp) == _rdpTableName)
+        {
+            LedgerTransactionListTmp ledgerTransactionListTmp = _rdpTableRecord;
+
+            // No deep links need to be created for the original SSRS design template unless
+            // the Generate DS print destination is selected or the DDSP file is created along with the report
+            if (this.parmParamsReporting().parmReportRunContext().isPrintingSrsOriginalDesign()
+                    && !this.parmParamsReporting().parmReportRunContext().generateDSPrintDestSettings().parmIsGeneratedAlongsideReport()
+                    && this.parmParamsReporting().parmTargetPrintDestination() != DocPrintDestination::GenerateDataSource)
+            {
+                return;
+            }
+
+            // Add the deep link for Voucher.
+            str voucherUrl = this.getVoucherUrl(int642Str(ledgerTransactionListTmp.GeneralJournalEntry));
+            _addingRecord.addCalculatedField('voucherUrl', voucherUrl);
+
+            // Add the deep link for TaxCode.
+            str taxCode = ledgerTransactionListTmp.TaxCode;
+            if (taxCode)
+            {
+                str taxCodeUrl = this.getTaxCodeUrl(taxCode);
+                _addingRecord.addCalculatedField('taxCodeUrl', taxCodeUrl);
+            }
+            else if (!this.parmParams().parmIsRuntime())
+            {
+                _addingRecord.addCalculatedField('taxCodeUrl', DummyUrl);
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getVoucherUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Generates url of voucher ledger form.
+    /// </summary>
+    /// <param name = "_generalJournalEntry">GeneralJournalEntry value from LedgerTransactionListTmp table</param>
+    /// <returns>Generated url</returns>
+    private str getVoucherUrl(str _generalJournalEntry)
+    {
+        str voucherUrl = '';
+
+        // Check if url for same generalJournalEntry was already created
+        if (voucherUrlMap.exists(_generalJournalEntry))
+        {
+            voucherUrl = voucherUrlMap.lookup(_generalJournalEntry);
+        }
+        else // if not, generate it and add it to map
+        {
+            Map voucherFormFields = new Map(Types::String, Types::String);
+            voucherFormFields.insert(fieldStr(GeneralJournalEntry, RecId), _generalJournalEntry);
+            voucherUrl = DocGlobalHelper::generateRecordUrl(menuItemDisplayStr(LedgerTransVoucher),
+                            MenuItemType::Display,
+                            formDataSourceStr(LedgerTransVoucher, GeneralJournalEntry),
+                            voucherFormFields);
+            voucherUrlMap.add(_generalJournalEntry, voucherUrl);
+        }
+
+        return voucherUrl;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getTaxCodeUrl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Generates url of Tax code form.
+    /// </summary>
+    /// <param name = "_taxCode">TaxCode value from LedgerTransactionListTmp table</param>
+    /// <returns>Generated url</returns>
+    private str getTaxCodeUrl(str _taxCode)
+    {
+        str taxCodeUrl = '';
+
+        // Check if url for same taxCode was already created
+        if (taxCodeUrlMap.exists(_taxCode))
+        {
+            taxCodeUrl = taxCodeUrlMap.lookup(_taxCode);
+        }
+        else // if not, generate it and add it to map
+        {
+            Map taxCodeFormFields = new Map(Types::String, Types::String);
+            taxCodeFormFields.insert(fieldStr(TaxTable, TaxCode), _taxCode);
+            taxCodeUrl = DocGlobalHelper::generateRecordUrl(menuItemDisplayStr(TaxTable),
+                            MenuItemType::Display,
+                            formDataSourceStr(TaxTable, TaxTable),
+                            taxCodeFormFields);
+            taxCodeUrlMap.add(_taxCode, taxCodeUrl);
+        }
+
+        return taxCodeUrl;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

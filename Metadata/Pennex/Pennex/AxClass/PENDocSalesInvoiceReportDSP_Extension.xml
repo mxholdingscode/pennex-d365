@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENDocSalesInvoiceReportDSP_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for the <c>DocSalesInvoiceReportDSP</c> class.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 49985: Add fields as an option to use in the sales invoice docentric report dated 12/09/2024
+/// </remarks>
+[ExtensionOf(classStr(DocSalesInvoiceReportDSP))]
+public final class PENDocSalesInvoiceReportDSP_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>addDataFieldsForHeader</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adding new fields ship date, commission group, employee responsible, shipping address name and shipping address location to the report.
+    /// </summary>
+    /// <param name = "_addingRecord">addingRecord</param>
+    /// <param name = "_header">sales invoice header</param>
+    protected void addDataFieldsForHeader(DocXmlRecord _addingRecord, SalesInvoiceHeaderFooterTmp _header)
+    {
+        #define.DateSequence(213)
+
+        next addDataFieldsForHeader(_addingRecord, _header);
+
+        SalesInvoiceHeaderFooterTmp salesInvoiceHeader = _header;
+
+        SalesTable salesTableLoc =  CustInvoiceJour::findRecId(salesInvoiceHeader.JournalRecId).salesTable();
+
+        CustPackingSlipJour custPackingSlipJour;
+
+        select firstonly DeliveryDate from custPackingSlipJour
+            where custPackingSlipJour.SalesId == salesTableLoc.SalesId;
+        
+        str shipDate = date2Str(custPackingSlipJour.DeliveryDate, #DateSequence, DateDay::Digits2, DateSeparator::Slash, DateMonth::Digits2, DateSeparator::Slash, DateYear::Digits4);
+
+        _addingRecord.addCalculatedField("@PEN:PENShipDate", shipDate);
+
+        _addingRecord.addCalculatedField("@PEN:PENCommissionGroup", salesTableLoc.CommissionGroup);
+
+        _addingRecord.addCalculatedField("@PEN:PENEmployeeResponsible", HcmWorker::find(salesTableLoc.WorkerSalesResponsible).name());
+
+        // NS Developed by Phani Vamsi for change Request 49986: Docentric development dated 09/10/2024. Using method custInvoiceJour() to get the journal record in proforma invoice scenario.
+        SalesTable salesTable = this.custInvoiceJour().salesTable();
+
+        _addingRecord.addCalculatedField("@PEN:ShippingAddressName", salesTable.DeliveryName);
+
+        _addingRecord.addCalculatedField("@PEN:ShippingAddressLocation", salesTable.deliveryAddress().Address);
+        // NE Developed by Phani Vamsi for change Request 49986: Docentric development dated 09/10/2024
+
+        // NS Developed by Shrunitha for change Request 52703: Docentric development dated 03/05/2025
+        _addingRecord.addCalculatedField("@PEN:PENCashDiscount", salesTable.CashDisc);
+        // NE Developed by Shrunitha for change Request 52703: Docentric development dated 03/05/2025
+
+        // NS Developed by Deepika for change Request 49986: Docentric development dated 28/10/2024.
+        SalesTable  retSalesTable;
+        SalesLine   retSalesLine;
+        SalesLine   repSalesLine;
+
+        switch (salesTable.SalesType)
+        {
+            // Add Original Sales Order number to Sales Invoice report
+            case SalesType::Sales:
+                select firstonly InventTransIdReturn from retSalesLine
+                    join retSalesTable
+                    where retSalesTable.SalesId == retSalesLine.SalesId
+                    && retSalesTable.ReturnItemNum == salesTable.ReturnItemNum
+                    && retSalesTable.ReturnReplacementId == salesTable.SalesId;
+
+                select firstonly SalesId from repSalesLine
+                    where repSalesLine.InventTransId == retSalesLine.InventTransIdReturn;
+
+                _addingRecord.addCalculatedField("@PEN:OrigSalesOrder", repSalesLine.SalesId);
+                break;
+
+            // Add original sales order number to return order invoice
+            case SalesType::ReturnItem:
+                select firstonly InventTransIdReturn from retSalesLine
+                    join retSalesTable
+                    where retSalesTable.SalesId == salesTable.SalesId
+                    && retSalesTable.SalesId == retSalesLine.SalesId
+                    && retSalesTable.ReturnItemNum == salesTable.ReturnItemNum;
+
+                select firstonly SalesId from repSalesLine
+                    where repSalesLine.InventTransId == retSalesLine.InventTransIdReturn;
+
+                _addingRecord.addCalculatedField("@PEN:OrigSalesOrder", repSalesLine.SalesId);
+                break;
+        }
+        // NE Developed by Deepika for change Request 49986: Docentric development dated 28/10/2024.
+
+        // NS Developed by Deepika for Enhancement 49985 to add the BOL id dated 12/11/2024.
+        CustPackingSlipJour             custPackSlipJour;
+        WHSLoadTableCustPackingSlipJour whsLoadCustPackSlipJour;
+        CustInvoiceTrans                custInvTrans;
+        WHSLoadLine                     loadLine;
+        WHSBillOfLading                 billOfLading;
+
+        CustInvoiceJour custInvJour = this.custInvoiceJour();
+
+        select firstonly custInvTrans
+            where custInvTrans.SalesId == custInvJour.SalesId
+            && custInvTrans.InvoiceId == custInvJour.InvoiceId
+            && custInvTrans.InvoiceDate == custInvJour.InvoiceDate
+            && custInvTrans.numberSequenceGroup == custInvJour.numberSequenceGroup;
+
+        PackingSlipId packingSlipId = custInvTrans.packingSlipId(custInvTrans);
+
+        select firstonly BillOfLadingId from billOfLading
+            join RecId from custPackSlipJour
+                where custPackSlipJour.PackingSlipId == packingSlipId
+            join WHSLoadTableLoadId from whsLoadCustPackSlipJour
+                where whsLoadCustPackSlipJour.CustPackingSlipJourRecId == custPackSlipJour.RecId
+            join ShipmentId from loadLine
+                where loadLine.LoadId == whsLoadCustPackSlipJour.WHSLoadTableLoadId
+                && loadLine.OrderNum == salesTable.SalesId
+                && billOfLading.ShipmentId == loadLine.ShipmentId;
+
+        _addingRecord.addCalculatedField("@PEN:PENBillOfLadingId", billOfLading.BillOfLadingId);
+        // NE Developed by Deepika for Enhancement 49985 to add the BOL id dated 12/11/2024.
+
+        // NS Developed by Deepika for change Request 51977: Docentric development dated 19/11/2024.
+        _addingRecord.addCalculatedField("@PEN:PENIntercompanyPONum", salesTable.InterCompanyPurchId);
+        // NE Developed by Deepika for change Request 51977: Docentric development dated 19/11/2024.
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

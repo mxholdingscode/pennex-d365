@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_CustTransForm_EventHandler</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+class SKS_CustTransForm_EventHandler
+{    
+    
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>CustTrans_OnQueryExecuting</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    [FormDataSourceEventHandler(formDataSourceStr(CustTrans, CustTrans), FormDataSourceEventType::QueryExecuting)]
+    public static void CustTrans_OnQueryExecuting(FormDataSource sender, FormDataSourceEventArgs e)
+    {
+        CustDirectDebitMandate custDirectDebitMandateTable;
+        FormRun formRun = sender.formRun();
+        
+        if (formRun.args().menuItemName() == menuitemDisplayStr(SKS_DD_CustTransInvoice))
+        {
+            //adding query range for invoice
+            SysQuery::findOrCreateRange(sender.query().dataSourceName(sender.name()), fieldnum(CustTrans,TransType))
+                    .value(strFmt(' ((%1 == %2) || (%1 == %3) || (%1 == %4)) ',
+                    fieldStr(CustTrans,TransType),
+                    any2int(LedgerTransType::Sales),
+                    any2int(LedgerTransType::GeneralJournal),
+                    any2int(LedgerTransType::Cust) ));
+        }
+        else if (formRun.args().menuItemName() == menuitemDisplayStr(SKS_DD_CustTransPayments))
+        {
+            custDirectDebitMandateTable = formRun.args().record();
+
+            //adding query range for direct debit payment.
+            SysQuery::findOrCreateRange(sender.query().dataSourceName(sender.name()), fieldnum(CustTrans,TransType))
+                    .value(strFmt('( ((%1 == %2) && (%4 == %5)) || ((%1 == %3) && (%4 == %5)) )',
+                    fieldStr(CustTrans,TransType),
+                    any2int(LedgerTransType::CashDiscount),
+                    any2int(LedgerTransType::Payment),
+                    fieldStr(CustTrans,SKS_DD_IsDirectDebit),
+                    any2int(NoYes::Yes) ));
+
+            sender.query().dataSourceName(sender.name()).addRange(fieldnum(CustTrans, DirectDebitMandate)).value(queryValue(custDirectDebitMandateTable.RecId));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>CustTrans_OnActivated</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// enable/disable bankaccountinfo button -- // devops-16863
+    /// </summary>
+    /// <param name="sender">sender</param>
+    /// <param name="e">e</param>
+    [FormDataSourceEventHandler(formDataSourceStr(CustTrans, CustTrans), FormDataSourceEventType::Activated)]
+    public static void CustTrans_OnActivated(FormDataSource sender, FormDataSourceEventArgs e)
+    {
+        FormDataSource      fds = sender.formRun().dataSource("CustTrans");
+        CustTrans           loccustTrans = fds.cursor();
+        FormRun             fr = sender.formRun();
+        FormControl         fc = fr.design(0).controlName("SKS_BR_BankStatementInfo");
+        boolean             isBankRecRecord;
+
+        LedgerTransVoucherLink ledgerTransVoucherLink, locledgerTransVoucherLink, currentLink;
+        GeneralJournalEntry locGeneralJournalEntry, lGeneralJournalEntry;
+        SubledgerVoucherGeneralJournalEntry lSubledgerVoucherGeneralJournalEntry;
+        SKS_BR_BankTran locSKS_BR_BankTran;
+
+        select firstonly locGeneralJournalEntry
+                where locGeneralJournalEntry.SubledgerVoucher == locCustTrans.Voucher &&
+                    locGeneralJournalEntry.DocumentDate == locCustTrans.DocumentDate;
+
+        SubledgerVoucherGeneralJournalEntry locSubledgerVoucherGeneralJournalEntry = subledgerVoucherGeneralJournalEntry::findByGeneralJournalEntry(locGeneralJournalEntry);
+        Voucher tempVoucher = locSubledgerVoucherGeneralJournalEntry.Voucher;
+        TransDate tempAccountingDate = locSubledgerVoucherGeneralJournalEntry.AccountingDate;
+
+        RecId voucherGroupId = LedgerTransVoucherLink::findVoucherGroupId(tempVoucher, tempAccountingDate);
+
+        select firstonly RecId from currentLink
+                where currentLink.VoucherGroupId == voucherGroupId
+                    && currentLink.Voucher == tempVoucher
+                    && currentLink.TransDate == tempAccountingDate;
+
+        if(currentLink)
+        {
+            select firstonly crosscompany * from ledgerTransVoucherLink
+                    where ledgerTransVoucherLink.VoucherGroupId == voucherGroupId && ledgerTransVoucherLink.RecId != currentLink.RecId &&
+                        ledgerTransVoucherLink.DataAreaId != currentLink.DataAreaId
+                exists join lSubledgerVoucherGeneralJournalEntry
+                    where ledgerTransVoucherLink.Voucher == lSubledgerVoucherGeneralJournalEntry.Voucher &&
+                        ledgerTransVoucherLink.TransDate == lSubledgerVoucherGeneralJournalEntry.AccountingDate &&
+                        ledgerTransVoucherLink.dataAreaId == lSubledgerVoucherGeneralJournalEntry.VoucherDataAreaId
+                exists join  lGeneralJournalEntry
+                    where lSubledgerVoucherGeneralJournalEntry.GeneralJournalEntry == lGeneralJournalEntry.RecId;
+
+                changecompany(ledgerTransVoucherLink.company())
+                {
+                    locSKS_BR_BankTran = null;
+
+                    if(ledgerTransVoucherLink)
+                    {
+                        select firstonly locSKS_BR_BankTran
+                                where locSKS_BR_BankTran.RecId == SKS_BR_BankTranVoucher::findByLedgerVoucher(ledgerTransVoucherLink.Voucher).BankTranRecId;
+                    }
+                }
+        }
+        else
+        {
+            select firstonly locSKS_BR_BankTran
+                    where locSKS_BR_BankTran.RecId == SKS_BR_BankTranVoucher::findByLedgerVoucher(locCustTrans.Voucher).BankTranRecId;
+        }
+
+        // 23017 - check jour directly
+        if (!locSKS_BR_BankTran)
+        {
+            LedgerJournalTrans jourTrans = LedgerJournalTrans::findJournalForVoucher(loccustTrans.Voucher, loccustTrans.TransDate);
+            if (jourTrans)
+            {
+                select firstonly locSKS_BR_BankTran
+                 where locSKS_BR_BankTran.PaymentJournalNum == jourTrans.JournalNum;
+            }
+        }
+
+
+        if(locSKS_BR_BankTran.RecId)
+        {
+            fc.enabled(true);
+        }
+        else
+        {
+            fc.enabled(false);
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocLabelBrowserContextMenuDefinition</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using System.ComponentModel.Composition;
+
+#define.DocLabelBrowserContextMenuDefinition_ID('LabelBrowserGlobalLabelId')
+
+/// <summary>
+/// The DocLabelBrowserContextMenuDefinition class defines the context menu definition for label browser.
+/// </summary>
+[ExportAttribute(identifierStr(Dynamics.AX.Application.DocContextMenuDefinitionBase)),
+    ExportMetadataAttribute(extendedTypeStr(DocContextMenuDefinitionId), #DocLabelBrowserContextMenuDefinition_ID)
+]
+public class DocLabelBrowserContextMenuDefinition extends DocContextMenuDefinitionBase
+{
+    public const int SearchMenuOption = 1;
+    public const int CopyMenuOption = 2;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the ID of the context menu definition.
+    /// </summary>
+    /// <returns>The context menu definition ID</returns>
+    public DocContextMenuDefinitionId getId()
+    {
+        return #DocLabelBrowserContextMenuDefinition_ID;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>isEnabled</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Indicates whether the custom context menu definition is enabled.
+    /// </summary>
+    /// <returns>True if the context definition is enabled; otherwise false</returns>
+    public boolean isEnabled()
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getContextMenuOptions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the custom context menu definition for the specified form control.
+    /// </summary>
+    /// <param name = "_formControl">An instance of the FormControl object</param>
+    /// <returns>An instance of the ContextMenu object</returns>
+    public ContextMenu getContextMenuOptions(FormControl _formControl)
+    {
+        ContextMenu menu = new ContextMenu();
+
+        // Add the SearchGlobalLabelId and Copy to clipboard menu item to the context menu
+        this.addContextMenuOption(menu, _formControl, "@DocentricAX5:CopyGlobalLabelId", CopyMenuOption);
+        this.addContextMenuOption(menu, _formControl, "@DocentricAX5:SearchGlobalLabelId", SearchMenuOption);                
+
+        return menu;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>selectedMenuOption</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Performs an action specified for the selected menu option (menu item) from the context menu definition.
+    /// </summary>
+    /// <param name = "_selectedOption">Selected menu option (menu item) from the context menu</param>
+    /// <param name = "_formControl">An instance of the FormControl object</param>
+    public void selectedMenuOption(int _selectedOption, FormControl _formControl)
+    {
+        DocLabelBrowserTmp callerRecord = _formControl.dataSourceObject().cursor();
+
+        switch (_selectedOption)
+        {
+            case SearchMenuOption:                
+                if (callerRecord)
+                {
+                    // Get the controls from the form and run the search
+                    FormRun callerFormRun = _formControl.formRun();
+                    FormStringControl searchText = callerFormRun.design().controlName(formControlStr(DocLabelBrowser, SearchText)); 
+                    FormComboBoxControl findOptions = callerFormRun.design().controlName(formControlStr(DocLabelBrowser, FindOptions));
+                    FormButtonControl searchButton = callerFormRun.design().controlName(formControlStr(DocLabelBrowser, StartSearchBtn));
+                            
+                    searchText.text(callerRecord.GlobalLabelId);
+                    findOptions.selection(DocLabelFindOptions::ExactMatch);
+                    searchButton.clicked();
+                }
+                break;
+
+            case CopyMenuOption:                                    
+                if (callerRecord)
+                {
+                    DocClipboardHelper::copyToClipboard(callerRecord.GlobalLabelID, "@DocentricAX5:TextCopiedToClipboard");
+                }
+                break;
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canAddContextMenuOption</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks whether the specified menu option (menu item) can be added to the context menu for
+    /// the specified form control.
+    /// </summary>
+    /// <param name = "_formControl">An instance of the FormControl object</param>
+    /// <param name = "_menuOptionId">Menu option (menu item) ID</param>
+    /// <returns>True if the specified menu option (menu item) can be added to the context menu; otherwise false</returns>
+    public boolean canAddContextMenuOption(FormControl _formControl, int _menuOptionId)
+    {
+        switch (_menuOptionId)
+        {
+            case SearchMenuOption:
+            case CopyMenuOption:
+                // Check whether the menu item can be added to the context menu
+                return this.canAddSearchAndCopyMenuItem(_formControl);
+        }
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canAddSearchAndCopyMenuItem</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Checks whether the menu item can be added to the context menu for
+    /// the specified form control.
+    /// </summary>
+    /// <param name = "_formControl">An instance of the FormControl object</param>
+    /// <returns>True if the menu item can be added to the context menu; otherwise false</returns>
+    private boolean canAddSearchAndCopyMenuItem(Object _formControl)
+    {
+        // Check whether the menu item Copy can be added to the context menu
+        if (_formControl.formRun().name() != formStr(DocLabelBrowser))
+        {
+            return false;
+        }
+        // Check whether a form control is visible
+        if (!_formControl.visible())
+        {
+            return false;
+        }
+        // Check if the control is data bound        
+        if (!objectHasMethod(_formControl, 'dataField') || !objectHasMethod(_formControl, 'dataSource'))
+        {
+            return false;
+        }
+        // Check whether a form control is bound to the form data source
+        if (!_formControl.dataField() || !_formControl.dataSource())
+        {
+            return false;
+        }
+        // Check whether bound form data source has any record
+        DocLabelBrowserTmp callerRecord = _formControl.dataSourceObject().cursor();
+        if (!callerRecord)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SKS_XRC_EFT_UPDFormatHeader</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+class SKS_XRC_EFT_UPDFormatHeader extends RunBase
+{
+    /// <summary>
+    /// Class entry point. The system will call this method when a designated menu 
+    /// is selected or when execution starts and this class is set as the startup class.
+    /// </summary>
+    /// <param name = "_args">The specified arguments.</param>     
+    
+    SKS_EFT_FormatId                formatID;
+    SKS_EB_CodeSource               formatCodeSource;
+    SKS_EB_Version                  foramtGroupversion;
+    SKS_EFT_DataContractVersion     DataContractVersion;
+    
+    PayrollPayStatement payrollPayStatement;
+    PayrollPayStatementRecId payrollPayStatementRecId;
+    DialogField fldformatID;
+    DialogField fldformatCodeSource;
+    DialogField fldforamtGroupversion;
+    DialogField fldDataContractVersion;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>pack</Name>
+				<Source><![CDATA[
+    public container pack()
+    {
+        return conNull();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>unpack</Name>
+				<Source><![CDATA[
+    public boolean unpack(container packedClass)
+    {
+        return true;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dialog</Name>
+				<Source><![CDATA[
+    public Object dialog()
+    {
+        Dialog dialog = super();
+
+        dialog.caption("Format header update options. Provide Format ID and enter values to update");
+
+        fldformatID = dialog.addField(extendedTypeStr(SKS_EFT_FormatId), "Format Id");
+        fldformatCodeSource = dialog.addField(EnumStr(SKS_EB_CodeSource), "Format group code Source");
+        fldforamtGroupversion = dialog.addField(extendedTypeStr(SKS_EB_Version), "File format group version");
+        fldDataContractVersion = dialog.addField(extendedTypeStr(SKS_EFT_DataContractVersion), "Format group data contract version");
+
+        return dialog;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getFromDialog</Name>
+				<Source><![CDATA[
+    public boolean getFromDialog()
+    {
+        formatID = fldformatID.value();
+        formatCodeSource = fldformatCodeSource.value();
+        foramtGroupversion = fldforamtGroupversion.value();
+        DataContractVersion = fldDataContractVersion.value();
+        return super();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    public void run()
+    {
+        SKS_EFT_FileFormat              sks_EFT_FileFormat;
+
+        select FormatId from sks_EFT_FileFormat where sks_EFT_FileFormat.FormatId == formatID;
+
+        if (sks_EFT_FileFormat)
+        { 
+           this.UpdateFormat();
+        }
+        else
+        {
+            info("Format not found, please enter a valid format id");
+        }
+        
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>UpdateFormat</Name>
+				<Source><![CDATA[
+    private void UpdateFormat()
+    {
+        SKS_EFT_FileFormat              sks_EFT_FileFormat;        
+
+        ttsbegin;
+
+        while select forUpdate crossCompany  sks_EFT_FileFormat
+                where sks_EFT_FileFormat.FormatId  == formatID
+        {
+            changecompany(sks_EFT_FileFormat.dataAreaId)
+            {
+                sks_EFT_FileFormat.FormatGroupCodeSource = formatCodeSource; 
+                sks_EFT_FileFormat.FormatGroupVersion = foramtGroupversion ? foramtGroupversion : sks_EFT_FileFormat.FormatGroupVersion;
+                sks_EFT_FileFormat.FormatGroupDataContractVersion = DataContractVersion ? DataContractVersion : sks_EFT_FileFormat.FormatGroupDataContractVersion;
+
+                sks_EFT_FileFormat.update();
+            }
+        }
+
+        ttscommit;
+        
+        info (strFmt("Format %1 updated",formatID));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    public static void main(Args _args)
+    {
+        SKS_XRC_EFT_UPDFormatHeader formatHeader_Upd_Del = new SKS_XRC_EFT_UPDFormatHeader();
+
+        if (formatHeader_Upd_Del.prompt())
+        {
+            formatHeader_Upd_Del.run();
+        }
+
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

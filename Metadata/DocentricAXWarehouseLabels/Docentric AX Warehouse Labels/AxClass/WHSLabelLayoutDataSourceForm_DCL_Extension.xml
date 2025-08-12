@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>WHSLabelLayoutDataSourceForm_DCL_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+using UL = Docentric.AX.Framework.Utilities;
+
+/// <summary>
+/// The class WHSLabelLayoutDataSourceForm_DCL_Extension is an extension of the form WHSLabelLayoutDataSource.
+/// </summary>
+[ExtensionOf(formStr(WHSLabelLayoutDataSource))]
+public final class WHSLabelLayoutDataSourceForm_DCL_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>init</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the form.
+    /// </summary>
+    public void init()
+    {
+        next init();
+
+        // Set the form controls depending on whether the License Plate Labels feature is enabled or disabled
+        DocWHSLicensePlateLabelHelper::applyFeatureToFormRun(this);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>CreateDocentricDSQueryButton_DCL_OnClicked_DCL</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the CreateDocentricDSQueryButton_DCL button is clicked.
+    /// </summary>
+    public void CreateDocentricDSQueryButton_DCL_OnClicked_DCL()
+    {
+        // Warn the user about existing Docentric templates that use the Docentric DS query
+        // and ask the user whether the Docentric DS query can be changed
+        if (!this.canChangeDocentricDSQuery(false))
+        {
+            return;
+        }
+
+        // Create an instance of the DocQueryWithMethods object from the DocentricDSQuery container
+        DocQueryWithMethods docQueryWithMethods = DocQueryWithMethods::create(WHSLabelLayoutDataSource.DocentricDSQuery_DCL);
+        if (docQueryWithMethods == null)
+        {
+            return;
+        }
+        // Get the saved query from the instance of the DocQueryWithMethods object
+        PackedQueryRun packedCustomQuery = docQueryWithMethods.parmQuery() ? docQueryWithMethods.parmQuery().pack() : conNull();
+        
+        // Get the default query for the specified label layout type
+        System.Object[] params = new System.Object[1]();
+        params.SetValue(WHSLabelLayoutDataSource.LayoutType, 0);
+        QueryRun defaultQueryRun = UL.ReflectionHelper::InvokeInstanceMethod(labelLayoutForm, identifierStr(getDefaultQueryRun), params);
+
+        // Initialize an instance of the QueryRun object for editing the query
+        int lines = infologLine();
+        SysQueryRun queryRun = WHSFormHelper::initializeQueryRunForEditing(
+                                    packedCustomQuery,
+                                    WHSLabelLayoutDataSource.LabelLayoutDataSourceId,
+                                    defaultQueryRun);
+        // Remove the message 'The query has been reset' from the infolog added by the method above.
+        infolog.clear(lines);
+
+        queryRun.parmDocentricExtensionEnabled_DC(true);
+        queryRun.parmTableJoinsParam_DC(DocSysQueryFormTableJoinsParam::CanUpdate);
+        queryRun.parmAllowEditDataSourceNames_DC(true);
+        queryRun.parmTableFieldsParam_DC(DocSysQueryFormTableFieldsParam::CanUpdate);
+        queryRun.parmTableMethodsParam_DC(DocSysQueryFormTableMethodsParam::CanUpdate);
+        queryRun.parmPreview_DC(true);
+        queryRun.parmAllowExportImportQuery_DC(DocSysQueryFormAllowExportImportParam::ExportImport);
+        queryRun.parmTableMethodsSelected_DC(docQueryWithMethods.parmQueryTableMethodsSelectedMap());
+        queryRun.title(strFmt("@DocentricAXLicensePlateLabels:WHSLabelLayoutDocentricDSQueryTitle", WHSLabelLayoutDataSource.LabelLayoutDataSourceId));
+
+        // Edit the query
+        if (queryRun.prompt())
+        {
+            // Store the changes of the query and selected methods back to the instance of the DocQueryWithMethods object
+            docQueryWithMethods.parmQuery(queryRun.query());
+            docQueryWithMethods.parmQueryTableMethodsSelectedMap(queryRun.parmTableMethodsSelected_DC());
+
+            // Pack the instance of the DocQueryWithMethods object and update the DocentricDSQuery container field
+            WHSLabelLayoutDataSource.DocentricDSQuery_DCL = docQueryWithMethods.pack();
+            WHSLabelLayoutDataSource.write();
+            WHSLabelLayoutDataSource_ds.research(true);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>RemoveDocentricDSQueryButton_DCL_OnClicked_DCL</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the RemoveDocentricDSQueryButton_DCL button is clicked.
+    /// </summary>
+    public void RemoveDocentricDSQueryButton_DCL_OnClicked_DCL()
+    {
+        // Warn the user about existing Docentric templates that use the Docentric DS query
+        // and ask the user whether the Docentric DS query can be changed
+        if (this.canChangeDocentricDSQuery(true))
+        {
+            // Remove the Docentric DS query
+            WHSLabelLayoutDataSource.DocentricDSQuery_DCL = conNull();
+            WHSLabelLayoutDataSource.IsDocentricDSActive_DCL = false;
+            WHSLabelLayoutDataSource.write();
+            WHSLabelLayoutDataSource_ds.research(true);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>ActivateDocentricDSButton_DCL_OnClicked_DCL</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when the ActivateDocentricDSQueryButton_DCL button is clicked.
+    /// </summary>
+    public void ActivateDocentricDSButton_DCL_OnClicked_DCL()
+    {
+        // Activate/deactivate the Docentric DS
+        WHSLabelLayoutDataSource.IsDocentricDSActive_DCL = WHSLabelLayoutDataSource.IsDocentricDSActive_DCL == false;
+        WHSLabelLayoutDataSource.modifiedField(fieldNum(WHSLabelLayoutDataSource, IsDocentricDSActive_DCL));
+        WHSLabelLayoutDataSource.write();
+        WHSLabelLayoutDataSource_ds.research(true);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>WHSLabelLayoutDataSource_OnActivated_DCL</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Called when a record in the WHSLabelLayoutDataSource data source is active.
+    /// </summary>
+    /// <param name = "_dataSource">Form data source</param>
+    public void WHSLabelLayoutDataSource_OnActivated_DCL(FormDataSource _dataSource)
+    {
+        this.setControls_DCL();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setControls_DCL</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Enable/disable the controls for the active data source depending on the selected row.
+    /// </summary>
+    private void setControls_DCL()
+    {
+        boolean enabled = WHSLabelLayoutDataSource.LayoutType == WHSLabelLayoutType::LicensePlateLabel;
+
+        // Docentric data source drop down menu button
+        DocentricDataSourceButton_DCL.enabled(enabled);
+
+        CreateDocentricDSQueryButton_DCL.enabled(enabled);
+        if (WHSLabelLayoutDataSource.isDocentricDSConfigured_DCL() == false)
+        {
+            // Create DS query
+            CreateDocentricDSQueryButton_DCL.text("@DocentricAXLicensePlateLabels:WHSLabelLayoutCreateDocentricDSQuery");
+            CreateDocentricDSQueryButton_DCL.helpText("@DocentricAXLicensePlateLabels:WHSLabelLayoutCreateDocentricDSQueryHelp");
+        }
+        else
+        {
+            // Edit DS query
+            CreateDocentricDSQueryButton_DCL.text("@DocentricAXLicensePlateLabels:WHSLabelLayoutEditDocentricDSQuery");
+            CreateDocentricDSQueryButton_DCL.helpText("@DocentricAXLicensePlateLabels:WHSLabelLayoutEditDocentricDSQueryHelp");
+        }
+        // Remove DS query
+        RemoveDocentricDSQueryButton_DCL.enabled(enabled && WHSLabelLayoutDataSource.isDocentricDSConfigured_DCL());
+
+        ActivateDocentricDSButton_DCL.enabled(enabled && WHSLabelLayoutDataSource.isDocentricDSConfigured_DCL());
+        if (WHSLabelLayoutDataSource.IsDocentricDSActive_DCL == false)
+        {
+            // Activate Docentric DS
+            ActivateDocentricDSButton_DCL.text("@DocentricAXLicensePlateLabels:WHSLabelLayoutActivateDocentricDS");
+            ActivateDocentricDSButton_DCL.helpText("@DocentricAXLicensePlateLabels:WHSLabelLayoutActivateDocentricDSHelp");
+        }
+        else
+        {
+            // Deactivate Docentric DS
+            ActivateDocentricDSButton_DCL.text("@DocentricAXLicensePlateLabels:WHSLabelLayoutDeactivateDocentricDS");
+            ActivateDocentricDSButton_DCL.helpText("@DocentricAXLicensePlateLabels:WHSLabelLayoutDeactivateDocentricDSHelp");
+        }
+
+        WHSLabelLayoutDataSource_ds.object(fieldNum(WHSLabelLayoutDataSource, IsDocentricDSActive_DCL)).allowEdit(false);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>canChangeDocentricDSQuery</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the flag indicating whether the Docentric data source query can be changed.
+    /// </summary>
+    /// <param name = "isDocentricDSQueryRemoved">Indicates whether the Docentric DS query is removed</param>
+    /// <returns>True if the Docentric data source query can be changed; otherwise false</returns>
+    private boolean canChangeDocentricDSQuery(boolean isDocentricDSQueryRemoved = false)
+    {
+        boolean canChangeQuery = true;
+
+        DocReportTemplate docReportTemplate;
+
+        // Count the number of Docentric templates that use the Docentric DS query
+        select count(RecId) 
+            from docReportTemplate
+            where docReportTemplate.LabelLayoutDataSourceId_DCL == WHSLabelLayoutDataSource.LabelLayoutDataSourceId;
+
+        int64 docTemplateCnt = docReportTemplate.RecId;
+
+        // Check if there are Docentric templates that use the Docentric DS query
+        if (docTemplateCnt > 0)
+        {
+            // Warn the user about existing Docentric templates that use the Docentric DS query
+            // and ask the user whether the Docentric DS query can be changed
+            str strMessage;
+            if (isDocentricDSQueryRemoved)
+            {
+                strMessage = strFmt("@DocentricAXLicensePlateLabels:WHSLabelLayoutDocentricDSQueryRemove", docTemplateCnt);
+            }
+            else
+            {
+                strMessage = strFmt("@DocentricAXLicensePlateLabels:WHSLabelLayoutDocentricDSQueryChanged", docTemplateCnt);
+            }
+
+            canChangeQuery = Box::yesNo(strMessage, DialogButton::No) == DialogButton::Yes;
+        }
+
+        return canChangeQuery;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

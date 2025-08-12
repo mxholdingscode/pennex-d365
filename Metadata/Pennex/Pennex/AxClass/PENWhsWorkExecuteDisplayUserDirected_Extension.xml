@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENWhsWorkExecuteDisplayUserDirected_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for the <c>whsWorkExecuteDisplayUserDirected</c> class.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Change Request 52522: Automate "Full" and "Overpick" functions in scanner for sales and transfer loading - Intercompany automation #1 dated 04/03/2025
+/// </remarks>
+[ExtensionOf(classStr(whsWorkExecuteDisplayUserDirected))]
+final class PENWhsWorkExecuteDisplayUserDirected_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>displayForm</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds form controls to be displayed based on the pass values to automate Full and Overpick process for sales and transfer order loading.
+    /// </summary>
+    /// <param name = "_con">
+    /// Container containing the state of the previous form.
+    /// </param>
+    /// <param name = "_buttonClicked">
+    /// Clicked button in the previous form, empty string by default.
+    /// </param>
+    /// <returns>
+    /// Container containing the state of the form to be displayed.
+    /// </returns>
+    public container displayForm(container _con, str _buttonClicked)
+    {
+        #WHSRF
+        #WHSWorkExecuteDisplayCases
+        #WHSWorkExecuteControlElements
+
+        container ret;
+        container con = _con;
+
+        WHSRFMenuItemTable menuItemTable = WHSRFMenuItemTable::find(pass.lookupStr(#MenuItem));
+
+        // The below code is to build the Sales put screen. 
+        // We are checking if the step value is 1 and PENAutomateFullOverPick checkbox is enabled and PENCustomFull value is 1 and PENCustomPick is 0 then execute the below code.
+        if ((step == 1) && menuItemTable.PENAutomateFullOverPick && (pass.exists(PENWHSWorkExecuteDisplayCustomControls::PENCustomFull) && (!pass.exists(PENWHSWorkExecuteDisplayCustomControls::PENCustomPick))))
+        {
+            // Assign the step for Put process
+            step = #Pick;
+
+            // Update the pass values required to build the Put screen
+            if (pass.exists(#PrevStep))
+            {
+                pass.remove(#PrevStep);
+            }
+
+            // Remove the DetermineStep from the pass(because this step will create the Sales pick screen which we do not need)
+            if (pass.exists(#DetermineStep))
+            {
+                pass.remove(#DetermineStep);
+            }
+
+            // Update the QtyWork with the FullQty value
+            if (pass.exists(#QtyWork))
+            {
+                pass.remove(#QtyWork);
+                pass.insert(#QtyWork, pass.lookupNum(#FullQty));
+            }
+
+            // Update the InventQtyWork with the FullQty value
+            if (pass.exists(#InventQtyWork))
+            {
+                pass.remove(#InventQtyWork);
+                pass.insert(#InventQtyWork, pass.lookupNum(#FullQty));
+            }
+
+            // Update the QtyLeft with the FullQty value
+            if (pass.exists(#QtyLeft))
+            {
+                pass.remove(#QtyLeft);
+                pass.insert(#QtyLeft, pass.lookupNum(#FullQty));
+            }
+
+            // Remove the FullQty from the pass as the split work(Full process) is completed.
+            if (pass.exists(#FullQty))
+            {
+                pass.remove(#FullQty);
+            }
+
+            // Insert the pass with the PENCustomPick with the value 1. Next time if the value for PENCustomPick is 1 this loop with not execute.
+            pass.insert(PENWHSWorkExecuteDisplayCustomControls::PENCustomPick, 1);
+
+            // Pack the updated pass values and insert to the 2nd position of the container.
+            con = conPoke(con, 2, pass.pack());
+        }
+
+        // The below code is to do the Full process and overpick process
+        // We are checking if the step value is #Pick and PENAutomateFullOverPick checkbox is enabled and PENCustomFull is 0 then execute the below code.
+        if ((step == #Pick) && menuItemTable.PENAutomateFullOverPick && (!pass.exists(PENWHSWorkExecuteDisplayCustomControls::PENCustomFull)))
+        {
+            // Check for the workline remaining quantity and unit id for the Full and overpick process
+            WHSWorkLine workLine;
+            select firstonly QtyRemain, UnitId from workLine
+                order by LineNum
+                where workLine.WorkId           == (pass.lookup(#WorkId))
+                    && workLine.Skipped         == NoYes::No
+                    && workLine.WorkStatus      < WHSWorkStatus::Skipped
+                    && workLine.ReplenDemand    == NoYes::No;
+
+            str licensePlateId;
+            str data;
+            int i;
+            str name;
+            str controlType;
+
+            // Search for license plate from the container. The container search is starting from the position 3.
+            for (i = 3; i <= conLen(con); i++)
+            {
+                container controlContainer = conPeek(con, i);
+                controlType = conPeek(controlContainer, #controlType);
+
+                // If the control type is text then check for the name and its value.
+                if (controlType == #RFText)
+                {
+                    data    = conPeek(controlContainer, #data);
+                    name    = conPeek(controlContainer, #name);
+
+                    if (name == #LicensePlateId)
+                    {
+                        // Once the license plate is found break the loop.
+                        licensePlateId = data;
+                        break;
+                    }
+                }
+            }
+
+            // Do the full or over pick process based on the quantity picked from the inventory for the scanned license plate.
+            if (pass.exists(#ItemId) && licensePlateId && pass.exists(#WMSLocationId))
+            {
+                // Find the quantity from on-hand inventory for the item id, license plate and location
+                InventSum inventSum = this.PENGetInventSum(pass.lookupStr(#ItemId), licensePlateId, pass.lookupStr(#WMSLocationId));
+                Qty qtyToPick = inventSum.AvailPhysical;
+
+                // Full process - If the quantity picked from the inventory for the scanned license plate is less than or equal to the remaining quantity on the workline then do the Full process
+                if (qtyToPick && qtyToPick <= workLine.QtyRemain)
+                {
+                    // Assign the step for Full process
+                    step = #SplitWork;
+
+                    // Update the FullQty with the quantity picked from inventory
+                    pass.insert(#FullQty, qtyToPick);
+
+                    // Update the PENCustomFull to 1
+                    pass.insert(PENWHSWorkExecuteDisplayCustomControls::PENCustomFull, 1);
+                }
+
+                // Overpick process - If the quantity picked from the inventory for the scanned license plate is greater than the remaining quantity on the workline then do the Overpick process
+                if (qtyToPick && qtyToPick > workLine.QtyRemain)
+                {
+                    // Assign the step for Overpick process
+                    pass.insert(#PrevStep, step);
+                    step = #OverpickStep;
+
+                    // Update the required pass values for the overpick process
+                    pass.insert(#Initiation, 1);
+                    pass.insert(#QtyToPick, qtyToPick);
+                    pass.insert(#UOM, workLine.UnitId);
+
+                    // Update the PENCustomOverPick to 1
+                    pass.insert(PENWHSWorkExecuteDisplayCustomControls::PENCustomOverPick, 1);
+                }
+            }
+        }
+
+        ret = next displayForm(con, _buttonClicked);
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENGetInventSum</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds the on-hand inventory for given item id, license plate id and location id.
+    /// </summary>
+    /// <param name = "_itemId">Item number</param>
+    /// <param name = "_licensePlateId">License plate number</param>
+    /// <param name = "_locationId">Location id</param>
+    /// <returns>On-hand inventory</returns>
+    public InventSum PENGetInventSum(ItemId _itemId, WHSLicensePlateId  _licensePlateId, InventLocationId _locationId)
+    {
+        InventSum   inventSum;
+        InventDim   inventDim;
+
+        if (_licensePlateId && _locationId && _itemId)
+        {
+            select firstonly AvailPhysical from inventSum
+                where inventSum.LicensePlateId  == _licensePlateId
+                    && inventSum.ItemId         == _itemId
+                    && inventSum.InventStatusId != ''
+                    && inventSum.ClosedQty		== NoYes::No
+                    && inventSum.PhysicalInvent > 0
+            exists join inventDim
+                where inventDim.inventDimId     == inventSum.InventDimId
+                    && inventDim.wMSLocationId  == _locationId;
+        }
+       
+        return inventSum;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

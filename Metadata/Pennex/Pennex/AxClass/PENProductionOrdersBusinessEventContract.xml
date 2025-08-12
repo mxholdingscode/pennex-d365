@@ -1,0 +1,327 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENProductionOrdersBusinessEventContract</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The data contract for a <c>PENProductionOrdersBusinessEventContract</c>.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Enhancement 44627: EPICS Integration dated 29/04/2024
+/// </remarks>
+[DataContract]
+public final class PENProductionOrdersBusinessEventContract extends BusinessEventsContract
+{
+    #define.Underscore('_')
+    #define.DateSequence(321)
+
+    private PENMESEPICSCustomer mesCustomer;
+    private String50 itemNumberVersion;
+    private PENMESEPICSUnit mesEpicsUnit;
+    private PENMESEPICSUser mesEpicsUser;
+    private ProdQtySched qtySched;
+    private str dlvDate;
+    private ProdId prodId;
+    private BOMId bomId;
+    private RouteId routeNum;
+    private InventSiteId inventSiteId;
+    private WrkCtrIdBase workCtrId;
+    private PENMESEPICSTypeCode mesEpicsTypeCode;
+
+    ProdParameters      prodParameters;
+    InventDim           inventDim;
+    UnitOfMeasure       unitOfMeasure;
+    UnitOfMeasureSymbol symbol;
+    WrkCtrCapRes        wrkCtrCapRes;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>newFromProductionOrder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Constructs a <c>ProductionOrderBusinessEventContract</c>.
+    /// </summary>
+    /// <param name = "_prodTable">The <c>ProdTable</c> record that has been released.</param>
+    /// <returns>An instance of <c>ProductionOrderReleasedBusinessEventContract</c>.</returns>
+    public static PENProductionOrdersBusinessEventContract newFromProductionOrder(ProdTable _prodTable)
+    {
+        PENProductionOrdersBusinessEventContract contract = new PENProductionOrdersBusinessEventContract();
+        contract.initialize(_prodTable);
+
+        return contract;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>new</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Default constructor for a class.
+    /// </summary>
+    private void new()
+    {
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initialize</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initialize the required parameters to be sent.
+    /// </summary>
+    /// <param name = "_prodTable">Production order.</param>
+    private void initialize(ProdTable _prodTable)
+    {
+        prodParameters = ProdParameters::find();
+
+        mesCustomer      = prodParameters.PENMESEPICSCustomer;
+        mesEpicsUser     = prodParameters.PENMESEPICSUser;
+        mesEpicsTypeCode = prodParameters.PENMESEPICSTypeCode;
+
+        symbol = InventTableModule::find(_prodTable.ItemId, ModuleInventPurchSales::Invent).UnitId;
+
+        mesEpicsUnit = UnitOfMeasure::findBySymbol(symbol, true).PENMESEPICSUnit;
+
+        qtySched        = _prodTable.QtySched;
+        dlvDate         = date2Str(_prodTable.DlvDate, #DateSequence, DateDay::Digits2, DateSeparator::Hyphen, DateMonth::Digits2, DateSeparator::Hyphen, DateYear::Digits4);
+        prodId          = _prodTable.ProdId;
+        bomId           = _prodTable.BOMId;
+        routeNum        = _prodTable.RouteId;
+
+        select firstonly inventDim
+            where inventDim.InventDimId == _prodTable.InventDimId;
+
+        inventSiteId      = inventDim.InventSiteId;
+        itemNumberVersion = _prodTable.ItemId + #Underscore + inventDim.InventVersionId;
+        
+        select firstonly wrkCtrCapRes
+            where wrkCtrCapRes.RefId == _prodTable.ProdId
+            && wrkCtrCapRes.OprPriority == RouteOprPriority::Primary;
+        workCtrId = wrkCtrCapRes.WrkCtrId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmMESCustomer</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for the MES customer
+    /// </summary>
+    /// <param name = "_mesCustomer">MES customer</param>
+    /// <returns>MES customer</returns>
+    [DataMember('MESCustomer'), BusinessEventsDataMember("MES Customer")]
+    public PENMESEPICSCustomer parmMESCustomer(PENMESEPICSCustomer _mesCustomer = mesCustomer)
+    {
+        mesCustomer = _mesCustomer;
+
+        return mesCustomer;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmItemNumberVersion</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for the Item number - Version
+    /// </summary>
+    /// <param name = "_itemNumberVersion">Item number - Version</param>
+    /// <returns>Item number - Version</returns>
+    [DataMember('ItemNumberVersion'), BusinessEventsDataMember("ItemNumber Version")]
+    public String50 parmItemNumberVersion(String50 _itemNumberVersion = itemNumberVersion)
+    {
+        itemNumberVersion = _itemNumberVersion;
+
+        return itemNumberVersion;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmMESEPICSUnit</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for the MES EPICS Unit
+    /// </summary>
+    /// <param name = "_mesEpicsUnit">MES EPICS Unit</param>
+    /// <returns>MES EPICS Unit</returns>
+    [DataMember('MESEPICSUnit'), BusinessEventsDataMember("MES EPICS Unit")]
+    public PENMESEPICSUnit parmMESEPICSUnit(PENMESEPICSUnit _mesEpicsUnit = mesEpicsUnit)
+    {
+        mesEpicsUnit = _mesEpicsUnit;
+
+        return mesEpicsUnit;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmMESEPICSUser</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for the MES EPICS User
+    /// </summary>
+    /// <param name = "_mesEpicsUser">MES EPICS User</param>
+    /// <returns>MES EPICS User</returns>
+    [DataMember('MESEPICSUser'), BusinessEventsDataMember("MES EPICS User")]
+    public PENMESEPICSUser parmMESEPICSUser(PENMESEPICSUser _mesEpicsUser = mesEpicsUser)
+    {
+        mesEpicsUser = _mesEpicsUser;
+
+        return mesEpicsUser;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmQtySched</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for the Scheduled Quantity
+    /// </summary>
+    /// <param name = "_qtySched">Scheduled Quantity</param>
+    /// <returns>Scheduled Quantity</returns>
+    [DataMember('ScheduledQuantity'), BusinessEventsDataMember("Quantity")]
+    public ProdQtySched parmQtySched(ProdQtySched _qtySched = qtySched)
+    {
+        qtySched = _qtySched;
+
+        return qtySched;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmDlvDate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for the Delivery Date
+    /// </summary>
+    /// <param name = "_dlvDate">Delivery Date</param>
+    /// <returns>Delivery Date</returns>
+    [DataMember('DeliveryDate'), BusinessEventsDataMember("Delivery Date")]
+    public str parmDlvDate(str _dlvDate = dlvDate)
+    {
+        dlvDate = _dlvDate;
+
+        return dlvDate;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmProdId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for the Production order number
+    /// </summary>
+    /// <param name = "_prodId">Production order number</param>
+    /// <returns>Production order number</returns>
+    [DataMember('ProdOrderNumber'), BusinessEventsDataMember("Production order number")]
+    public ProdId parmProdId(ProdId _prodId = prodId)
+    {
+        prodId = _prodId;
+
+        return prodId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmBOMId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for the BOM Id
+    /// </summary>
+    /// <param name = "_bomId">BOM Id</param>
+    /// <returns>BOM Id</returns>
+    [DataMember('BOMId'), BusinessEventsDataMember("BOM Id")]
+    public BOMId parmBOMId(BOMId _bomId = bomId)
+    {
+        bomId = _bomId;
+
+        return bomId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmRouteId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for the Route Id
+    /// </summary>
+    /// <param name = "_routeNum">Route Id</param>
+    /// <returns>Route Id</returns>
+    [DataMember('RouteId'), BusinessEventsDataMember("Route Id")]
+    public RouteId parmRouteId(RouteId _routeNum = routeNum)
+    {
+        routeNum = _routeNum;
+
+        return routeNum;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmInventSite</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for the Site Id
+    /// </summary>
+    /// <param name = "_inventSiteId">Site Id</param>
+    /// <returns>Site Id</returns>
+    [DataMember('InventSiteId'), BusinessEventsDataMember("Site")]
+    public InventSiteId parmInventSite(InventSiteId _inventSiteId = inventSiteId)
+    {
+        inventSiteId = _inventSiteId;
+
+        return inventSiteId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmWorkCtrId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for the Resource
+    /// </summary>
+    /// <param name = "_workCtrId">Resource</param>
+    /// <returns>Resource</returns>
+    [DataMember('Resource'), BusinessEventsDataMember("Resource")]
+    public WrkCtrIdBase parmWorkCtrId(WrkCtrIdBase _workCtrId = workCtrId)
+    {
+        workCtrId = _workCtrId;
+
+        return workCtrId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmMesEpicsTypeCode</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Parm method for the Type Code
+    /// </summary>
+    /// <param name = "_mesEpicsTypeCode">Type Code</param>
+    /// <returns>Type Code</returns>
+    [DataMember('TypeCode'), BusinessEventsDataMember("Type Code")]
+    public PENMESEPICSTypeCode parmMesEpicsTypeCode(PENMESEPICSTypeCode _mesEpicsTypeCode = mesEpicsTypeCode)
+    {
+        mesEpicsTypeCode = _mesEpicsTypeCode;
+
+        return mesEpicsTypeCode;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

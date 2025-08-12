@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocReportTable_DCL_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The class DocReportTable_DCL_Extension is an extension of the table DocReportTable.
+/// </summary>
+[ExtensionOf(tableStr(DocReportTable))]
+final class DocReportTable_DCL_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>whsLabelType_DCL</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A display method for defined warehouse label type.
+    /// </summary>
+    /// <returns>Defined warehouse label type</returns>
+    [SysClientCacheDataMethodAttribute]
+    public display DocWHSLabelType whsLabelType_DCL()
+    {
+        // Check if the report is a License plate label report
+        if (DocWHSLicensePlateLabelHelper::validateReport(this.ReportId))
+        {
+            return DocWHSLabelType::LicensePlateLabel;
+        }
+
+        return DocWHSLabelType::None;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validateTemplates</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validates the Docentric templates for the specified report 
+    /// and returns the container with the validation results.
+    /// </summary>
+    /// <returns>Container with the validation result: [areReportTemplatesValid (boolean), validationMsg (str)]</returns>
+    public container validateTemplates()
+    {
+        DocReportTemplate reportTemplate;
+        boolean areReportTemplatesValid = true;
+        str validationMsg = '';
+
+        // Adds a specified validation message line to the validation message
+        void addToValidationMsg(str _validationMsgLine, str _templateId = '')
+        {
+            str indentMsg = '  - ';
+    
+            if (_templateId != '')
+            {
+                str templateFirstLineErrMsg = ' >> ' + strFmt("@DocentricAX:TemplateValidationErrors", _templateId);
+                if (validationMsg == '')
+                {
+                    validationMsg = templateFirstLineErrMsg;
+                }
+                else
+                {
+                    validationMsg = validationMsg + '\n' + templateFirstLineErrMsg;
+                }
+            }
+
+            validationMsg = validationMsg + '\n' + indentMsg + _validationMsgLine;
+
+            // Set the flag that there is at least one invalid template
+            areReportTemplatesValid = false;
+        }
+
+        // Adds an error message to the validation message
+        void addToValidationMsgCaller(str _errorMsg, str _templateId, boolean _isTemplateFirstValidationError)
+        {
+            if (_isTemplateFirstValidationError)
+            {
+                addToValidationMsg(_errorMsg, _templateId);
+            }
+            else
+            {
+                addToValidationMsg(_errorMsg);
+            }
+        }
+
+        // Call the base method
+        container validationResult = next validateTemplates();
+
+        if (validationResult != conNull())
+        {
+            areReportTemplatesValid = conPeek(validationResult, 1);
+            validationMsg = conPeek(validationResult, 2);
+        }
+
+        DocReportTemplateId templateId = '';
+
+        // Check the templates based on the Label layout data source
+        while select reportTemplate
+            order by TemplateId, CompanyId, LanguageId
+            where reportTemplate.Report == this.RecId
+               && reportTemplate.IsEnabled == true
+               && reportTemplate.LabelLayoutDataSourceId_DCL != ''
+        {
+            str validationMsgLine = '';
+            boolean isTemplateFirstValidationError = (templateId != reportTemplate.TemplateId);
+
+            // Check if the Label layout data source exists in the WHSLabelLayoutDataSource table
+            WHSLabelLayoutDataSource whsLabelLayoutDataSource = WHSLabelLayoutDataSource::find(reportTemplate.LabelLayoutDataSourceId_DCL);
+            if (!whsLabelLayoutDataSource)
+            {
+                validationMsgLine = strFmt("@DocentricAXLicensePlateLabels:ValidateLabelLayoutDataSourceBasedTemplateDSNotExists", 
+                    reportTemplate.CompanyId, reportTemplate.LanguageID, reportTemplate.LabelLayoutDataSourceId_DCL);
+                addToValidationMsgCaller(validationMsgLine, reportTemplate.TemplateId, isTemplateFirstValidationError);
+                templateId = reportTemplate.TemplateId;
+                continue;
+            }
+
+            // Check if the Label layout data source has a configured and active Docentric DS query
+            if (!whsLabelLayoutDataSource.isDocentricDSConfigured_DCL() || !whsLabelLayoutDataSource.IsDocentricDSActive_DCL)
+            {
+                validationMsgLine = strFmt("@DocentricAXLicensePlateLabels:ValidateLabelLayoutDataSourceBasedTemplateDSQueryNotSetAndActive", 
+                    reportTemplate.CompanyId, reportTemplate.LanguageID, reportTemplate.LabelLayoutDataSourceId_DCL);
+                addToValidationMsgCaller(validationMsgLine, reportTemplate.TemplateId, isTemplateFirstValidationError);
+                templateId = reportTemplate.TemplateId;
+            }
+        }
+
+        // Check the generation options for the report and the existence 
+        // of the template based on the Label layout data source
+        if (!this.IncludeReportDefinedFieldsInDS || !this.IncludeReportDefinedDispMethodsInDS)
+        {
+            select firstonly reportTemplate
+                order by TemplateId, CompanyId, LanguageId
+                where reportTemplate.Report == this.RecId 
+                   && reportTemplate.IsEnabled == true
+                   && reportTemplate.LabelLayoutDataSourceId_DCL != '';
+
+            if (reportTemplate)
+            {
+                validationMsg += (validationMsg ? '\n' : '') + 
+                    ' >> ' + "@DocentricAXLicensePlateLabels:ValidateLabelLayoutDataSourceBasedTemplateGenOptTurnedOn" + '\n' +
+                    '  - ' + strFmt("@DocentricAXLicensePlateLabels:ValidateLabelLayoutDataSourceBasedTemplateGenOptTurnedOff",
+                                        reportTemplate.TemplateId, reportTemplate.CompanyId, 
+                                        reportTemplate.LanguageID, reportTemplate.LabelLayoutDataSourceId_DCL,
+                                        this.IncludeReportDefinedFieldsInDS, this.IncludeReportDefinedDispMethodsInDS);
+                areReportTemplatesValid = false;
+            }
+        }
+
+        if (!areReportTemplatesValid)
+        {
+            validationResult = [areReportTemplatesValid, validationMsg];
+        }
+
+        return validationResult;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

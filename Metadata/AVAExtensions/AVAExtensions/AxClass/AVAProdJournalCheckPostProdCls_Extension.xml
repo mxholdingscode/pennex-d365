@@ -1,0 +1,325 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAProdJournalCheckPostProdCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class ProdJournalCheckPostProd
+/// </summary>
+[ExtensionOf(classStr(ProdJournalCheckPostProd))]
+final class AVAProdJournalCheckPostProdCls_Extension
+{
+    public InventJournalTable inventJournalTable;
+    public int  lineNum;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>avaCreateInventJournalTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Create invent journal table 
+    /// </summary>
+    public void avaCreateInventJournalTable(ProdId _prodId)
+    {
+        InventJournalNameId inventJournalNameId;
+
+        if (!inventJournalTable)
+        {
+            inventJournalTable.clear();
+            inventJournalTable.initValue();
+
+            inventJournalNameId = InventJournalName::standardJournalName(InventJournalType::Movement);
+            inventJournalTable.initFromInventJournalName(InventJournalName::find(inventJournalNameId));
+        
+            if (inventJournalTable.validateField(fieldNum(InventJournalTable, JournalNameId)))
+            {
+                inventJournalTable.modifiedField(fieldNum(InventJournalTable, JournalNameId));
+                inventJournalTable.JournalType = InventJournalType::Movement;
+                inventJournalTable.AVAOrderId  = _prodId;
+                inventJournalTable.insert();
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaGetScrapAccount</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get scrap account 
+    /// </summary>
+    /// <param name = "_prodBOM">_prodBOM</param>
+    /// <returns></returns>
+    public WMSLocationIdInput avaGetScrapAccount(ProdBOM _prodBOM)
+    {
+        ProdRoute                   prodRoute;
+        WrkCtrTable                 wrkCtrTable;
+        WrkCtrResourceGroup         resourceGroup;
+        WrkCtrResourceGroupResource resourceGroupResource;
+        WMSLocationIdInput          scrapInputLocation;
+        InventDim                   inventDim;
+        ProdBOM                     prodBOM;
+
+        prodBOM = _prodBOM;
+
+        if (prodBOM.AVAIsScrapItem == NoYes::Yes)
+        {
+            prodRoute = prodBOM.prodRoute();
+
+            if (prodRoute)
+            {
+                wrkCtrTable = prodRoute.getResource();
+
+                if (wrkCtrTable && wrkCtrTable.WrkCtrType == WrkCtrType::Group)
+                {
+                    select firstonly  resourceGroup
+                        where resourceGroup.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                    if (resourceGroup)
+                    {
+                        scrapInputLocation = resourceGroup.AVAScrapInputWMSLocationId;
+                    }
+                }
+                else
+                {
+                    select firstonly  resourceGroupResource
+                        where resourceGroupResource.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                    if (resourceGroupResource)
+                    {
+                        scrapInputLocation = resourceGroupResource.AVAScrapInputWMSLocationId;
+                    }
+                }
+            }
+        }
+
+        return scrapInputLocation;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaCreateInventJournalTrans</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Create invent journal trans 
+    /// </summary>
+    /// <param name = "_prodJournalProd">_prodJournalProd</param>
+    /// <param name = "_prodBOM">_prodBOM</param>
+    public void avaCreateInventJournalTrans(ProdJournalProd _prodJournalProd, ProdBOM _prodBOM)       
+    {   
+        InventJournalTrans            inventJournalTrans;
+        ProdParameters                prodParamters = ProdParameters::find();
+        ProdParametersDim             prodParametersDim; 
+        LedgerDimensionDefaultAccount scrapAccount;
+        InventDim                     inventDim;
+        ProdJournalTable              prodJournalTable = ProdJournalTable::find(_prodJournalProd.JournalId);
+        
+        select firstonly prodParametersDim
+            exists  join inventDim
+             where inventDim.inventDimId == prodParametersDim.InventDimId
+               &&  inventDim.inventDimId != InventDim::inventDimIdBlank();
+
+        
+        if (prodParamters.ProdParamInventDimLookup    == ProdParamInventDimLookup::Site     &&
+            _prodJournalProd.inventDim().InventSiteId == prodParametersDim.inventSite().SiteId &&
+            prodParametersDim.CostingScrapMethod      == ProdScrapMethod::ScrapAccount         &&
+            prodParametersDim.LedgerDimension)
+        {
+            scrapAccount = prodParametersDim.LedgerDimension;
+        }
+        else 
+        {
+            prodParametersDim = ProdParametersDim::findDefault();
+
+            if (prodParametersDim.CostingScrapMethod      == ProdScrapMethod::ScrapAccount     &&
+                prodParametersDim.LedgerDimension)
+            {
+                scrapAccount = prodParametersDim.LedgerDimension;
+            }
+        }
+        
+        lineNum++;
+        inventJournalTrans.clear();
+        inventJournalTrans.initValue();
+        inventJournalTrans.initFromInventJournalTable(inventJournalTable);
+        inventJournalTrans.TransDate = today();
+        inventJournalTrans.ItemId = _prodBOM.ItemId;
+        inventJournalTrans.LineNum = lineNum;
+        inventJournalTrans.modifiedField(fieldNum(InventJournalTrans, ItemId));
+
+        inventDim = _prodBOM.inventDim();
+
+        inventDim.wMSLocationId = this.avaGetScrapAccount(_prodBOM);
+        inventDim = InventDim::findOrCreate(inventDim);
+        
+        inventJournalTrans.InventDimId = inventDim.inventDimId;
+        inventJournalTrans.modifiedField(fieldNum(InventJournalTrans, inventDimId));
+        
+        inventJournalTrans.Qty = _prodBOM.AVAScrapWeight * _prodJournalProd.QtyError;
+        inventJournalTrans.modifiedField(fieldNum(inventJournalTrans, Qty));
+        inventJournalTrans.LedgerDimension = (scrapAccount != 0) ? scrapAccount:0;
+        inventJournalTrans.DefaultDimension = ProdTable::find(_prodJournalProd.ProdId).DefaultDimension;
+
+        inventJournalTrans.JournalType = InventJournalType::Movement;
+        inventJournalTrans.AVAOrderId  = _prodJournalProd.ProdId;
+        inventJournalTrans.insert();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaPostInventJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Post invent journal 
+    /// </summary>
+    public void avaPostInventJournal()
+    {
+        JournalCheckPost               journalCheckPost;
+
+        if (inventJournalTable)
+        {
+            journalCheckPost = InventJournalCheckPost::newPostJournal(inventJournalTable);
+            journalCheckPost.run();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postTransLedger</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Post trans ledger 
+    /// </summary>
+    /// <param name = "_journalTransData">_journalTransData</param>
+    /// <param name = "_ledgerVoucher">_ledgerVoucher</param>
+    void postTransLedger( 
+        JournalTransData    _journalTransData,
+        LedgerVoucher       _ledgerVoucher)
+    {
+        ProdJournalProd prodJournalProd;
+        BOM             bom;
+        ProdTable       prodTable;
+        BOMVersion      bomVersion;
+        ProdBOM         prodBOM;
+        ProdBOM         prodBOMLoc;
+        PmfProdCoBy     prodCoBy;
+        prodJournalProd = _journalTransData.journalTrans();
+        prodTable = prodJournalProd.prodTable();
+        InventDim                               inventDim;
+        InventDimParm                           inventDimParm;
+        ProdQtySched                            orderQty;
+        BOMQty                                  estimatedQty;
+        BOMQty                                  consumptionRatio;
+        BOMQty                                  calcMaxRAF;
+        BOMQty                                  currentQty;
+        BOMQty                                  calcMinRAF;
+        BOMQty                                  totalRAFedQty;
+        BOMQty                                  totalOfItemPicked;
+        BOMQty                                  totalOfConsumpRatio;
+        int                                     pickTolerance;
+        BOMQty                                  tolerance;
+
+        inventDimParm.setAllProductDimensions();
+
+        while select prodBOMLoc order by RecId asc 
+            where prodBOMLoc.ProdId == prodTable.ProdId
+                && prodBOMLoc.ProdFlushingPrincip == ProdFlushingPrincipBOM::Manual
+                && prodBOMLoc.AVAUsePickedTolerance == NoYes::Yes
+        {
+            totalOfItemPicked   = AVATotalRAFedJournalHelper::getItemPicked(prodBOMLoc.ProdId, prodBOMLoc.ItemId);
+
+            if (totalOfItemPicked <= 0)
+            {
+                infolog.clearBrowser();
+                infolog.clear();
+
+                throw error("@AVAExtensions:NotEnoughMaterialPicked");
+            }
+        
+            pickTolerance = (prodBOMLoc.AVAUsePickTolerance == NoYes::Yes) ? 1 : 0;
+
+            estimatedQty =  prodBOMLoc.QtyBOMCalc;
+
+            if (prodJournalProd.isFollowingPmfCoByProcess())
+            {
+                prodCoBy = prodJournalProd.pmfProdCoBy(false);
+                orderQty = (prodCoBy.CoByQtySerie != 0) ? (prodCoBy.CoByQty * prodTable.QtySched)/prodCoBy.CoByQtySerie : 0;
+                
+                consumptionRatio =  AVATotalRAFedJournalHelper::getConsumptionRatio(orderQty, estimatedQty);
+            }
+            else
+            {
+                orderQty = prodTable.QtySched;
+
+                consumptionRatio =  AVATotalRAFedJournalHelper::getConsumptionRatio(orderQty, estimatedQty);
+            }
+
+            currentQty =  prodJournalProd.QtyGood + prodJournalProd.QtyError;
+
+            totalRAFedQty   =  AVATotalRAFedJournalHelper::getTotalRAFQty(prodBOMLoc.ProdId, prodJournalProd) + currentQty;
+
+            tolerance = AVATotalRAFedJournalHelper::calcTolerance(currentQty, prodBOMLoc, prodJournalProd, totalOfItemPicked);
+
+            calcMaxRAF = consumptionRatio * (totalOfItemPicked + (tolerance * pickTolerance));     
+            calcMaxRAF = min(calcMaxRAF, prodTable.AVAOverproductionLimit);
+
+            if (calcMaxRAF <  totalRAFedQty)
+            {
+                throw error("@AVAExtensions:RAFBlocked");
+            }
+        }
+
+        next postTransLedger(_journalTransData, _ledgerVoucher);
+
+        if (prodJournalProd.QtyError) 
+        {
+            while select prodBOM
+                where prodBOM.ProdId       == prodTable.ProdId
+                 && prodBOM.AVAIsScrapItem == NoYes::Yes
+            {
+
+                this.avaCreateInventJournalTable(prodTable.ProdId);
+                this.avaCreateInventJournalTrans(prodJournalProd, prodBOM);
+            }
+            if (inventJournalTable && lineNum)
+            {
+                inventJournalTable.selectForUpdate(true);
+                inventJournalTable.NumOfLines = lineNum;
+                inventJournalTable.update();
+            }
+            this.avaPostInventJournal();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postVoucher</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Posts the list of journal transactions related to <c>PmfProdCoby</c> records.
+    /// </summary>
+    /// <param name="_journalTransList">
+    /// A list of journal transactions.
+    /// </param>
+    public void postVoucher(JournalTransList _journalTransList)
+    {
+        inventJournalTable.clear();
+        lineNum = 0;
+        ProdBOM prodBOM;
+        ProdJournalProd prodJournalProdLoc, prodJournalProdQty;
+
+        next postVoucher(_journalTransList);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,1487 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>TCFillASNFromWHSDefaultEngine</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The Default ASN Shipment from WHS engine
+/// </summary>
+[System.ComponentModel.Composition.ExportMetadataAttribute("TCFillASNFromWHSEngine", "Default"),
+System.ComponentModel.Composition.ExportAttribute("Dynamics.AX.Application.TCFillASNFromWHSEngineBase")]
+class TCFillASNFromWHSDefaultEngine extends TCFillASNFromWHSEngineBase
+{
+    boolean bHasAWaveLabel = false;
+    int64 iRecId = 0;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Class contructor
+    /// </summary>
+    /// <returns>a new TCFillASNFromWHSDefaultEngine</returns>
+    public static TCFillASNFromWHSDefaultEngine construct()
+    {
+        TCFillASNFromWHSDefaultEngine engine = new TCFillASNFromWHSDefaultEngine();
+        return engine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>CreateShipment</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates a new Sales Order document
+    /// </summary>
+    /// <param name = "SHIPMENTNUMBER">The WHS shipment number to create the TC Shipment for</param>
+    /// <returns>The Sales order ID of the created document</returns>
+    public void CreateShipment(TCShipmentNumber SHIPMENTNUMBER)
+    {
+        TableId vSyncTCASNTableNumber;
+        TableId vSyncTCLINEOrdersTableNumber;
+
+        int64 OrderCount;
+        RecId OrderRecID;
+
+        RecId ShipmentRecID;
+        TCASNTable tmpASNTable;
+        vSyncTCASNTableNumber = tmpASNTable.TableId;
+        TCASNLine tmpASNLine;
+        vSyncTCLINEOrdersTableNumber = tmpASNLine.TableId;
+
+        RecId VSIASNTABLERECID;
+        RecId VSIASNLINERECID;
+        TCNonContainerPackQtyEnum tmpQtyPackType;
+        
+ 
+ 
+        WHSSHipmentTable tmpWHSTable;
+        tmpWHSTable = WHSShipmentTable::find(SHIPMENTNUMBER);
+        SalesTable salesTable;
+        TCShipMethodXRef tmpShipMethodXRef;
+        TCShipmentCreationSettings tmpShipXRef;
+        TCExtendedSalesTable tmpExtSalesTable;
+
+        boolean bIsInterCompanyOrder;
+        SalesTable interSalesTable;
+        DataAreaId sOrderCompany = curExt();
+
+        if (tmpWHSTable && tmpWHSTable.WorkTransType == WHSWorkTransType::Sales)
+        {
+            salesTable = SalesTable::find(tmpWHSTable.OrderNum);
+            if (SalesTable)
+            {
+                TCLogger::LogInformation('Found Sales Table for order number: ' + tmpWHSTable.OrderNum);
+            }
+            else
+            {
+                WHSWorkTable tmpWTbl;
+                select firstfast tmpWTbl where tmpWTbl.ShipmentId == SHIPMENTNUMBER && tmpWTbl.WorkStatus != WHSWorkStatus::Cancelled;
+                if (tmpWTbl)
+                {
+                    salesTable = SalesTable::find(tmpWTbl.OrderNum);
+                    if (SalesTable)
+                    {
+                        TCLogger::LogInformation('Found Sales Table for order number: ' + tmpWTbl.OrderNum);
+                    }
+                    else
+                    {
+                        WHSWorkLine tmpTLn;
+                        select firstfast tmpTLn where tmpTLn.WorkId == tmpWTbl.WorkId  && tmpTLn.WorkStatus != WHSWorkStatus::Cancelled;
+                        salesTable = SalesTable::find(tmpTLn.OrderNum);
+                        if (SalesTable)
+                        {
+                            TCLogger::LogInformation('Found Sales Table for order number: ' + tmpTLn.OrderNum);
+                        }
+                        else
+                        {
+                            TCLogger::LogInformation('No Sales order Found for order number: ' + tmpWTbl.OrderNum + ' Shipment: ' + tmpWHSTable.ShipmentId);
+                            return;
+                        }
+                    }
+                }
+                else
+                {
+                    WHSWorkLine tmpTLn;
+                    select firstfast tmpTLn where tmpTLn.ShipmentId == tmpWHSTable.ShipmentId && tmpTLn.WorkStatus != WHSWorkStatus::Cancelled;
+                    salesTable = SalesTable::find(tmpTLn.OrderNum);
+                    if (SalesTable)
+                    {
+                        TCLogger::LogInformation('Found Sales Table for order number: ' + tmpTLn.OrderNum);
+                    }
+                    else
+                    {
+                        TCLogger::LogInformation('No Sales order Found for Shipment: ' + tmpWHSTable.ShipmentId);
+                        return;
+                    }
+                }
+            }
+            if (salesTable.InterCompanyOrder == NoYes::Yes && salesTable.InterCompanyDirectDeliveryOrig == NoYes::Yes && salesTable.InterCompanyCompanyId && salesTable.InterCompanyOriginalSalesId)
+            {
+                bIsInterCompanyOrder = true;
+                select crosscompany interSalesTable where interSalesTable.SalesId == salesTable.InterCompanyOriginalSalesId && interSalesTable.DataAreaId == salesTable.InterCompanyCompanyId;
+                sOrderCompany = salesTable.InterCompanyCompanyId;
+            }
+            TCTradingPartnerID tmpTPID = '';
+            CustAccount tmpCoreCust = salesTable.CustAccount;
+            tmpExtSalesTable = TCExtendedSalesTable::findForSalesorder(salesTable.RecId);
+            if (bIsInterCompanyOrder)
+            {
+                tmpCoreCust = interSalesTable.CustAccount;
+                tmpExtSalesTable = TCExtendedSalesTable::findForSalesorderCC(salesTable.InterCompanyCompanyId, salesTable.InterCompanyOriginalSalesId);
+            }
+            if (tmpExtSalesTable)
+            {
+                tmpTPID = tmpExtSalesTable.ProfileID;
+                TCLogger::LogInformation("Found Extended Sales Table for order number: " + salesTable.SalesId);
+            }
+            if (tmpExtSalesTable.ProfileID == '')
+            {
+                if (bIsInterCompanyOrder)
+                {
+                    changecompany(sOrderCompany)
+                    {
+                        TCGeneralTools::FillExtendedSalesInfoTable(interSalesTable.SalesId);
+                    }
+                }
+                else
+                {
+                    TCGeneralTools::FillExtendedSalesInfoTable(salesTable.SalesId);
+                }
+                tmpExtSalesTable = TCExtendedSalesTable::findForSalesorder(salesTable.RecId);
+                if (bIsInterCompanyOrder)
+                {
+                    tmpCoreCust = interSalesTable.CustAccount;
+                    tmpExtSalesTable = TCExtendedSalesTable::findForSalesorderCC(salesTable.InterCompanyCompanyId, salesTable.InterCompanyOriginalSalesId);
+                }
+                if (tmpExtSalesTable)
+                {
+                    tmpTPID = tmpExtSalesTable.ProfileID;
+                    TCLogger::LogInformation("Found Extended Sales Table for order number: " + salesTable.SalesId);
+                }
+            }
+
+            if (tmpTPID == '')
+            {
+                TCLogger::LogInformation("No Trading partner found, look through xrefs for customer: " + salesTable.CustAccount);
+                CustAccount tmpCust = tmpCoreCust;
+                TCCustomerLevelXRef tmpCustXRef = TCCustomerLevelXRef::LoadScchmushed(1, sOrderCompany, tmpCust);
+                if (!tmpCustXRef)
+                {
+                    TCShipLocationXRef tmpSLXRef = TCShipLocationXRef::LoadCollectionByActual(1, sOrderCompany, tmpCust);
+                    if (tmpSLXRef)
+                    {
+                        tmpCustXRef = TCCustomerLevelXRef::Load(1, sOrderCompany, tmpSLXRef.CustomerID);
+                        if (tmpCustXRef)
+                        {
+                            tmpTPID = tmpCustXRef.TradingPartnerID;
+                        }
+                        else
+                        {
+                            TCLogger::LogInformation('No Customer XRef for SHip Location Customer: ' + tmpSLXRef.CustomerID + ' Shipment: ' + tmpWHSTable.ShipmentId);
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        TCLogger::LogInformation('No Ship to Locations for Actual Customer: ' + tmpCust + ' Shipment: ' + tmpWHSTable.ShipmentId);
+                        return;
+                    }
+                }
+                else
+                {
+                    tmpTPID = tmpCustXRef.TradingPartnerID;
+                }
+
+            }
+            if (tmpTPID == '')
+            {
+                // NO Trading partner ID found... Bail.
+                TCLogger::LogInformation('No Trading parter found for order: ' + tmpWHSTable.OrderNum + ' Shipment: ' + tmpWHSTable.ShipmentId);
+                return;
+            }
+            else
+            {
+                TCCustomerLevelXRef tmpCustXRef = TCCustomerLevelXRef::LoadByTradingPartnerID(1, sOrderCompany, tmpTPID);
+                tmpCoreCust = tmpCustXRef.CustomerID;
+
+                TCLogger::LogInformation("Using Trading partner: " + tmpTPID + " with core customer: " + tmpCoreCust);
+            }
+
+            tmpShipXRef = TCShipmentCreationSettings::LoadScchmushed(1, sOrderCompany, tmpCoreCust);
+
+            if (tmpShipXRef)
+            {
+                TCLogger::LogDocument("Scchmushed Ship XRef: " + tmpShipXRef.xml());
+            }
+            else
+            {
+                TCLogger::LogError("No Shipment xref found for core customer: " + tmpCoreCust);
+            }
+
+            if (tmpShipXRef.CreateShipments != TCUseType::Use)
+            {
+                TCLogger::LogInformation('Trading partner not set to create shipments.  Skipping shipment: ' + tmpWHSTable.ShipmentId);
+                return;
+            }
+            if (tmpExtSalesTable.InboundMessageID == 0 && tmpExtSalesTable.TCSendHandEnteredWHSASNEnum != NoYes::Yes)
+            {
+                TCLogger::LogInformation('Trading partner not set to send manual orders.  Skipping shipment: ' + tmpWHSTable.ShipmentId);
+                return;
+            }
+            /*
+            if (tmpShipXRef.IncludeManualOrders != TCUseType::Use)
+            {
+                if (tmpExtSalesTable.ProfileID == '')
+                {
+                    TCLogger::LogInformation('Trading partner not set to send manual orders.  Skipping shipment: ' + tmpWHSTable.ShipmentId);
+                    return;
+                }
+            }
+            if (tmpExtSalesTable.ProfileID == '')
+            {
+            if (bIsInterCompanyOrder)
+            {
+            changecompany(sOrderCompany)
+            {
+            TCGeneralTools::FillExtendedSalesInfoTable(interSalesTable.SalesId);
+            }
+            }
+            else
+            {
+            TCGeneralTools::FillExtendedSalesInfoTable(salesTable.SalesId);
+            }
+            }
+            */
+            WHSLoadReferenceNum tmpLoadReferenceNum;
+            date loadArrivalDate;
+            TimeOfDay loadArrivalTime;
+            if (tmpWHSTable.LoadId)
+            {
+                WHSLoadTable tmpLoadTable = WHSLoadTable::find(tmpWHSTable.LoadId);
+                if (tmpLoadTable)
+                {
+                    tmpLoadReferenceNum = tmpLoadTable.LoadReferenceNum;
+                    loadArrivalDate = tmpLoadTable.loadArrivalDate();
+                    loadArrivalTime = DateTimeUtil::time(DateTimeUtil::applyTimeZoneOffset(
+                        tmpLoadTable.LoadArrivalUTCDateTime, tmpLoadTable.timeZoneSite()));
+                }
+            }
+
+            Description tmpPaymTermsDescr;
+            if (salesTable.Payment)
+            {
+                PaymTerm tmpTerms = PaymTerm::find(salesTable.Payment);
+                if (tmpTerms)
+                {
+                    tmpPaymTermsDescr = tmpTerms.Description;
+                }
+
+            }
+            TCMessageReference tmpCarrierBOL;
+            if (tmpWHSTable.BillOfLadingId == '')
+            {
+                tmpCarrierBOL = salesTable.SALESID;
+            }
+            else
+            {
+                tmpCarrierBOL = tmpWHSTable.BillOfLadingId;
+            }
+
+            if (bIsInterCompanyOrder)
+            {
+                changecompany(sOrderCompany)
+                {
+                    tmpASNTable.clear();
+                    tmpASNTable.WHSShipmentId = tmpWHSTable.ShipmentID;
+                    tmpASNTable.ASNID = tmpWHSTable.ShipmentID;
+                    tmpASNTable.CUSTOMERACCOUNT = tmpCoreCust;
+                    tmpASNTable.SHIPDATE = tmpWHSTable.ShipConfirmUTCDateTime;
+                    tmpASNTable.ArrivalDate = tmpWHSTable.shipmentArrivalDate();
+                    tmpASNTable.ArrivalTime = DateTimeUtil::time(DateTimeUtil::applyTimeZoneOffset(
+                        tmpWHSTable.ShipmentArrivalUTCDateTime, tmpWHSTable.timeZoneSite()));
+                    tmpASNTable.PRONumber = tmpWHSTable.ProNum;
+                    tmpASNTable.LoadId = tmpWHSTable.LoadId;
+                    tmpASNTable.LoadReferenceNum = tmpLoadReferenceNum;
+                    tmpASNTable.LoadArrivalDateOnly = loadArrivalDate;
+                    tmpASNTable.LoadArrivalTimeOnly = loadArrivalTime;
+                    tmpASNTable.PaymTermDescription = tmpPaymTermsDescr;
+                    tmpASNTable.CarrierBOL = tmpCarrierBOL;
+
+                    tmpASNTable.TOTALWEIGHT= 0.0;
+                    if (tmpWHSTable.displayTotalWeight() > 0)
+                    {
+                        tmpASNTable.TOTALWEIGHT= tmpWHSTable.displayTotalWeight();
+                    }
+
+                    tmpASNTable.CarrierSCACCode = tmpWHSTable.SCAC;
+                    select * from tmpShipMethodXRef where tmpShipMethodXRef.SystemID == 1 && tmpShipMethodXRef.CompanyID == sOrderCompany && tmpShipMethodXRef.CustomerID == tmpCoreCust && tmpShipMethodXRef.TCModule == 'AR' && tmpShipMethodXRef.InboundSCAC == tmpWHSTable.SCAC;
+                    if (tmpShipMethodXRef)
+                    {
+                        tmpASNTable.PAYMENTMETHOD = tmpShipMethodXRef.PaymentMethod;
+                    }
+                    else
+                    {
+                        select * from tmpShipMethodXRef where tmpShipMethodXRef.SystemID == 1 && tmpShipMethodXRef.CompanyID == sOrderCompany && tmpShipMethodXRef.CustomerID == '' && tmpShipMethodXRef.TCModule == 'AR' && tmpShipMethodXRef.InboundSCAC == tmpWHSTable.SCAC;
+                        if (tmpShipMethodXRef)
+                        {
+                            tmpASNTable.PAYMENTMETHOD = tmpShipMethodXRef.PaymentMethod;
+                        }
+                        else
+                        {
+                            select * from tmpShipMethodXRef where tmpShipMethodXRef.SystemID == 1 && tmpShipMethodXRef.CompanyID == '' && tmpShipMethodXRef.CustomerID == '' && tmpShipMethodXRef.TCModule == 'AR' && tmpShipMethodXRef.InboundSCAC == tmpWHSTable.SCAC;
+                            if (tmpShipMethodXRef)
+                            {
+                                tmpASNTable.PAYMENTMETHOD = tmpShipMethodXRef.PaymentMethod;
+                            }
+                        }
+                    }
+                    tmpASNTable.TRAILERNUMBER = '';
+                    tmpASNTable.TRACKINGNUMBER = '';
+                    tmpASNTable.DELIVERYMODE = tmpWHSTable.ModeCode;
+                    TCLogger::LogInformation('Inserting record into ASN Table: ' + tmpASNTable.ASNID);
+                    tmpASNTable.insert();
+                    TCASNLine tmpASNLineDel;
+                    delete_from tmpASNLineDel where tmpASNLineDel.ASNId == tmpASNTable.ASNId;
+                }
+            }
+            else
+            {
+                tmpASNTable.clear();
+                tmpASNTable.WHSShipmentId = tmpWHSTable.ShipmentID;
+                tmpASNTable.ASNID = tmpWHSTable.ShipmentID;
+                tmpASNTable.CUSTOMERACCOUNT = tmpCoreCust;
+                tmpASNTable.SHIPDATE = tmpWHSTable.ShipConfirmUTCDateTime;
+                tmpASNTable.ArrivalDate = tmpWHSTable.shipmentArrivalDate();
+                tmpASNTable.ArrivalTime = DateTimeUtil::time(DateTimeUtil::applyTimeZoneOffset(
+                        tmpWHSTable.ShipmentArrivalUTCDateTime, tmpWHSTable.timeZoneSite()));
+                tmpASNTable.PRONumber = tmpWHSTable.ProNum;
+                tmpASNTable.LoadId = tmpWHSTable.LoadId;
+                tmpASNTable.LoadReferenceNum = tmpLoadReferenceNum;
+                tmpASNTable.LoadArrivalDateOnly = loadArrivalDate;
+                tmpASNTable.LoadArrivalTimeOnly = loadArrivalTime;
+                tmpASNTable.PaymTermDescription = tmpPaymTermsDescr;
+                tmpASNTable.CarrierBOL = tmpCarrierBOL;
+
+                tmpASNTable.TOTALWEIGHT= 0.0;
+                if (tmpWHSTable.displayTotalWeight() > 0)
+                {
+                    tmpASNTable.TOTALWEIGHT= tmpWHSTable.displayTotalWeight();
+                }
+
+                tmpASNTable.CarrierSCACCode = tmpWHSTable.SCAC;
+                select * from tmpShipMethodXRef where tmpShipMethodXRef.SystemID == 1 && tmpShipMethodXRef.CompanyID == sOrderCompany && tmpShipMethodXRef.CustomerID == tmpCoreCust && tmpShipMethodXRef.TCModule == 'AR' && tmpShipMethodXRef.InboundSCAC == tmpWHSTable.SCAC;
+                if (tmpShipMethodXRef)
+                {
+                    tmpASNTable.PAYMENTMETHOD = tmpShipMethodXRef.PaymentMethod;
+                }
+                else
+                {
+                    select * from tmpShipMethodXRef where tmpShipMethodXRef.SystemID == 1 && tmpShipMethodXRef.CompanyID == sOrderCompany && tmpShipMethodXRef.CustomerID == '' && tmpShipMethodXRef.TCModule == 'AR' && tmpShipMethodXRef.InboundSCAC == tmpWHSTable.SCAC;
+                    if (tmpShipMethodXRef)
+                    {
+                        tmpASNTable.PAYMENTMETHOD = tmpShipMethodXRef.PaymentMethod;
+                    }
+                    else
+                    {
+                        select * from tmpShipMethodXRef where tmpShipMethodXRef.SystemID == 1 && tmpShipMethodXRef.CompanyID == '' && tmpShipMethodXRef.CustomerID == '' && tmpShipMethodXRef.TCModule == 'AR' && tmpShipMethodXRef.InboundSCAC == tmpWHSTable.SCAC;
+                        if (tmpShipMethodXRef)
+                        {
+                            tmpASNTable.PAYMENTMETHOD = tmpShipMethodXRef.PaymentMethod;
+                        }
+                    }
+                }
+                tmpASNTable.TRAILERNUMBER = '';
+                tmpASNTable.TRACKINGNUMBER = '';
+                tmpASNTable.DELIVERYMODE = tmpWHSTable.ModeCode;
+                TCLogger::LogInformation('Inserting record into ASN Table: ' + tmpASNTable.ASNID);
+                tmpASNTable.insert();
+                TCASNLine tmpASNLineDel;
+                delete_from tmpASNLineDel where tmpASNLineDel.ASNId == tmpASNTable.ASNId;
+            }
+
+        
+        }
+        else
+        {
+            TCLogger::LogError('Failed to find shipment.  Skipping shipment: ' + SHIPMENTNUMBER);
+            return;
+        }
+        TCLogger::LogDocument('ASN Table: ' + tmpASNTable.xml());
+
+        OrderRecID = tmpASNTable.RecId;
+
+        WHSContainerTable tmpContainerTable;
+        WHSContainerLine tmpContainerLine;
+        WHSLoadLine tmpLoadLine;
+        WHSWorkLine tmpWorkLine;
+        InventTable tmpItem;
+        iRecId = 0;
+
+        boolean bDoNotFallBack = false;
+        bHasAWaveLabel = false;
+
+        RecordInsertList tmpLineList = new  RecordInsertList(tableNum(TCASNLine));
+        Set sLoadLineIds = new Set(Types::Int64);
+        while select * from tmpContainerTable join tmpContainerLine join tmpLoadLine where tmpContainerTable.ShipmentId == SHIPMENTNUMBER && tmpContainerLine.ContainerId == tmpContainerTable.ContainerId
+            && tmpLoadLine.RecId == tmpContainerLine.LoadLine
+        {
+            TCLogger::LogInformation("Found container table and line [Container Table: " + int642Str(tmpContainerTable.RecId) + "][Container Line: " + int642Str(tmpContainerLine.RecId) + "]");
+
+            if (tmpShipXRef && (tmpShipXRef.UCCfromWaveLabel == TCUseWaveLabelType::WaveOnly || tmpShipXRef.UCCfromWaveLabel == TCUseWaveLabelType::WaveThenBasetype) && tmpShipXRef.UCCfromWaveLabel != TCUseWaveLabelType::DoNotUseContainers)
+            {
+                if (tmpShipXRef.UCCfromWaveLabel == TCUseWaveLabelType::WaveOnly)
+                {
+                    TCLogger::LogInformation("Setting for Containterization with wave labels only");
+                    bDoNotFallBack = true;
+                }
+
+                /// Containerization with Wave Labels.
+                if (tmpLoadLine && !sLoadLineIds.in(tmpLoadLine.RecId))
+                {
+                    sLoadLineIds.add(tmpLoadLine.RecId);
+                    if (TCSystemCreateGlobals::find().WaveLabelsFromLoad == NoYes::No)
+                    {
+                        WHSWorkTable tmpWorkTable1;
+                        while select * from tmpWorkLine join tmpWorkTable1  where tmpWorkLine.LoadLineRefRecId == tmpLoadLine.RecId && tmpWorkLine.WorkStatus != WHSWorkStatus::Cancelled && tmpWorkLine.WorkId == tmpWorkTable1.WorkId && tmpWorkTable1.WorkStatus != WHSWorkStatus::Cancelled
+                        {
+                            if (tmpWorkLine)
+                            {
+                                WHSWaveLabel tmpWaveLabel;
+                                while select * from tmpWaveLabel where tmpWaveLabel.WorkId == tmpWorkLine.WorkId && tmpWaveLabel.WorkLineNum == tmpWorkLine.LineNum && tmpWaveLabel.Voided == NoYes::No
+                                {
+                                    this.ASNLineFromContainerWave(tmpASNTable, tmpASNLine, tmpContainerTable, tmpWaveLabel, tmpWorkLine, tmpLoadLine, tmpContainerLine, bIsInterCompanyOrder, sOrderCompany, tmpShipXRef, tmpLineList);
+                                }
+                            }
+                        }
+                    }
+                    else
+                    {
+                        WHSWaveLabel tmpWaveLabel;
+                        FieldValue loadLineRecId = int642Str(tmpLoadLine.RecId);
+                        while select * from tmpWaveLabel where tmpWaveLabel.RefFieldValue == loadLineRecId && tmpWaveLabel.RefFieldName == 'LoadLineRefRecId' && tmpWaveLabel.Voided == NoYes::No
+                        {
+                            select firstonly tmpWorkLine  where tmpWaveLabel.WorkId == tmpWorkLine.WorkId && tmpWaveLabel.WorkLineNum == tmpWorkLine.LineNum;
+
+                            this.ASNLineFromContainerWave(tmpASNTable, tmpASNLine, tmpContainerTable, tmpWaveLabel, tmpWorkLine, tmpLoadLine, tmpContainerLine, bIsInterCompanyOrder, sOrderCompany, tmpShipXRef, tmpLineList);
+                        }
+                    }
+                }
+            }
+            // Containers without wave labels
+            if (tmpShipXRef.UCCfromWaveLabel != TCUseWaveLabelType::DoNotUseContainers && !bHasAWaveLabel && !bDoNotFallBack)
+            {
+                /// Containerization without wave labels
+                TCLogger::LogDocument('Containerization without wave labels (falling back)');
+                real iPackQty;
+                UnitOfMeasureSymbol uomPackUnit;
+
+                select * from tmpWorkLine where tmpWorkLine.LoadLineRefRecId == tmpLoadLine.RecId;
+                if (tmpWorkLine)
+                {
+                    WHSWorkTable tmpWorkTable;
+                    select * from tmpWorkTable where tmpWorkLine.WorkId == tmpWorkTable.WorkId && tmpWorkLine.ContainerId == tmpContainerTable.ContainerId;
+                    if (tmpWorkTable)
+                    {
+                        tmpASNLine.TargetLicensePlateId = tmpWorkTable.TargetLicensePlateId;
+                        if (tmpWorkTable.WorkStatus == WHSWorkStatus::Cancelled)
+                        {
+                            continue;
+                        }
+                    }
+                }
+
+                if (tmpShipXRef.SubContainersByCustomQty == TCUseType::Use)
+                {
+                    [iPackQty, uomPackUnit] = TCGeneralTools::GetItemPackQuantity(tmpContainerLine.ItemId, tmpContainerLine.UnitId);
+                }
+
+                int iLoopCounter = 0;
+                int iLoopCount = 1;
+                real lQtyToUse = tmpContainerLine.Qty;
+                UnitOfMeasureSymbol uomUnitToUse = tmpContainerLine.UnitId;
+                boolean bUseAlternates = false;
+                if (iPackQty > 0 && uomPackUnit != tmpContainerLine.UnitId)
+                {
+                    iLoopCount = tmpContainerLine.Qty;
+                    lQtyToUse = iPackQty;
+                    uomUnitToUse = uomPackUnit;
+                    bUseAlternates = true;
+
+                }
+                if (iPackQty > 0 && uomPackUnit == tmpContainerLine.UnitId)
+                {
+                    iLoopCount = tmpContainerLine.Qty / iPackQty;
+                    lQtyToUse = iPackQty;
+                    uomUnitToUse = uomPackUnit;
+                    bUseAlternates = true;
+                }
+
+                for (iLoopCounter = 0; iLoopCounter < iLoopCount; iLoopCounter++)
+                {
+                    tmpASNLine.clear();
+                    tmpASNLine.ASNID = tmpContainerTable.ShipmentId;
+                    tmpASNLine.ASNLineId = iRecId;
+                    if (bUseAlternates == true)
+                    {
+                        TCLogger::LogInformation("Container Alternate line for Container Id: " + tmpContainerTable.ContainerId + " and Id: " + int642Str(iRecId));
+                        tmpASNLine.SSCCCODE = int642Str(iRecId);
+                    }
+                    else
+                    {
+                        TCLogger::LogInformation("Container line for Container Id: " + tmpContainerTable.ContainerId);
+                        tmpASNLine.SSCCCODE = tmpContainerTable.ContainerId;
+                    }
+
+                    if (bIsInterCompanyOrder)
+                    {
+                        SalesLine curSalesLine = SalesLine::findInventTransId(tmpLoadLine.InventTransId);
+                        if (curSalesLine)
+                        {
+                            SalesLine ccSalesLine;
+                            select crosscompany ccSalesLine where ccSalesLine.InventRefTransId == curSalesLine.InterCompanyInventTransId && ccSalesLine.DataAreaId == sOrderCompany;
+                            if (ccSalesLine)
+                            {
+                                tmpASNLine.SONO = ccSalesLine.SalesId;
+                                tmpASNLine.InventTransId = ccSalesLine.InventTransId;
+                                changecompany(sOrderCompany)
+                                {
+                                    tmpASNLine.PostedInventDimId = InventDim::findOrCreate(tmpContainerLine.inventDim()).inventDimId;
+                                }
+                            }
+                        }
+                    }
+                    else
+                    {
+                        tmpASNLine.SONO = tmpLoadLine.OrderNum;
+                        tmpASNLine.INVENTTRANSID = tmpLoadLine.InventTransId;
+                        tmpASNLine.PostedInventDimId = tmpContainerLine.InventDimId;
+                    }
+
+                    tmpASNLine.ITEM = tmpContainerLine.ItemId;
+                    tmpItem = InventTable::find(tmpContainerLine.ItemId);
+                    //                    tmpASNLine.QTY = tmpContainerLine.Qty;
+//                    tmpASNLine.QtyUM = tmpContainerLine.UnitId;
+                    tmpASNLine.QTY = lQtyToUse;
+                    tmpASNLine.QtyUM = uomUnitToUse;
+                    if (tmpItem && tmpItem.pdsCWItem() == NoYes::Yes)
+                    {
+                        tmpASNLine.CWQty = tmpContainerLine.Qty;
+                        tmpASNLine.Qty = tmpContainerLine.CapturedWeight;
+                    }
+                    if (tmpWorkLine)
+                    {
+                        tmpASNLine.PackQty = tmpWorkLine.displayWHSPackingQty();
+                        tmpASNLine.PackQtyUM = tmpWorkLine.UnitId;
+
+                        WHSWorkInventTrans tmpWorkTrans;
+
+                        InventTransOrigin inventTransOrigin;
+                        InventTrans inventTrans;
+                        InventDim tmpInventDim;
+
+
+                        select firstonly tmpWorkTrans
+                                    where tmpWorkTrans.WorkId == tmpWorkLine.WorkId
+                                    && tmpWorkTrans.LineNum == tmpWorkLine.LineNum
+                                    join inventTransOrigin
+                                    where inventTransOrigin.InventTransId == tmpWorkTrans.InventTransIdFrom
+                                    join inventTrans
+                                    where inventTrans.inventTransOrigin == inventTransOrigin.RecId
+                                    join tmpInventDim
+                                    where tmpInventDim.inventDimId == inventTrans.inventDimId;
+
+                        if (tmpWorkTrans)
+                        {
+                            tmpASNLine.InventBatchId = tmpInventDim.inventBatchId;
+                            if (tmpASNLine.InventBatchId)
+                            {
+                                tmpASNLine.expDate = InventBatch::find(tmpASNLine.InventBatchId, tmpASNLine.Item).expDate;
+                            }
+                            tmpASNLine.InventSerialId = tmpInventDim.inventSerialId;
+                                        
+                        }
+
+                    }
+            
+                    tmpASNLine.CarrierTrackingNumber = tmpContainerTable.ShipCarrierTrackingNum;
+                    if (tmpShipXRef && tmpShipXRef.Palletize == TCPalletizeSourceType::ContainerGroupLicensePlate && strLen(tmpContainerTable.ContainerGroupingLicensePlateId) > 0)
+                    {
+                        TCLogger::LogInformation("Overriding PalletUCC for Container Group: " + tmpContainerTable.ContainerGroupingLicensePlateId);
+                        tmpASNLine.PalletUCC = tmpContainerTable.ContainerGroupingLicensePlateId;
+                    }
+                    else if (tmpShipXRef && tmpShipXRef.Palletize == TCPalletizeSourceType::ParentContainer && strLen(tmpContainerTable.ParentContainerId) > 0)
+                    {
+                        TCLogger::LogInformation("Overriding PalletUCC for Parent Container: " + tmpContainerTable.ParentContainerId);
+                        tmpASNLine.PalletUCC = tmpContainerTable.ParentContainerId;
+                    }
+                    else
+                    {
+                        if (!tmpShipXRef)
+                        {
+                            TCLogger::LogInformation("NOT Overriding PalletUCC ShipXRef is Null");
+                        }
+                        else
+                        {
+                            if (tmpShipXRef.Palletize != TCPalletizeSourceType::ContainerGroupLicensePlate && tmpShipXRef.Palletize != TCPalletizeSourceType::ParentContainer)
+                            {
+                                TCLogger::LogInformation("NOT Overriding PalletUCC Palletize is not set to USE");
+                            }
+                            if (tmpShipXRef.Palletize == TCPalletizeSourceType::ContainerGroupLicensePlate && strLen(tmpContainerTable.ContainerGroupingLicensePlateId) <1)
+                            {
+                                TCLogger::LogInformation("NOT Overriding PalletUCC ContainerGroupLicensePlate is empty");
+                            }
+                            if (tmpShipXRef.Palletize == TCPalletizeSourceType::ParentContainer && strLen(tmpContainerTable.ParentContainerId) <1)
+                            {
+                                TCLogger::LogInformation("NOT Overriding PalletUCC ParentContainerId is empty");
+                            }
+                        }
+                    }
+                    if (bUseAlternates == true)
+                    {
+                        TCLogger::LogInformation("Setting PalletUCC to ContainerId, UseAlternates is true");
+                        tmpASNLine.PalletUCC = tmpContainerTable.ContainerId;
+                    }
+                    if (tmpContainerTable.ParentContainerId)
+                    {
+                        tmpASNLine.AltParentUCC = tmpContainerTable.ParentContainerId;
+                    }
+                    if (strLen(tmpASNTable.TrackingNumber) == 0 && strLen(tmpContainerTable.MasterTrackingNum) > 0)
+                    {
+                        if (bIsInterCompanyOrder)
+                        {
+                            changecompany(sOrderCompany)
+                            {
+                                ttsbegin;
+                                tmpASNTable.TrackingNumber = tmpContainerTable.MasterTrackingNum;
+                                tmpASNTable.update();
+                                ttscommit;
+                            }
+                        }
+                        else
+                        {
+                            ttsbegin;
+                            tmpASNTable.TrackingNumber = tmpContainerTable.MasterTrackingNum;
+                            tmpASNTable.update();
+                            ttscommit;
+                        }
+                    }
+                    SalesLine tmpSLine = SalesLine::findInventTransId(tmpLoadLine.InventTransId);
+                    if (tmpSLine)
+                    {
+                        // Assuming inter company sales lines have the same info
+                        if (tmpItem && tmpItem.pdsCWItem() == NoYes::No)
+                        {
+                            if (!bUseAlternates && uomUnitToUse != tmpSLine.SalesUnit)
+                            {
+                                tmpASNLine.Qty = TCUnitConvert::qtyWithVariant(lQtyToUse, uomUnitToUse, tmpSLine.SalesUnit, tmpContainerLine.ItemId, tmpContainerLine.InventDimId, NoYes::Yes);
+                                tmpASNLine.QtyUM = tmpSLine.SalesUnit;
+                            }
+                        }
+                    }
+                    TCLogger::LogInformation('Inserting record into ASN Line for Item: ' + tmpContainerLine.ItemId + ' for Order ' + tmpLoadLine.OrderNum);
+
+                    if (bIsInterCompanyOrder)
+                    {
+                        changecompany(sOrderCompany)
+                        {
+                            TCASNLine tmpCCASNLine;
+                            tmpCCASNLine = TCFillASNTableFromWHS::CopyASNLine(tmpASNLine);
+                            tmpLineList.add(tmpCCASNLine);
+                        }
+                    }
+                    else
+                    {
+                        tmpLineList.add(tmpASNLine);
+                    }
+                    TCLogger::LogDocument('ASN Line: ' + tmpASNLine.xml());
+                    iRecId++;
+                }
+
+
+            }
+        }
+        if (iRecId==0)
+        {
+            TCLogger::LogInformation("No containers found, falling back to License plate shipments");
+            bDoNotFallBack = false;
+            bHasAWaveLabel = false;
+            if (tmpShipXRef && (tmpShipXRef.UCCfromLPWaveLabel == TCUseLPWaveLabelType::WaveOnly || tmpShipXRef.UCCfromLPWaveLabel == TCUseLPWaveLabelType::WaveThenBasetype) && tmpShipXRef.UCCfromLPWaveLabel != TCUseLPWaveLabelType::DoNotUseLicensePlates)
+            {
+                if (tmpShipXRef.UCCfromLPWaveLabel == TCUseLPWaveLabelType::WaveOnly)
+                {
+                    TCLogger::LogInformation("Setting DoNot Fallback to true");
+                    bDoNotFallBack = true;
+                }
+                /// License plate shipments Using Wave Labels
+                /////////////////////////////////////////////////////
+                TCLogger::LogInformation("Trying License Plate Shipments using Wave Labels");
+                WHSWorkTable tmpWorkTable;
+                tmpLineList = new  RecordInsertList(tableNum(TCASNLine));
+                WHSWaveLabel tmpWaveLabel;
+                if (TCSystemCreateGlobals::find().WaveLabelsFromLoad == NoYes::No)
+                {
+
+                    while select * from tmpWorkTable join tmpLoadLine join tmpWorkLine join tmpWaveLabel where tmpWorkTable.ShipmentId == SHIPMENTNUMBER && tmpWorkTable.WorkStatus != WHSWorkStatus::Cancelled
+                                    && tmpWorkLine.WorkId == tmpWorkTable.WorkId && tmpWorkLine.LoadLineRefRecId == tmpLoadLine.RecId && tmpWorkLine.WorkStatus != WHSWorkStatus::Cancelled && tmpWaveLabel.WorkId == tmpWorkLine.WorkId && tmpWaveLabel.WorkLineNum == tmpWorkLine.LineNum
+                        && tmpWaveLabel.InventQty > 0
+                    {
+                        TCLogger::LogInformation("Licenseplate/Work Line for Wave Label Id: " + tmpWaveLabel.WaveLabelId);
+                        this.ASNLineFromLicensePlateWave(tmpASNTable, tmpASNLine, SHIPMENTNUMBER, tmpWaveLabel, tmpWorkTable, tmpWorkLine, bIsInterCompanyOrder, tmpLoadLine, sOrderCompany, tmpLineList);
+                    }
+                }
+                else
+                {
+                    // We are going to do located license plate records first, then go back and grab the wave labels based upon the works' ShipmentNumber
+                    while select * from tmpWorkTable join tmpLoadLine join tmpWorkLine where tmpWorkTable.ShipmentId == SHIPMENTNUMBER && tmpWorkTable.WorkStatus != WHSWorkStatus::Cancelled
+                            && tmpWorkLine.WorkId == tmpWorkTable.WorkId && tmpWorkLine.LoadLineRefRecId == tmpLoadLine.RecId && tmpWorkLine.WorkStatus != WHSWorkStatus::Cancelled
+                            && tmpWorkLine.QtyWork > 0
+                    {
+                        if (tmpWorkLine.LocatedLPId)
+                        {
+                            NoYesId tmpConsolidatesPallets = TCSystemCreateGlobals::find().ConsolidatesPalletsType;
+                            TCLogger::LogInformation("Licenseplate/Work Line for Found license plate non-Wave Work Id: " + tmpWorkTable.WorkId + " Work Line:" + any2Str(tmpWorkLine.LineNum));
+                            if (tmpConsolidatesPallets == NoYes::No)
+                            {
+                                this.ASNLineFromNonConsolLP(tmpASNTable, tmpASNLine, SHIPMENTNUMBER, tmpWorkTable, tmpWorkLine, bIsInterCompanyOrder, tmpLoadLine, sOrderCompany, tmpLineList, tmpShipXRef, tmpQtyPackType);
+                            }
+                            else
+                            {
+                                this.ASNLineFromConsolLP(tmpASNTable, tmpASNLine, SHIPMENTNUMBER, tmpWorkTable, tmpWorkLine, bIsInterCompanyOrder, tmpLoadLine, sOrderCompany, tmpLineList, tmpShipXRef, tmpQtyPackType);
+                            }
+                        }
+                    }
+                    // We got the ones where there were located license plates, now lets go get the wave labels that are left over.
+                    while select * from tmpWaveLabel join tmpWorkTable where tmpWorkTable.ShipmentId == SHIPMENTNUMBER && tmpWorkTable.WorkStatus != WHSWorkStatus::Cancelled
+                                    && tmpWaveLabel.WorkId == tmpWorkTable.WorkId && tmpWaveLabel.InventQty > 0 && tmpWaveLabel.Voided == NoYes::No
+                    {
+                        TCLogger::LogInformation("Licenseplate/Work Line for Wave Label Id: " + tmpWaveLabel.WaveLabelId);
+                        select firstonly tmpWorkLine  where tmpWaveLabel.WorkId == tmpWorkLine.WorkId && tmpWaveLabel.WorkLineNum == tmpWorkLine.LineNum;
+                        select firstonly tmpWorkTable where tmpWaveLabel.WorkId == tmpWorkTable.WorkId;
+                        select firstonly tmpLoadLine where tmpLoadLine.RecId == tmpWorkLine.LoadLineRefRecId;
+                        if (!tmpWorkLine && !tmpLoadLine && tmpWaveLabel.RefTableName == 'WHSWorkLine' && tmpWaveLabel.RefFieldName == 'LoadLineRefRecId')
+                        {
+                            // In the event that the wave labels don't match back up to the work lines, we can try to get back to the load line using the wave labels ref data.
+                            select firstonly tmpLoadLine where tmpLoadLine.RecId == str2Int64(tmpWaveLabel.RefFieldValue);
+                            if (tmpLoadLine)
+                            {
+                                select firstonly tmpWorkLine where tmpLoadLine.RecId == tmpWorkLine.LoadLineRefRecId;
+                            }
+                        }
+                        this.ASNLineFromLicensePlateWave(tmpASNTable, tmpASNLine, SHIPMENTNUMBER, tmpWaveLabel, tmpWorkTable, tmpWorkLine, bIsInterCompanyOrder, tmpLoadLine, sOrderCompany, tmpLineList);
+                    }
+                }
+                //////////////////////////////////////////////////////
+
+            }
+            if (tmpShipXRef.UCCfromLPWaveLabel != TCUseLPWaveLabelType::DoNotUseLicensePlates && !bHasAWaveLabel && !bDoNotFallBack)
+            {
+                TCLogger::LogInformation("License plate shipments without Wave Labels");
+                /// License plate shipments without Wave Labels
+                tmpQtyPackType = TCSystemCreateGlobals::find().NonContainerPackQtyType;
+                NoYesId tmpConsolidatesPallets = TCSystemCreateGlobals::find().ConsolidatesPalletsType;
+
+                if (tmpConsolidatesPallets == NoYes::No)
+                {
+                    // Not using Wave Labels and not consolidating pallets (this should just probably be the non-consolidatino code below)
+                    //////////////////////////////////////////////
+                    WHSWorkTable tmpWorkTable;
+                    tmpLineList = new  RecordInsertList(tableNum(TCASNLine));
+                    while select TargetLicensePlateId, RecId from tmpWorkTable join InventTransId from tmpLoadLine
+                        join OrderNum, ItemId, InventDimId, WorkId, LineNum, QtyWork, UnitId, CapturedWeight, LoadLineRefRecId, RecId from tmpWorkLine where (tmpLoadLine.ShipmentId == SHIPMENTNUMBER) && tmpWorkTable.WorkStatus != WHSWorkStatus::Cancelled
+                        && tmpWorkLine.WorkId == tmpWorkTable.WorkId && tmpWorkLine.LoadLineRefRecId == tmpLoadLine.RecId && tmpWorkLine.WorkStatus != WHSWorkStatus::Cancelled && tmpWorkLine.QtyWork > 0
+                    {
+                        this.ASNLineFromNonConsolLP(tmpASNTable, tmpASNLine, SHIPMENTNUMBER, tmpWorkTable, tmpWorkLine, bIsInterCompanyOrder, tmpLoadLine, sOrderCompany, tmpLineList, tmpShipXRef, tmpQtyPackType);
+                    }
+                }
+                else
+                {
+                    TCLogger::LogInformation("Not using Wave Labels and consolidating pallets");
+                    // Not using Wave Labels and consolidating pallets (this is probably how this whole section should be)
+                    //////////////////////////////////////////////
+                    /// ALSO, pallets may be getting consolidated, so we need to look at the
+                    /// WHSWorkInventTrans table to find the last invent trans record and go get it's to InventDim for the
+                    /// correct license plate
+                    WHSWorkTable tmpWorkTable;
+                    tmpLineList = new  RecordInsertList(tableNum(TCASNLine));
+                    while select TargetLicensePlateId, RecId from tmpWorkTable join InventTransId from tmpLoadLine
+                        join OrderNum, ItemId, InventDimId, WorkId, LineNum, QtyWork, UnitId, CapturedWeight, LoadLineRefRecId, RecId from tmpWorkLine where (tmpLoadLine.ShipmentId == SHIPMENTNUMBER) && tmpWorkTable.WorkStatus != WHSWorkStatus::Cancelled
+                        && tmpWorkLine.WorkId == tmpWorkTable.WorkId && tmpWorkLine.LoadLineRefRecId == tmpLoadLine.RecId && tmpWorkLine.WorkStatus != WHSWorkStatus::Cancelled && tmpWorkLine.QtyWork > 0
+                    {
+                        TCLogger::LogInformation("Found License plate table and line [Work Table: " + int642Str(tmpWorkTable.RecId) + "][Work Line: " + int642Str(tmpWorkLine.RecId) + "]");
+
+                        this.ASNLineFromConsolLP(tmpASNTable, tmpASNLine, SHIPMENTNUMBER, tmpWorkTable, tmpWorkLine, bIsInterCompanyOrder, tmpLoadLine, sOrderCompany, tmpLineList, tmpShipXRef, tmpQtyPackType);
+                        /////////////////////////////////////
+                   
+                    }
+                }
+            }
+        }
+        if (bIsInterCompanyOrder)
+        {
+            changecompany(sOrderCompany)
+            {
+
+                tmpLineList.insertDatabase();
+                TCShipmentCreateTools::Create_Shipment(SHIPMENTNUMBER);
+                ttsbegin;
+
+                TCASNLine tmpASNLine1;
+                delete_from tmpASNLine1 where tmpASNLine1.ASNId == SHIPMENTNUMBER;
+                delete_from tmpASNTable where tmpASNTable.ASNID == SHIPMENTNUMBER;
+                ttscommit;
+            }
+        }
+        else
+        {
+            tmpLineList.insertDatabase();
+            TCShipmentCreateTools::Create_Shipment(SHIPMENTNUMBER);
+            ttsbegin;
+            TCASNLine tmpASNLine1;
+            delete_from tmpASNLine1 where tmpASNLine1.ASNId == SHIPMENTNUMBER;
+            delete_from tmpASNTable where tmpASNTable.ASNID == SHIPMENTNUMBER;
+            ttscommit;
+        }
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>ASNLineFromLicensePlateWave</Name>
+				<Source><![CDATA[
+    private void ASNLineFromLicensePlateWave(TCASNTable tmpASNTable, TCASNLine tmpASNLine, TCShipmentNumber SHIPMENTNUMBER, WHSWaveLabel tmpWaveLabel, WHSWorkTable tmpWorkTable, WHSWorkLine tmpWorkLine, boolean bIsInterCompanyOrder, WHSLoadLine tmpLoadLine, DataAreaId sOrderCompany, RecordInsertList tmpLineList)
+    {
+        bHasAWaveLabel = true;
+        tmpASNLine.clear();
+        tmpASNLine.ASNID = SHIPMENTNUMBER;
+        tmpASNLine.ASNLineId = iRecId;
+        tmpASNLine.SSCCCode = tmpWaveLabel.WaveLabelId;
+
+        if (tmpWorkTable)
+        {
+            TCLogger::LogInformation("Setting PalletID to Work Table traget licnense plate Id: " + tmpWorkTable.TargetLicensePlateId);
+            tmpASNLine.PalletUCC = tmpWorkTable.TargetLicensePlateId;
+        }
+
+        if (bIsInterCompanyOrder)
+        {
+            SalesLine curSalesLine = SalesLine::findInventTransId(tmpLoadLine.InventTransId);
+            if (curSalesLine)
+            {
+                SalesLine ccSalesLine;
+                select crosscompany ccSalesLine where ccSalesLine.InventRefTransId == curSalesLine.InterCompanyInventTransId && ccSalesLine.DataAreaId == sOrderCompany;
+                if (ccSalesLine)
+                {
+                    tmpASNLine.SONO = ccSalesLine.SalesId;
+                    tmpASNLine.InventTransId = ccSalesLine.InventTransId;
+                    changecompany(sOrderCompany)
+                    {
+                        tmpASNLine.PostedInventDimId = InventDim::findOrCreate(tmpWorkLine.inventDim()).inventDimId;
+                    }
+                }
+            }
+        }
+        else
+        {
+            tmpASNLine.SONO = tmpLoadLine.OrderNum;
+            tmpASNLine.INVENTTRANSID = tmpLoadLine.InventTransId;
+            if (tmpWorkLine)
+            {
+                tmpASNLine.PostedInventDimId = tmpWorkLine.InventDimId;
+            }
+        }
+
+
+        tmpASNLine.ITEM = tmpLoadLine.ItemId;
+        InventTable tmpItem;
+        tmpItem = InventTable::find(tmpLoadLine.ItemId);
+        if (tmpWorkTable)
+        {
+            tmpASNLine.TargetLicensePlateId = tmpWorkTable.TargetLicensePlateId;
+        }
+        tmpASNLine.QTY = tmpWaveLabel.InventQty;
+        tmpASNLine.QtyUM = tmpWaveLabel.InventUnitId;
+        if (tmpItem && tmpItem.pdsCWItem() == NoYes::Yes)
+        {
+            tmpASNLine.CWQty = tmpWaveLabel.InventQty;
+            tmpASNLine.Qty = 0;
+        }
+        if (tmpWorkLine)
+        {
+            tmpASNLine.PackQty = tmpWorkLine.displayWHSPackingQty();
+            tmpASNLine.PackQtyUM = tmpWorkLine.UnitId;
+
+
+            WHSWorkInventTrans tmpWorkTrans;
+
+            InventTransOrigin inventTransOrigin;
+            InventTrans inventTrans;
+            InventDim tmpInventDim;
+
+            select firstonly tmpWorkTrans
+                                where tmpWorkTrans.WorkId == tmpWorkLine.WorkId
+                                && tmpWorkTrans.LineNum == tmpWorkLine.LineNum
+                                join inventTransOrigin
+                                where inventTransOrigin.InventTransId == tmpWorkTrans.InventTransIdFrom
+                                join inventTrans
+                                where inventTrans.inventTransOrigin == inventTransOrigin.RecId
+                                join tmpInventDim
+                                where tmpInventDim.inventDimId == inventTrans.inventDimId;
+
+            if (tmpWorkTrans)
+            {
+                tmpASNLine.InventBatchId = tmpInventDim.inventBatchId;
+                if (tmpASNLine.InventBatchId)
+                {
+                    tmpASNLine.expDate = InventBatch::find(tmpASNLine.InventBatchId, tmpASNLine.Item).expDate;
+                }
+                tmpASNLine.InventSerialId = tmpInventDim.inventSerialId;
+            }
+
+            SalesLine tmpSLine = SalesLine::findInventTransId(tmpLoadLine.InventTransId);
+            if (tmpSLine)
+            {
+                if (tmpItem && tmpItem.pdsCWItem() == NoYes::No)
+                {
+                    if (tmpASNLine.QtyUM != tmpSLine.SalesUnit)
+                    {
+                        tmpASNLine.Qty = TCUnitConvert::qtyWithVariant(tmpWaveLabel.InventQty, tmpASNLine.QtyUM, tmpSLine.SalesUnit, tmpWorkLine.ItemId, tmpWorkLine.InventDimId, NoYes::Yes);
+                        tmpASNLine.QtyUM = tmpSLine.SalesUnit;
+                    }
+                }
+            }
+        }
+
+        TCLogger::LogInformation('Inserting record into ASN Line for Item: ' + tmpLoadLine.ItemId + ' for Order ' + tmpLoadLine.OrderNum);
+        if (bIsInterCompanyOrder)
+        {
+            changecompany(sOrderCompany)
+            {
+                TCASNLine tmpCCASNLine;
+                tmpCCASNLine = TCFillASNTableFromWHS::CopyASNLine(tmpASNLine);
+                tmpLineList.add(tmpCCASNLine);
+            }
+        }
+        else
+        {
+            tmpLineList.add(tmpASNLine);
+        }
+        TCLogger::LogDocument('ASN Line: ' + tmpASNLine.xml());
+        iRecId++;
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>ASNLineFromConsolLP</Name>
+				<Source><![CDATA[
+    private void ASNLineFromConsolLP(TCASNTable tmpASNTable, TCASNLine tmpASNLine, TCShipmentNumber SHIPMENTNUMBER, WHSWorkTable tmpWorkTable, WHSWorkLine tmpWorkLine, boolean bIsInterCompanyOrder, WHSLoadLine tmpLoadLine, DataAreaId sOrderCompany, RecordInsertList tmpLineList, TCShipmentCreationSettings tmpShipXRef, TCNonContainerPackQtyEnum tmpQtyPackType)
+    {
+        WHSWorkInventTrans tmpWorkTrans;
+        InventTrans tmpInventTrans;
+        InventDim tmpInventDim;
+        WHSTargetLicensePlateId targetLicensePlate = tmpWorkTable.TargetLicensePlateId;
+        WHSTargetLicensePlateId cartonTargetLicensePlate = tmpWorkTable.TargetLicensePlateId;
+        // Lets go get the firs WHSWorkInventTrans for directly associated to the work line and we'll use it's parent id to look
+        // for the associated WHSWorkInventTrans record with the largest line number
+        select firstonly tmpWorkTrans where tmpWorkTrans.WorkId == tmpWorkLine.WorkId && tmpWorkTrans.LineNum == tmpWorkLine.LineNum && tmpWorkTrans.ItemId == tmpWorkLine.ItemId;
+        if (tmpWorkTrans)
+        {
+            InventTransId tmpParentId = tmpWorkTrans.InventTransIdParent;
+            // Get the last WHSWorkInventTrans record associated with the original work line
+            //                            select firstonly tmpWorkTrans order by inventTransIdTo desc where tmpWorkTrans.InventTransIdParent == tmpParentId;
+            // OK, so this line got changed to the line above supposedly to fix the tripple consolidated pallets issue, but
+            // when they actually got to using it, it seems to have broken other stuff.... so putting it back.
+            // If this comes back up again, we'll have to review again because the above line does not filter by workid which is a big problem.
+            select firstonly tmpWorkTrans order by LineNum desc where tmpWorkTrans.WorkId == tmpWorkLine.WorkId && tmpWorkTrans.InventTransIdParent == tmpParentId;
+            if (tmpWorkTrans)
+            {
+                tmpInventTrans = InventTrans::findTransId(tmpWorkTrans.InventTransIdTo);
+                if (tmpInventTrans)
+                {
+                    tmpInventDim = InventDim::find(tmpInventTrans.inventDimId);
+                    if (tmpInventDim)
+                    {
+                        TCLogger::LogInformation("Setting targetLicensePlate from ToInventTransId: " + tmpInventDim.LicensePlateId);
+                        targetLicensePlate = tmpInventDim.LicensePlateId;
+                    }
+                }
+            }
+        }
+        if (tmpShipXRef.UnConsolicatePalletizedShipment == TCUseType::Use)
+        {
+            tmpWorkTrans.clear();
+
+            InventTransOrigin inventTransOrigin;
+            InventTrans inventTrans;
+
+            TCLogger::LogInformation("Uncontainerizing for Work Line WorkId: " + tmpWorkLine.WorkId + " and Line: " + any2Str(tmpWorkLine.LineNum));
+
+            select firstonly tmpWorkTrans
+                                where tmpWorkTrans.WorkId == tmpWorkLine.WorkId
+                                && tmpWorkTrans.LineNum == tmpWorkLine.LineNum
+                                join inventTransOrigin
+                                where inventTransOrigin.InventTransId == tmpWorkTrans.InventTransIdFrom
+                                join inventTrans
+                                where inventTrans.inventTransOrigin == inventTransOrigin.RecId
+                                join tmpInventDim
+                                where tmpInventDim.inventDimId == inventTrans.inventDimId;
+
+            if (tmpWorkTrans)
+            {
+                TCLogger::LogInformation("Found a work trans with license plate: " + tmpInventDim.LicensePlateId);
+                cartonTargetLicensePlate = tmpInventDim.LicensePlateId;
+            }
+
+        }
+        tmpASNLine.clear();
+        tmpASNLine.ASNID = SHIPMENTNUMBER;
+        tmpASNLine.ASNLineId = iRecId;
+        tmpASNLine.SSCCCODE = cartonTargetLicensePlate;
+
+        tmpASNLine.PalletUCC = targetLicensePlate;
+
+        if (bIsInterCompanyOrder)
+        {
+            SalesLine curSalesLine = SalesLine::findInventTransId(tmpLoadLine.InventTransId);
+            if (curSalesLine)
+            {
+                SalesLine ccSalesLine;
+                select crosscompany ccSalesLine where ccSalesLine.InventRefTransId == curSalesLine.InterCompanyInventTransId && ccSalesLine.DataAreaId == sOrderCompany;
+                if (ccSalesLine)
+                {
+                    tmpASNLine.SONO = ccSalesLine.SalesId;
+                    tmpASNLine.InventTransId = ccSalesLine.InventTransId;
+                    changecompany(sOrderCompany)
+                    {
+                        tmpASNLine.PostedInventDimId = InventDim::findOrCreate(tmpWorkLine.inventDim()).inventDimId;
+                    }
+                }
+            }
+        }
+        else
+        {
+            tmpASNLine.SONO = tmpWorkLine.OrderNum;
+            tmpASNLine.INVENTTRANSID = tmpLoadLine.InventTransId;
+            tmpASNLine.PostedInventDimId = tmpWorkLine.InventDimId;
+        }
+        InventTable tmpItem;
+        tmpASNLine.ITEM = tmpWorkLine.ItemId;
+        tmpItem = InventTable::find(tmpWorkLine.ItemId);
+        tmpASNLine.TargetLicensePlateId = targetLicensePlate;
+        if (tmpQtyPackType == TCNonContainerPackQtyType::WorkQty)
+        {
+            tmpASNLine.QTY = tmpWorkLine.QtyWork;
+            tmpASNLine.QtyUM = tmpWorkLine.UnitId;
+        }
+        else
+        {
+            tmpASNLine.QTY = tmpWorkLine.displayWHSPackingQty();
+            tmpASNLine.QtyUM = tmpItem.inventUnitId();
+        }
+        if (tmpItem && tmpItem.pdsCWItem() == NoYes::Yes)
+        {
+            if (tmpQtyPackType == TCNonContainerPackQtyType::WorkQty)
+            {
+                tmpASNLine.CWQty = tmpWorkLine.QtyWork;
+            }
+            else
+            {
+                tmpASNLine.CWQty = tmpWorkLine.displayWHSPackingQty();
+            }
+            tmpASNLine.Qty = tmpWorkLine.CapturedWeight;
+        }
+        if (tmpWorkLine)
+        {
+            tmpASNLine.PackQty = tmpWorkLine.displayWHSPackingQty();
+            tmpASNLine.PackQtyUM = tmpItem.inventUnitId();
+
+            WHSWorkInventTrans tmpWorkTrans1;
+
+            InventTransOrigin inventTransOrigin1;
+            InventTrans inventTrans1;
+            InventDim tmpInventDim1;
+
+            select firstonly tmpWorkTrans1
+                                where tmpWorkTrans1.WorkId == tmpWorkLine.WorkId
+                                && tmpWorkTrans1.LineNum == tmpWorkLine.LineNum
+                                join inventTransOrigin1
+                                where inventTransOrigin1.InventTransId == tmpWorkTrans1.InventTransIdFrom
+                                join inventTrans1
+                                where inventTrans1.inventTransOrigin == inventTransOrigin1.RecId
+                                join tmpInventDim1
+                                where tmpInventDim1.inventDimId == inventTrans1.inventDimId;
+
+            if (tmpWorkTrans)
+            {
+                tmpASNLine.InventBatchId = tmpInventDim1.inventBatchId;
+                if (tmpASNLine.InventBatchId)
+                {
+                    tmpASNLine.expDate = InventBatch::find(tmpASNLine.InventBatchId, tmpASNLine.Item).expDate;
+                }
+                tmpASNLine.InventSerialId = tmpInventDim1.inventSerialId;
+            }
+        }
+        SalesLine tmpSLine = SalesLine::findInventTransId(tmpLoadLine.InventTransId);
+        if (tmpSLine)
+        {
+            if (tmpItem && tmpItem.pdsCWItem() == NoYes::No)
+            {
+                if (tmpASNLine.QtyUM != tmpSLine.SalesUnit)
+                {
+                    tmpASNLine.Qty = TCUnitConvert::qtyWithVariant(tmpASNLine.Qty, tmpASNLine.QtyUM, tmpSLine.SalesUnit, tmpWorkLine.ItemId,tmpWorkLine.InventDimId, NoYes::Yes);
+                    tmpASNLine.QtyUM = tmpSLine.SalesUnit;
+                }
+            }
+        }
+
+        TCLogger::LogInformation('Inserting record into ASN Line for Item: ' + tmpWorkLine.ItemId + ' for Order ' + tmpWorkLine.OrderNum);
+        if (bIsInterCompanyOrder)
+        {
+            changecompany(sOrderCompany)
+            {
+                TCASNLine tmpCCASNLine;
+                tmpCCASNLine = TCFillASNTableFromWHS::CopyASNLine(tmpASNLine);
+                tmpLineList.add(tmpCCASNLine);
+            }
+        }
+        else
+        {
+            tmpLineList.add(tmpASNLine);
+        }
+        TCLogger::LogDocument('ASN Line: ' + tmpASNLine.xml());
+        iRecId++;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>ASNLineFromNonConsolLP</Name>
+				<Source><![CDATA[
+    private void ASNLineFromNonConsolLP(TCASNTable tmpASNTable, TCASNLine tmpASNLine, TCShipmentNumber SHIPMENTNUMBER, WHSWorkTable tmpWorkTable, WHSWorkLine tmpWorkLine, boolean bIsInterCompanyOrder, WHSLoadLine tmpLoadLine, DataAreaId sOrderCompany, RecordInsertList tmpLineList, TCShipmentCreationSettings tmpShipXRef, TCNonContainerPackQtyEnum tmpQtyPackType)
+    {
+        tmpASNLine.clear();
+        tmpASNLine.ASNID = SHIPMENTNUMBER;
+        tmpASNLine.ASNLineId = iRecId;
+
+        TCLogger::LogInformation("Found License plate table and line [Work Table: " + int642Str(tmpWorkTable.RecId) + "][Work Line: " + int642Str(tmpWorkLine.RecId) + "]");
+
+        WHSTargetLicensePlateId cartonTargetLicensePlate = tmpWorkTable.TargetLicensePlateId;
+
+        if (tmpShipXRef.UnConsolicatePalletizedShipment == TCUseType::Use)
+        {
+            WHSWorkInventTrans tmpWorkTrans;
+
+            InventTransOrigin inventTransOrigin;
+            InventTrans inventTrans;
+            InventDim tmpInventDim;
+
+            TCLogger::LogInformation("Uncontainerizing for Work Line WorkId: " + tmpWorkLine.WorkId + " and Line: " + any2Str(tmpWorkLine.LineNum));
+
+            select firstonly tmpWorkTrans
+                                where tmpWorkTrans.WorkId == tmpWorkLine.WorkId
+                                && tmpWorkTrans.LineNum == tmpWorkLine.LineNum
+                                join inventTransOrigin
+                                where inventTransOrigin.InventTransId == tmpWorkTrans.InventTransIdFrom
+                                join inventTrans
+                                where inventTrans.inventTransOrigin == inventTransOrigin.RecId
+                                join tmpInventDim
+                                where tmpInventDim.inventDimId == inventTrans.inventDimId;
+
+            if (tmpWorkTrans)
+            {
+                TCLogger::LogInformation("Found a work trans with license plate: " + tmpInventDim.LicensePlateId);
+                cartonTargetLicensePlate = tmpInventDim.LicensePlateId;
+            }
+
+        }
+
+
+        tmpASNLine.SSCCCODE = cartonTargetLicensePlate;
+
+        tmpASNLine.PalletUCC = tmpWorkTable.TargetLicensePlateId;
+
+        if (bIsInterCompanyOrder)
+        {
+            SalesLine curSalesLine = SalesLine::findInventTransId(tmpLoadLine.InventTransId);
+            if (curSalesLine)
+            {
+                SalesLine ccSalesLine;
+                select crosscompany ccSalesLine where ccSalesLine.InventRefTransId == curSalesLine.InterCompanyInventTransId && ccSalesLine.DataAreaId == sOrderCompany;
+                if (ccSalesLine)
+                {
+                    tmpASNLine.SONO = ccSalesLine.SalesId;
+                    tmpASNLine.InventTransId = ccSalesLine.InventTransId;
+                    changecompany(sOrderCompany)
+                    {
+                        tmpASNLine.PostedInventDimId = InventDim::findOrCreate(tmpWorkLine.inventDim()).inventDimId;
+                    }
+                }
+            }
+        }
+        else
+        {
+            tmpASNLine.SONO = tmpWorkLine.OrderNum;
+            tmpASNLine.INVENTTRANSID = tmpLoadLine.InventTransId;
+            tmpASNLine.PostedInventDimId = tmpWorkLine.InventDimId;
+        }
+
+        InventTable tmpItem;
+        tmpASNLine.ITEM = tmpWorkLine.ItemId;
+        tmpItem = InventTable::find(tmpWorkLine.ItemId);
+        tmpASNLine.TargetLicensePlateId = tmpWorkTable.TargetLicensePlateId;
+        if (tmpQtyPackType == TCNonContainerPackQtyType::WorkQty)
+        {
+            tmpASNLine.QTY = tmpWorkLine.QtyWork;
+            tmpASNLine.QtyUM = tmpWorkLine.UnitId;
+        }
+        else
+        {
+            tmpASNLine.QTY = tmpWorkLine.displayWHSPackingQty();
+            tmpASNLine.QtyUM = tmpItem.inventUnitId();
+        }
+        if (tmpItem && tmpItem.pdsCWItem() == NoYes::Yes)
+        {
+            if (tmpQtyPackType == TCNonContainerPackQtyType::WorkQty)
+            {
+                tmpASNLine.CWQty = tmpWorkLine.QtyWork;
+            }
+            else
+            {
+                tmpASNLine.CWQty = tmpWorkLine.displayWHSPackingQty();
+            }
+            tmpASNLine.Qty = tmpWorkLine.CapturedWeight;
+        }
+        if (tmpWorkLine)
+        {
+            tmpASNLine.PackQty = tmpWorkLine.displayWHSPackingQty();
+            tmpASNLine.PackQtyUM = tmpItem.inventUnitId();
+
+            WHSWorkInventTrans tmpWorkTrans;
+
+            InventTransOrigin inventTransOrigin;
+            InventTrans inventTrans;
+            InventDim tmpInventDim;
+
+            select firstonly tmpWorkTrans
+                                where tmpWorkTrans.WorkId == tmpWorkLine.WorkId
+                                && tmpWorkTrans.LineNum == tmpWorkLine.LineNum
+                                join inventTransOrigin
+                                where inventTransOrigin.InventTransId == tmpWorkTrans.InventTransIdFrom
+                                join inventTrans
+                                where inventTrans.inventTransOrigin == inventTransOrigin.RecId
+                                join tmpInventDim
+                                where tmpInventDim.inventDimId == inventTrans.inventDimId;
+
+            if (tmpWorkTrans)
+            {
+                tmpASNLine.InventBatchId = tmpInventDim.inventBatchId;
+                if (tmpASNLine.InventBatchId)
+                {
+                    tmpASNLine.expDate = InventBatch::find(tmpASNLine.InventBatchId, tmpASNLine.Item).expDate;
+                }
+                tmpASNLine.InventSerialId = tmpInventDim.inventSerialId;
+            }
+        }
+        SalesLine tmpSLine = SalesLine::findInventTransId(tmpLoadLine.InventTransId);
+        if (tmpSLine)
+        {
+            if (tmpItem && tmpItem.pdsCWItem() == NoYes::No)
+            {
+                if (tmpASNLine.QtyUM != tmpSLine.SalesUnit)
+                {
+                    tmpASNLine.Qty = TCUnitConvert::qtyWithVariant(tmpASNLine.Qty, tmpASNLine.QtyUM, tmpSLine.SalesUnit, tmpWorkLine.ItemId,tmpWorkLine.InventDimId, NoYes::Yes);
+                    tmpASNLine.QtyUM = tmpSLine.SalesUnit;
+                }
+            }
+        }
+
+        TCLogger::LogInformation('Inserting record into ASN Line for Item: ' + tmpWorkLine.ItemId + ' for Order ' + tmpWorkLine.OrderNum);
+        if (bIsInterCompanyOrder)
+        {
+            changecompany(sOrderCompany)
+            {
+                TCASNLine tmpCCASNLine;
+                tmpCCASNLine = TCFillASNTableFromWHS::CopyASNLine(tmpASNLine);
+                tmpLineList.add(tmpCCASNLine);
+            }
+        }
+        else
+        {
+            tmpLineList.add(tmpASNLine);
+        }
+        TCLogger::LogDocument('ASN Line: ' + tmpASNLine.xml());
+        iRecId++;
+        /////////////////////////////////////
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>ASNLineFromContainerWave</Name>
+				<Source><![CDATA[
+    private void ASNLineFromContainerWave(TCASNTable tmpASNTable, TCASNLine tmpASNLine, WHSContainerTable tmpContainerTable, WHSWaveLabel tmpWaveLabel, WHSWorkLine tmpWorkLine, WHSLoadLine tmpLoadLine, WHSContainerLine tmpContainerLine, boolean bIsInterCompanyOrder, DataAreaId sOrderCompany, TCShipmentCreationSettings tmpShipXRef, RecordInsertList tmpLineList)
+    {
+        bHasAWaveLabel = true;
+        tmpASNLine.clear();
+        tmpASNLine.ASNID = tmpContainerTable.ShipmentId;
+        tmpASNLine.ASNLineId = iRecId;
+        TCLogger::LogInformation("Container line for Wave Label Id: " + tmpWaveLabel.WaveLabelId);
+        tmpASNLine.SSCCCode = tmpWaveLabel.WaveLabelId;
+
+        //                            select * from tmpWorkLine where tmpWorkLine.LoadLineRefRecId == tmpLoadLine.RecId;
+        if (tmpWorkLine)
+        {
+            WHSWorkTable tmpWorkTable;
+            select * from tmpWorkTable where tmpWorkLine.WorkId == tmpWorkTable.WorkId && tmpWorkLine.ContainerId == tmpContainerTable.ContainerId;
+            if (tmpWorkTable)
+            {
+                tmpASNLine.TargetLicensePlateId = tmpWorkTable.TargetLicensePlateId;
+            }
+
+        }
+        if (bIsInterCompanyOrder)
+        {
+            SalesLine curSalesLine = SalesLine::findInventTransId(tmpLoadLine.InventTransId);
+            if (curSalesLine)
+            {
+                SalesLine ccSalesLine;
+                select crosscompany ccSalesLine where ccSalesLine.InventRefTransId == curSalesLine.InterCompanyInventTransId && ccSalesLine.DataAreaId == sOrderCompany;
+                if (ccSalesLine)
+                {
+                    tmpASNLine.SONO = ccSalesLine.SalesId;
+                    tmpASNLine.InventTransId = ccSalesLine.InventTransId;
+                    changecompany(sOrderCompany)
+                    {
+                        tmpASNLine.PostedInventDimId = InventDim::findOrCreate(tmpContainerLine.inventDim()).inventDimId;
+                    }
+                }
+            }
+        }
+        else
+        {
+            tmpASNLine.SONO = tmpLoadLine.OrderNum;
+            tmpASNLine.INVENTTRANSID = tmpLoadLine.InventTransId;
+            tmpASNLine.PostedInventDimId = tmpContainerLine.InventDimId;
+        }
+
+        tmpASNLine.ITEM = tmpContainerLine.ItemId;
+        InventTable tmpItem;
+        tmpItem = InventTable::find(tmpContainerLine.ItemId);
+        tmpASNLine.QTY = tmpWaveLabel.InventQty;
+        tmpASNLine.QtyUM = tmpWaveLabel.InventUnitId;
+        if (tmpItem && tmpItem.pdsCWItem() == NoYes::Yes)
+        {
+            tmpASNLine.CWQty = tmpWaveLabel.InventQty;
+            tmpASNLine.Qty = 0;
+        }
+        if (tmpWorkLine)
+        {
+            tmpASNLine.PackQty = tmpWorkLine.displayWHSPackingQty();
+            tmpASNLine.PackQtyUM = tmpWorkLine.UnitId;
+
+            WHSWorkInventTrans tmpWorkTrans;
+
+            InventTransOrigin inventTransOrigin;
+            InventTrans inventTrans;
+            InventDim tmpInventDim;
+
+            select firstonly tmpWorkTrans
+                                                                    where tmpWorkTrans.WorkId == tmpWorkLine.WorkId
+                                                                    && tmpWorkTrans.LineNum == tmpWorkLine.LineNum
+                                                                    join inventTransOrigin
+                                                                    where inventTransOrigin.InventTransId == tmpWorkTrans.InventTransIdFrom
+                                                                    join inventTrans
+                                                                    where inventTrans.inventTransOrigin == inventTransOrigin.RecId
+                                                                    join tmpInventDim
+                                                                    where tmpInventDim.inventDimId == inventTrans.inventDimId;
+
+            if (tmpWorkTrans)
+            {
+                tmpASNLine.InventBatchId = tmpInventDim.inventBatchId;
+                if (tmpASNLine.InventBatchId)
+                {
+                    tmpASNLine.expDate = InventBatch::find(tmpASNLine.InventBatchId, tmpASNLine.Item).expDate;
+                }
+                tmpASNLine.InventSerialId = tmpInventDim.inventSerialId;
+            }
+                                    
+        }
+            
+        tmpASNLine.CarrierTrackingNumber = tmpContainerTable.ShipCarrierTrackingNum;
+        if (tmpShipXRef && tmpShipXRef.Palletize == TCPalletizeSourceType::ContainerGroupLicensePlate && strLen(tmpContainerTable.ContainerGroupingLicensePlateId) > 0)
+        {
+            tmpASNLine.PalletUCC = tmpContainerTable.ContainerGroupingLicensePlateId;
+        }
+        if (tmpShipXRef && tmpShipXRef.Palletize == TCPalletizeSourceType::ParentContainer && strLen(tmpContainerTable.ParentContainerId) > 0)
+        {
+            tmpASNLine.PalletUCC = tmpContainerTable.ParentContainerId;
+        }
+        if (tmpContainerTable.ParentContainerId)
+        {
+            tmpASNLine.AltParentUCC = tmpContainerTable.ParentContainerId;
+        }
+        if (strLen(tmpASNTable.TrackingNumber) == 0 && strLen(tmpContainerTable.MasterTrackingNum) > 0)
+        {
+            if (bIsInterCompanyOrder)
+            {
+                changecompany(sOrderCompany)
+                {
+                    ttsbegin;
+                    tmpASNTable.TrackingNumber = tmpContainerTable.MasterTrackingNum;
+                    tmpASNTable.update();
+                    ttscommit;
+                }
+            }
+            else
+            {
+                ttsbegin;
+                tmpASNTable.TrackingNumber = tmpContainerTable.MasterTrackingNum;
+                tmpASNTable.update();
+                ttscommit;
+            }
+        }
+        SalesLine tmpSLine = SalesLine::findInventTransId(tmpLoadLine.InventTransId);
+        if (tmpSLine)
+        {
+            if (tmpItem && tmpItem.pdsCWItem() == NoYes::No)
+            {
+                // I'm assuming that the sales unit of the intercompany order is the same, so I'm not checking cross company.
+                if (tmpWaveLabel.InventUnitId != tmpSLine.SalesUnit)
+                {
+                    tmpASNLine.Qty = TCUnitConvert::qtyWithVariant(tmpWaveLabel.InventQty, tmpWaveLabel.InventUnitId, tmpSLine.SalesUnit, tmpContainerLine.ItemId, tmpContainerLine.InventDimId, NoYes::Yes);
+                    tmpASNLine.QtyUM = tmpSLine.SalesUnit;
+                }
+            }
+        }
+        TCLogger::LogInformation('Inserting record into ASN Line for Item: ' + tmpContainerLine.ItemId + ' for Order ' + tmpLoadLine.OrderNum);
+        if (bIsInterCompanyOrder)
+        {
+            changecompany(sOrderCompany)
+            {
+                TCASNLine tmpCCASNLine;
+                tmpCCASNLine = TCFillASNTableFromWHS::CopyASNLine(tmpASNLine);
+                tmpLineList.add(tmpCCASNLine);
+            }
+        }
+        else
+        {
+            tmpLineList.add(tmpASNLine);
+        }
+        TCLogger::LogDocument('ASN Line: ' + tmpASNLine.xml());
+        iRecId++;
+
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

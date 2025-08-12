@@ -1,0 +1,680 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.WHSLoadTable_ID(1)
+    #define.TMSCarrier_ID(2)
+    
+    // Data source buffers
+    WHSLoadTable m_WHSLoadTable;
+    TMSCarrier m_TMSCarrier;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('WHSLoadTable'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('TMSCarrier'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(TMSCarrier _tMSCarrier, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_tMSCarrier.isFieldSet(fieldnum(TMSCarrier,VendorCode)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _tMSCarrier) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, WHSLoadTable _wHSLoadTable)
+    {
+        TMSCarrier tMSCarrier_ = _entityCtx.getRuntimeContextByName('TMSCarrier').getBuffer();
+        // FK propagation of references to an optional read-only PK data source will be done if
+        //   1. conflict detection has been invoked against the PK data source, or
+        //   2. the PK data source buffer is not null.
+        if(_entityCtx.getRuntimeContextByName('TMSCarrier').conflictDetectionInvoked() || tMSCarrier_)
+        {
+            // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+            if(_wHSLoadTable.CarrierCode != tMSCarrier_.CarrierCode)
+            {
+                _wHSLoadTable.CarrierCode = tMSCarrier_.CarrierCode;
+            }
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('WHSLoadTable').getDatabaseOperation();
+        TCWHSInboundLoadHeaderEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!dataEntityRecord.skipDataSourceValidateField(fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierCode)))
+        {
+            if(!this.validateDataSourceField(dataSourceDBOperation, 'WHSLoadTable.CarrierCode', _wHSLoadTable, fieldnum(WHSLoadTable, CarrierCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+            {
+                validationFailed = true;
+            }
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [WHSLoadTable].
+            {
+                // handle datasources which are part of extensions and need to be saved before [TMSCarrier]
+                if(!this.preSaveDataSource(_entityCtx, 'TMSCarrier'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('TMSCarrier');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    TMSCarrier resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        TMSCarrier tMSCarrier_ = _dataSourceCtx.getBuffer();
+                        if((tMSCarrier_.CarrierCode))
+                        {
+                            container dataSourceKeys = ["CarrierCode"];
+                            container resolvedRecordValues = [resolvedRecord.CarrierCode];
+                            container dataSourceConflictingValues = [tMSCarrier_.CarrierCode];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [TMSCarrier].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [WHSLoadTable]
+            if(!this.preSaveDataSource(_entityCtx, 'WHSLoadTable'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('WHSLoadTable');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [WHSLoadTable].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [WHSLoadTable]
+            if(!this.preSaveDataSource(_entityCtx, 'WHSLoadTable'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('WHSLoadTable');
+            // deletes data source [WHSLoadTable].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [WHSLoadTable].
+            {
+                // handle datasources which are part of extensions and need to be saved before [TMSCarrier]
+                if(!this.preSaveDataSource(_entityCtx, 'TMSCarrier'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('TMSCarrier');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [TMSCarrier].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, WHSLoadTable _wHSLoadTable, TCWHSInboundLoadHeaderEntity _tCWHSInboundLoadHeaderEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierCode), _wHSLoadTable, fieldnum(WHSLoadTable, CarrierCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ActualGrossWeight), _wHSLoadTable, fieldnum(WHSLoadTable, ActualGrossWeight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ActualNetWeight), _wHSLoadTable, fieldnum(WHSLoadTable, ActualNetWeight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ActualTareWeight), _wHSLoadTable, fieldnum(WHSLoadTable, ActualTareWeight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, MasterBillOfLadingId), _wHSLoadTable, fieldnum(WHSLoadTable, BillOfLadingId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, TransportationBookingNumber), _wHSLoadTable, fieldnum(WHSLoadTable, BookingNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, BrokerId), _wHSLoadTable, fieldnum(WHSLoadTable, BrokerCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, CarNumber), _wHSLoadTable, fieldnum(WHSLoadTable, CarNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierGroupId), _wHSLoadTable, fieldnum(WHSLoadTable, CarrierGroupCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierServiceId), _wHSLoadTable, fieldnum(WHSLoadTable, CarrierServiceCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, EstimatedArrivalDateTime), _wHSLoadTable, fieldnum(WHSLoadTable, ETA), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, InspectionSealNumber), _wHSLoadTable, fieldnum(WHSLoadTable, InspectionSeal), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadDepth), _wHSLoadTable, fieldnum(WHSLoadTable, LoadDepth), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, IsLoadFloorStacked), _wHSLoadTable, fieldnum(WHSLoadTable, LoadFloorStack), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadHeight), _wHSLoadTable, fieldnum(WHSLoadTable, LoadHeight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadExternalReferenceNumber), _wHSLoadTable, fieldnum(WHSLoadTable, LoadReferenceNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, UserDefinedField1), _wHSLoadTable, fieldnum(WHSLoadTable, LoadUserDef1), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, UserDefinedField2), _wHSLoadTable, fieldnum(WHSLoadTable, LoadUserDef2), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, UserDefinedField3), _wHSLoadTable, fieldnum(WHSLoadTable, LoadUserDef3), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadWidth), _wHSLoadTable, fieldnum(WHSLoadTable, LoadWidth), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ProNumber), _wHSLoadTable, fieldnum(WHSLoadTable, ProNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, SealNumber), _wHSLoadTable, fieldnum(WHSLoadTable, SealNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, TractorNumber), _wHSLoadTable, fieldnum(WHSLoadTable, TractorNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, TrailerNumber), _wHSLoadTable, fieldnum(WHSLoadTable, TrailerNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, VesselName), _wHSLoadTable, fieldnum(WHSLoadTable, VesselName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, VoyageNumber), _wHSLoadTable, fieldnum(WHSLoadTable, VoyageNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, CarRegistrationStateId), _wHSLoadTable, fieldnum(WHSLoadTable, CarState_BR), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadId), _wHSLoadTable, fieldnum(WHSLoadTable, LoadId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, IsLoadSplitShipConfirmAllowed), _wHSLoadTable, fieldnum(WHSLoadTable, AllowLoadSplitShipConfirm), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadTemplateName), _wHSLoadTable, fieldnum(WHSLoadTable, LoadTemplateId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadSchedShipUTCDateTime), _wHSLoadTable, fieldnum(WHSLoadTable, LoadSchedShipUTCDateTime), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _wHSLoadTable, _tCWHSInboundLoadHeaderEntity);
+        _wHSLoadTable.LoadDirection = this.string2Enum('Inbound', 'WHSLoadDirection');
+        _wHSLoadTable.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TMSCarrier _tMSCarrier, TCWHSInboundLoadHeaderEntity _tCWHSInboundLoadHeaderEntity)
+    {
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('LogisticsBasic')))
+        {
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierVendorAccountNumber), _tMSCarrier, fieldnum(TMSCarrier, VendorCode), 1);
+            
+            this.mapToDataSourceExtensions(_dataSourceCtx, _tMSCarrier, _tCWHSInboundLoadHeaderEntity);
+            _tMSCarrier.trackFieldExternallySet(false);
+        }
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #WHSLoadTable_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #TMSCarrier_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, WHSLoadTable _wHSLoadTable, TCWHSInboundLoadHeaderEntity _tCWHSInboundLoadHeaderEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, CarrierCode), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierCode), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, ActualGrossWeight), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ActualGrossWeight), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, ActualNetWeight), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ActualNetWeight), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, ActualTareWeight), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ActualTareWeight), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, BillOfLadingId), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, MasterBillOfLadingId), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, BookingNum), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, TransportationBookingNumber), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, BrokerCode), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, BrokerId), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, CarNumber), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, CarNumber), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, CarrierGroupCode), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierGroupId), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, CarrierServiceCode), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierServiceId), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, ETA), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, EstimatedArrivalDateTime), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, InspectionSeal), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, InspectionSealNumber), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, LoadDepth), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadDepth), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, LoadFloorStack), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, IsLoadFloorStacked), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, LoadHeight), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadHeight), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, LoadReferenceNum), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadExternalReferenceNumber), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, LoadUserDef1), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, UserDefinedField1), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, LoadUserDef2), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, UserDefinedField2), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, LoadUserDef3), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, UserDefinedField3), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, LoadWidth), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadWidth), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, ProNum), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ProNumber), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, SealNum), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, SealNumber), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, TractorNumber), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, TractorNumber), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, TrailerNumber), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, TrailerNumber), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, VesselName), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, VesselName), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, VoyageNum), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, VoyageNumber), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, CarState_BR), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, CarRegistrationStateId), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, LoadId), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadId), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, AllowLoadSplitShipConfirm), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, IsLoadSplitShipConfirmAllowed), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, RecId), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, HdrRecId), true);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, LoadTemplateId), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadTemplateName), false);
+        this.mapDataSourceFieldToEntityField(_wHSLoadTable, fieldnum(WHSLoadTable, LoadSchedShipUTCDateTime), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadSchedShipUTCDateTime), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _wHSLoadTable, _tCWHSInboundLoadHeaderEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCWHSInboundLoadHeaderEntity.fromViewDataSource(_dataSourceCtx.id(), _wHSLoadTable);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TMSCarrier _tMSCarrier, TCWHSInboundLoadHeaderEntity _tCWHSInboundLoadHeaderEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_tMSCarrier, fieldnum(TMSCarrier, VendorCode), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierVendorAccountNumber), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _tMSCarrier, _tCWHSInboundLoadHeaderEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCWHSInboundLoadHeaderEntity.fromViewDataSource(_dataSourceCtx.id(), _tMSCarrier);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #WHSLoadTable_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #TMSCarrier_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #WHSLoadTable_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #TMSCarrier_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(TCWHSInboundLoadHeaderEntity _tCWHSInboundLoadHeaderEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierCode)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, ActualGrossWeight)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, ActualNetWeight)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, ActualTareWeight)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, MasterBillOfLadingId)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, TransportationBookingNumber)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, BrokerId)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, CarNumber)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierGroupId)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierServiceId)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, EstimatedArrivalDateTime)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, InspectionSealNumber)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, LoadDepth)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, IsLoadFloorStacked)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, LoadHeight)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, LoadExternalReferenceNumber)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, UserDefinedField1)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, UserDefinedField2)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, UserDefinedField3)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, LoadWidth)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, ProNumber)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, SealNumber)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, TractorNumber)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, TrailerNumber)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, VesselName)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, VoyageNumber)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, CarRegistrationStateId)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, LoadId)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, IsLoadSplitShipConfirmAllowed)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, HdrRecId)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, LoadTemplateName)))
+        {
+            return true;
+        }
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, LoadSchedShipUTCDateTime)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCWHSInboundLoadHeaderEntity, 'WHSLoadTable', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(TCWHSInboundLoadHeaderEntity _tCWHSInboundLoadHeaderEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCWHSInboundLoadHeaderEntity.isFieldSet(fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierVendorAccountNumber)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCWHSInboundLoadHeaderEntity, 'TMSCarrier', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #WHSLoadTable_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #TMSCarrier_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, TCWHSInboundLoadHeaderEntity _tCWHSInboundLoadHeaderEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, WHSLoadTable _wHSLoadTable)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ActualGrossWeight), 'TCWHSInboundLoadHeaderEntity.ActualGrossWeight', _wHSLoadTable, fieldnum(WHSLoadTable, ActualGrossWeight), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ActualNetWeight), 'TCWHSInboundLoadHeaderEntity.ActualNetWeight', _wHSLoadTable, fieldnum(WHSLoadTable, ActualNetWeight), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ActualTareWeight), 'TCWHSInboundLoadHeaderEntity.ActualTareWeight', _wHSLoadTable, fieldnum(WHSLoadTable, ActualTareWeight), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, MasterBillOfLadingId), 'TCWHSInboundLoadHeaderEntity.MasterBillOfLadingId', _wHSLoadTable, fieldnum(WHSLoadTable, BillOfLadingId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, TransportationBookingNumber), 'TCWHSInboundLoadHeaderEntity.TransportationBookingNumber', _wHSLoadTable, fieldnum(WHSLoadTable, BookingNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, BrokerId), 'TCWHSInboundLoadHeaderEntity.BrokerId', _wHSLoadTable, fieldnum(WHSLoadTable, BrokerCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, CarNumber), 'TCWHSInboundLoadHeaderEntity.CarNumber', _wHSLoadTable, fieldnum(WHSLoadTable, CarNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierGroupId), 'TCWHSInboundLoadHeaderEntity.ShippingCarrierGroupId', _wHSLoadTable, fieldnum(WHSLoadTable, CarrierGroupCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ShippingCarrierServiceId), 'TCWHSInboundLoadHeaderEntity.ShippingCarrierServiceId', _wHSLoadTable, fieldnum(WHSLoadTable, CarrierServiceCode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, EstimatedArrivalDateTime), 'TCWHSInboundLoadHeaderEntity.EstimatedArrivalDateTime', _wHSLoadTable, fieldnum(WHSLoadTable, ETA), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, InspectionSealNumber), 'TCWHSInboundLoadHeaderEntity.InspectionSealNumber', _wHSLoadTable, fieldnum(WHSLoadTable, InspectionSeal), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadDepth), 'TCWHSInboundLoadHeaderEntity.LoadDepth', _wHSLoadTable, fieldnum(WHSLoadTable, LoadDepth), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, IsLoadFloorStacked), 'TCWHSInboundLoadHeaderEntity.IsLoadFloorStacked', _wHSLoadTable, fieldnum(WHSLoadTable, LoadFloorStack), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadHeight), 'TCWHSInboundLoadHeaderEntity.LoadHeight', _wHSLoadTable, fieldnum(WHSLoadTable, LoadHeight), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadExternalReferenceNumber), 'TCWHSInboundLoadHeaderEntity.LoadExternalReferenceNumber', _wHSLoadTable, fieldnum(WHSLoadTable, LoadReferenceNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, UserDefinedField1), 'TCWHSInboundLoadHeaderEntity.UserDefinedField1', _wHSLoadTable, fieldnum(WHSLoadTable, LoadUserDef1), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, UserDefinedField2), 'TCWHSInboundLoadHeaderEntity.UserDefinedField2', _wHSLoadTable, fieldnum(WHSLoadTable, LoadUserDef2), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, UserDefinedField3), 'TCWHSInboundLoadHeaderEntity.UserDefinedField3', _wHSLoadTable, fieldnum(WHSLoadTable, LoadUserDef3), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadWidth), 'TCWHSInboundLoadHeaderEntity.LoadWidth', _wHSLoadTable, fieldnum(WHSLoadTable, LoadWidth), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, ProNumber), 'TCWHSInboundLoadHeaderEntity.ProNumber', _wHSLoadTable, fieldnum(WHSLoadTable, ProNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, SealNumber), 'TCWHSInboundLoadHeaderEntity.SealNumber', _wHSLoadTable, fieldnum(WHSLoadTable, SealNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, TractorNumber), 'TCWHSInboundLoadHeaderEntity.TractorNumber', _wHSLoadTable, fieldnum(WHSLoadTable, TractorNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, TrailerNumber), 'TCWHSInboundLoadHeaderEntity.TrailerNumber', _wHSLoadTable, fieldnum(WHSLoadTable, TrailerNumber), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, VesselName), 'TCWHSInboundLoadHeaderEntity.VesselName', _wHSLoadTable, fieldnum(WHSLoadTable, VesselName), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, VoyageNumber), 'TCWHSInboundLoadHeaderEntity.VoyageNumber', _wHSLoadTable, fieldnum(WHSLoadTable, VoyageNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', ['BR'], _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, CarRegistrationStateId), 'TCWHSInboundLoadHeaderEntity.CarRegistrationStateId', _wHSLoadTable, fieldnum(WHSLoadTable, CarState_BR), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadId), 'TCWHSInboundLoadHeaderEntity.LoadId', _wHSLoadTable, fieldnum(WHSLoadTable, LoadId), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, IsLoadSplitShipConfirmAllowed), 'TCWHSInboundLoadHeaderEntity.IsLoadSplitShipConfirmAllowed', _wHSLoadTable, fieldnum(WHSLoadTable, AllowLoadSplitShipConfirm), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadTemplateName), 'TCWHSInboundLoadHeaderEntity.LoadTemplateName', _wHSLoadTable, fieldnum(WHSLoadTable, LoadTemplateId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSInboundLoadHeaderEntity, fieldnum(TCWHSInboundLoadHeaderEntity, LoadSchedShipUTCDateTime), 'TCWHSInboundLoadHeaderEntity.LoadSchedShipUTCDateTime', _wHSLoadTable, fieldnum(WHSLoadTable, LoadSchedShipUTCDateTime), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _tCWHSInboundLoadHeaderEntity, _dataSourceCtx, _wHSLoadTable) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #WHSLoadTable_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, WHSLoadTable _wHSLoadTable, WHSLoadTable _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, CarrierCode), _matchingRecord, fieldnum(WHSLoadTable, CarrierCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, ActualGrossWeight), _matchingRecord, fieldnum(WHSLoadTable, ActualGrossWeight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, ActualNetWeight), _matchingRecord, fieldnum(WHSLoadTable, ActualNetWeight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, ActualTareWeight), _matchingRecord, fieldnum(WHSLoadTable, ActualTareWeight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, BillOfLadingId), _matchingRecord, fieldnum(WHSLoadTable, BillOfLadingId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, BookingNum), _matchingRecord, fieldnum(WHSLoadTable, BookingNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, BrokerCode), _matchingRecord, fieldnum(WHSLoadTable, BrokerCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, CarNumber), _matchingRecord, fieldnum(WHSLoadTable, CarNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, CarrierGroupCode), _matchingRecord, fieldnum(WHSLoadTable, CarrierGroupCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, CarrierServiceCode), _matchingRecord, fieldnum(WHSLoadTable, CarrierServiceCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, ETA), _matchingRecord, fieldnum(WHSLoadTable, ETA), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, InspectionSeal), _matchingRecord, fieldnum(WHSLoadTable, InspectionSeal), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, LoadDepth), _matchingRecord, fieldnum(WHSLoadTable, LoadDepth), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, LoadFloorStack), _matchingRecord, fieldnum(WHSLoadTable, LoadFloorStack), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, LoadHeight), _matchingRecord, fieldnum(WHSLoadTable, LoadHeight), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, LoadReferenceNum), _matchingRecord, fieldnum(WHSLoadTable, LoadReferenceNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, LoadUserDef1), _matchingRecord, fieldnum(WHSLoadTable, LoadUserDef1), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, LoadUserDef2), _matchingRecord, fieldnum(WHSLoadTable, LoadUserDef2), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, LoadUserDef3), _matchingRecord, fieldnum(WHSLoadTable, LoadUserDef3), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, LoadWidth), _matchingRecord, fieldnum(WHSLoadTable, LoadWidth), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, ProNum), _matchingRecord, fieldnum(WHSLoadTable, ProNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, SealNum), _matchingRecord, fieldnum(WHSLoadTable, SealNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, TractorNumber), _matchingRecord, fieldnum(WHSLoadTable, TractorNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, TrailerNumber), _matchingRecord, fieldnum(WHSLoadTable, TrailerNumber), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, VesselName), _matchingRecord, fieldnum(WHSLoadTable, VesselName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, VoyageNum), _matchingRecord, fieldnum(WHSLoadTable, VoyageNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, CarState_BR), _matchingRecord, fieldnum(WHSLoadTable, CarState_BR), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, LoadId), _matchingRecord, fieldnum(WHSLoadTable, LoadId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, AllowLoadSplitShipConfirm), _matchingRecord, fieldnum(WHSLoadTable, AllowLoadSplitShipConfirm), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, LoadTemplateId), _matchingRecord, fieldnum(WHSLoadTable, LoadTemplateId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wHSLoadTable, fieldnum(WHSLoadTable, LoadSchedShipUTCDateTime), _matchingRecord, fieldnum(WHSLoadTable, LoadSchedShipUTCDateTime), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCWHSInboundLoadHeaderEntity), _wHSLoadTable, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TMSCarrier _tMSCarrier, TMSCarrier _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tMSCarrier, fieldnum(TMSCarrier, VendorCode), _matchingRecord, fieldnum(TMSCarrier, VendorCode), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCWHSInboundLoadHeaderEntity), _tMSCarrier, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #WHSLoadTable_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #TMSCarrier_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+        // Ensure that the entity configuration key is enabled
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('WHSandTMS')))
+        {
+            // Entity configuration key is disabled
+            throw error(strfmt("@ApplicationPlatform:DataEntityConfigKeyDisabled",'WHSandTMS'));
+        }
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('LogisticsBasic')))
+        {
+            if(this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord(), 'LogisticsBasic'))
+            {
+                // Outer joined data source configuration key is disabled and fields mapped to this data source are set
+                throw error(strfmt("@ApplicationPlatform:DataEntityDataSourceConfigKeyDisabled",'TMSCarrier','LogisticsBasic'));
+            }
+        }
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #TMSCarrier_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS2(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'WHSLoadTable', m_WHSLoadTable, this.getDataSourceId('WHSLoadTable'), this.getDataSourceRuntimeId('WHSLoadTable'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'TMSCarrier', m_TMSCarrier, this.getDataSourceId('TMSCarrier'), this.getDataSourceRuntimeId('TMSCarrier'), true/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS2(TMSCarrier _originalRecord, TMSCarrier _updatedRecord)
+    {
+        if (_originalRecord.VendorCode != _updatedRecord.VendorCode)
+        {
+            return true;
+        }
+        return false;
+    }
+    private WHSLoadTable LookForUniqueKeyMatch_DS1(TCWHSInboundLoadHeaderEntity _tCWHSInboundLoadHeaderEntity, WHSLoadTable _wHSLoadTable)
+    {
+        WHSLoadTable wHSLoadTable_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                wHSLoadTable_
+        where
+            wHSLoadTable_.LoadId == _wHSLoadTable.LoadId
+        ;
+        
+        if (wHSLoadTable_)
+        {
+            return wHSLoadTable_;
+        }
+        
+        return wHSLoadTable_;
+    }
+    private TMSCarrier LookForUniqueKeyMatch_DS2(TCWHSInboundLoadHeaderEntity _tCWHSInboundLoadHeaderEntity, TMSCarrier _tMSCarrier)
+    {
+        TMSCarrier tMSCarrier_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        tMSCarrier_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                VendorCode, CarrierCode
+            from
+                tMSCarrier_
+        where
+            tMSCarrier_.RecId == _tMSCarrier.RecId
+        ;
+        
+        if (tMSCarrier_)
+        {
+            return tMSCarrier_;
+        }
+        
+        return tMSCarrier_;
+    }
+
+}
+

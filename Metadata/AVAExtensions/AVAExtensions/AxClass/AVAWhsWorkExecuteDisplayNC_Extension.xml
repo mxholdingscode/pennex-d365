@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAWhsWorkExecuteDisplayNC_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+[ExtensionOf(classStr(WhsWorkExecuteDisplay))]
+final class AVAWhsWorkExecuteDisplayNC_Extension
+{
+    #WHSWorkExecuteControlElements
+    #WHSWorkExecuteDisplayCases
+    #WHSRF
+    #XmlDocumentation
+    #OCCRetryCount
+    #AVAWHSRFNonconformance
+    
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>buildProblemTypeString</Name>
+				<Source><![CDATA[
+    protected str buildProblemTypeString(InventNonConformanceType _nonconformanceType)
+    {
+        InventProblemType      inventProblemType;
+        InventProblemTypeSetup inventProblemTypeSetup;
+        str elements;
+
+        while select inventProblemType
+                exists join inventProblemTypeSetup
+                where inventProblemTypeSetup.ProblemTypeId   == inventProblemType.ProblemTypeId
+                    &&  inventProblemTypeSetup.NonConformanceType == _nonconformanceType
+        {
+            elements += '||' + inventProblemType.ProblemTypeId +","+inventProblemType.Description;
+        }
+
+        return elements;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildNonconformanceScreen</Name>
+				<Source><![CDATA[
+    container buildNonconformanceScreen(container _con, str _message)
+    {
+        container ret = _con;
+        InventQty qtyPicked = pass.exists(#InventQtyWork) ? pass.lookup(#InventQtyWork) : 0;
+        InventTestDefectQty selectedDefectiveQty = pass.exists(#DefectiveQty) ? pass.lookup(#DefectiveQty) : 0;
+        str selectedRefNum = pass.lookupStr(#RefNum);
+
+        ret += [this.buildControl(#RFLabel, #Confirmation, _message, 1, '', #WHSRFUndefinedDataType, '', 0)];
+        ret += [this.buildControl(#RFText,#RefNum,"@AVAExtensions:AVARefNum",1,selectedRefNum, extendedTypeNum(InventRefId),'',0,selectedRefNum ? true : true)];
+
+        if(selectedRefNum)
+        {
+            InventNonConformanceType enumNonconformanceType;
+            str nonconformanceStr = this.buildNonconformanceTypeString();
+            str problemTypeStr = this.buildProblemTypeString(str2Enum(enumNonconformanceType,pass.lookupStr(#NonconformanceType)));
+
+            ret += [this.buildControl(#RFCombobox,#NonconformanceType,"@AVAExtensions:NonconformanceType",1,nonconformanceStr,extendedTypeNum(EnumId),'',0,false,pass.lookupStr(#NonconformanceType) ? pass.lookupStr(#NonconformanceType) : '',WHSRFColorText::Default,extendedTypeNum(EnumId))];
+
+            if(!pass.exists(#NCSelectedValueProblemType))
+            {
+                ret += [this.buildControl(#RFCombobox,#NCProblemType, "@AVAExtensions:NonConformanceProblemType", 1, problemTypeStr, extendedTypeNum(InventTestProblemTypeId),'', 0,true,'',WHSRFColorText::Default, extendedTypeNum(InventTestProblemTypeId))];
+            }
+            else
+            {
+                ret += [this.buildControl(#RFCombobox,#NCProblemType, "@AVAExtensions:NonConformanceProblemType", 1, problemTypeStr, extendedTypeNum(InventTestProblemTypeId),'', 0,false,pass.lookupstr(#NCSelectedValueProblemType),WHSRFColorText::Default, extendedTypeNum(InventTestProblemTypeId))];
+            }
+        }
+        
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processWorkLineForCustomStep</Name>
+				<Source><![CDATA[
+    protected boolean processWorkLineForCustomStep(WhsWorkProcessWorkLineState _state)
+    {
+      
+        if(step == #ProcessNonconformance)
+        {
+            //set determinestep
+            if(pass.lookupStr(#RefNum))
+            {
+                if(pass.exists(#DefectiveQty) && pass.exists(#NCSelectedValueProblemType))
+                {
+                    InventTestDefectQty selectedDefectiveQty = pass.exists(#DefectiveQty) ? pass.lookup(#DefectiveQty) : 0;
+                    InventQty qtyPicked = pass.exists(#inventQtyWork) ? pass.lookup(#InventQtyWork) : 0;
+                    WHSWorkTable workTable = WHSWorkTable::find(pass.lookupStr(#WorkId));
+
+                    if(!AVANonConformanceHelper::existByLP(workTable.TargetLicensePlateId) || selectedDefectiveQty == 0)
+                    {
+                        pass.insert(#DetermineStep,#ProcessNonconformance);
+                    }
+                    else
+                    {
+                        pass.insert(#DetermineStep,#CustomConfirmation);
+                    }
+                }
+                else
+                {
+                    pass.insert(#DetermineStep,#ProcessNonconformance);
+                }
+            }
+            else
+            {
+                
+                pass.insert(#DetermineStep,#ProcessNonconformance);
+                
+            }
+        }
+ 
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildNonconformanceTypeString</Name>
+				<Source><![CDATA[
+    protected str buildNonconformanceTypeString()
+    {
+        return '||' + enum2str(InventNonConformanceType::Production) + '||' + enum2str(InventNonConformanceType::PmfProdCoBy) + '||' + enum2Str(InventNonConformanceType::Vend);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

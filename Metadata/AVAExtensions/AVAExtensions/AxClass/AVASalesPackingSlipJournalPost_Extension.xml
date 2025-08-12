@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVASalesPackingSlipJournalPost_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class SalesPackingSlipJournalPost
+/// </summary>
+[ExtensionOf(classStr(SalesPackingSlipJournalPost))]
+final class AVASalesPackingSlipJournalPost_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>endUpdate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Ends the update of selected records.
+    /// </summary>
+    /// <remarks>
+    /// The <c>endUpdate</c> method in the derived classes contains the code for ending the posting of the
+    /// selected records posted by the derived <c>FormLetter</c> class. For example the <c>endUpdate</c>
+    /// method in the <c>SalesFormLetter</c> class ends the update for the selected sales orders. The
+    /// <c>endUpdate</c> method is added to the <c>FormLetter</c> class so that you can run the
+    /// <c>endUpdate</c> method when you post in batch. The <c>endUpdate</c> method is called from the
+    /// <c>run</c> method in the abstract classes derived from the <c>FormLetter</c> class, and from the
+    /// <c>run</c> method in the <c>FormLetterEndMultiThread</c> class.
+    /// </remarks>
+    protected void endUpdate()
+    {
+        CustPackingSlipTrans        custPackingSlipTransLoc, custPackingSlipTransFind;
+        InventTransOrigin           inventTransOrigin;
+        InventTrans                 inventTrans;
+        InventDim                   inventDim;
+        SalesLine                   salesLine;
+        CustPackingSlipJour         custPackingSlipJourLoc = custPackingSlipJour;
+        SalesTable                  salesTableLoc = SalesTable::find(custPackingSlipJourLoc.SalesId);
+        PurchLine                   purchLine;
+        InventTransId               inventTransId;
+        InventBatch                 inventBatch;
+        AVACreateItemArrivalJournal createItemArrivalJournal = AVACreateItemArrivalJournal::construct();
+        boolean                     isFirst;
+
+        next endUpdate();
+
+        if (salesTableLoc.InterCompanyOrder)
+        {
+            ttsbegin;
+            while select custPackingSlipTransLoc
+                where custPackingSlipTransLoc.PackingSlipId == custPackingSlipJourLoc.PackingSlipId
+                join RecId from inventTransOrigin
+                    where inventTransOrigin.InventTransId == custPackingSlipTransLoc.InventTransId
+                join RecId,Qty from inventTrans
+                    where inventTrans.InventTransOrigin == inventTransOrigin.RecId
+                        && inventTrans.PackingSlipId    == custPackingSlipTransLoc.PackingSlipId
+                join inventDim
+                    where inventDim.InventDimId == inventTrans.inventDimId
+                join SalesId,InterCompanyInventTransId,InventTransId from salesLine
+                    where salesLine.InventTransId == custPackingSlipTransLoc.InventTransId
+            {
+                inventTransId = salesLine.InterCompanyInventTransId;
+                inventBatch   = InventBatch::find(inventDim.inventBatchId, custPackingSlipTransLoc.ItemId);
+
+                createItemArrivalJournal.parmEcoResItemColorName(inventDim.InventColorId);
+                createItemArrivalJournal.parmEcoResItemSizeName(inventDim.InventSizeId);
+                createItemArrivalJournal.parmEcoResItemStyleName(inventDim.InventStyleId);
+                createItemArrivalJournal.parmEcoResItemVersionName(inventDim.InventVersionId);
+                createItemArrivalJournal.parmInventBatchId(inventDim.inventBatchId);
+                createItemArrivalJournal.parmInventSerialId(inventDim.inventSerialId);
+                createItemArrivalJournal.parmWHSInventStatusId(inventDim.InventStatusId);
+                createItemArrivalJournal.parmWHSLicensePlateId(inventDim.LicensePlateId);
+                createItemArrivalJournal.parmWMSPalletId(inventDim.wMSPalletId);
+                createItemArrivalJournal.parmPdsBestBeforeDate(inventBatch.PdsBestBeforeDate);
+                createItemArrivalJournal.parmPdsShelfAdviceDate(inventBatch.PdsShelfAdviceDate);
+                createItemArrivalJournal.parmInventBatchExpDate(inventBatch.expDate);
+                createItemArrivalJournal.parmCompany(salesTableLoc.InterCompanyCompanyId);
+                createItemArrivalJournal.parmQty(abs(inventTrans.Qty));
+                createItemArrivalJournal.parmWMSLocationId(inventDim.wMSLocationId); // N Developed by Deepika for Change Request 49164 dated 14/03/2025
+                
+                changecompany(salesTableLoc.InterCompanyCompanyId)
+                {
+                    purchLine                = null;
+                    custPackingSlipTransFind = null;
+
+                    purchLine = PurchLine::findInventTransId(inventTransId);
+                    custPackingSlipTransFind =   custPackingSlipTransLoc;
+
+                    if (!isFirst)
+                    {
+                        createItemArrivalJournal.parmIsFirst(true);
+                        isFirst = true;
+                    }
+                    else
+                    {
+                        createItemArrivalJournal.parmIsFirst(false);
+                    }
+                    
+                    createItemArrivalJournal.parmCustPackingSlipTrans(custPackingSlipTransFind);
+                    createItemArrivalJournal.parmPurchLine(purchLine);
+                    createItemArrivalJournal.run();
+                }
+            }
+
+            if  (isFirst)
+            {
+                changecompany(salesTableLoc.InterCompanyCompanyId)
+                {
+                    createItemArrivalJournal.postItemArrivalJournal();
+                }
+            }
+            ttscommit;
+        }
+        else
+        {
+            ttsbegin;
+            custPackingSlipJourLoc.selectForUpdate(true);
+            custPackingSlipJourLoc.AVAIsInterCompProcessed = NoYes::Yes;
+            custPackingSlipJourLoc.doUpdate();
+            ttscommit;
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

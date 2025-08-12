@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAWrkCtrResourceGroupResourceDbt_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of table WrkCtrResourceGroupResource
+/// </summary>
+[ExtensionOf(tableStr(WrkCtrResourceGroupResource))]
+final class AVAWrkCtrResourceGroupResourceDbt_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>validateFieldValue</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// override method validateFieldValue
+    /// </summary>
+    /// <param name = "_fieldName">_fieldName</param>
+    /// <param name = "_arrayIndex">_arrayIndex</param>
+    /// <returns></returns>
+    public boolean validateFieldValue(fieldName _fieldName, int _arrayIndex)
+    {
+        boolean     ret;
+
+        // The WMS locations requires special validations as they should be validated against the
+        // warehouse from resource group
+        switch (_fieldName)
+        {
+            case fieldStr(WrkCtrResourceGroup, AVAScrapInputWMSLocationId):
+                if (this.AVAScrapInputWMSLocationId && WMSLocation::exist(this.AVAScrapInputWMSLocationId, this.inputInventLocationIdResourceGroup()))
+                {
+                    _fieldName = fieldStr(WrkCtrResourceGroup, InputWMSLocationId);
+                }
+                break;
+        }
+
+        ret = next  validateFieldValue(_fieldName, _arrayIndex);
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

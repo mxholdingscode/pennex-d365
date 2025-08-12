@@ -1,0 +1,462 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAReleaseProductService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The release product service <c>AVAReleaseProductService</c>
+/// </summary>
+class AVAReleaseProductService extends SysOperationServiceBase
+{
+    public AVAFileReaderExcel   fileReader;
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getFileStorage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get file storage
+    /// </summary>
+    /// <returns>AVAAzureSMBFileStorageHandler</returns>
+    public AVAAzureSMBFileStorageHandler getFileStorage()
+    {
+        AVAAzureSMBFileStorageHandler      azureFileStorageProcessor;
+        AVACommodityServiceErrorHandler    errorHandler  = new AVACommodityServiceErrorHandler(AVAProcessType::ReleaseProduct);
+        AVACommodityPricingSetup			systemParameters = AVACommodityPricingSetup::find();
+
+
+        #OCCRetryCount
+
+        try
+        {
+            azureFileStorageProcessor   = new AVAAzureSMBFileStorageHandler();
+            azureFileStorageProcessor.parmAccountName(systemParameters.AzureStorageAccount);
+            azureFileStorageProcessor.parmAccountKey(systemParameters.AzureAccessKey);
+            azureFileStorageProcessor.parmFileShareName(systemParameters.ReleaseProductFileShareName);
+            azureFileStorageProcessor.parmDestinationFileShareName(systemParameters.ReleaseProductMoveFileShareName);
+            azureFileStorageProcessor.parmErrorFileShareName(systemParameters.ReleaseProductErrorFileShareName);
+            azureFileStorageProcessor.openConnection();
+            azureFileStorageProcessor.resetToRootDirectory();
+            azureFileStorageProcessor.resetToRootDirectoryDest();
+            azureFileStorageProcessor.resetToRootErrorDirectoryDest();
+        }
+        catch (Exception::CLRError)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:RPDataCancelled");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+        }
+
+        if (errorHandler.isError())
+        {
+            errorHandler.write();
+        }
+
+        return azureFileStorageProcessor;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    public void processOperation()
+    {
+        this.processFile();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVAReleaseProductService construct()
+    {
+        return new AVAReleaseProductService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>importReleaseProductLines</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Update release product 
+    /// </summary>
+    /// <param name = "_ecoResReleasedProductV2Entity">_ecoResReleasedProductV2Entity</param>
+    public void importReleaseProductLines(EcoResReleasedProductV2Entity _ecoResReleasedProductV2Entity)
+    {
+        #AVAReleaseProduct
+        EcoResReleasedProductV2Entity   ecoResReleasedProductV2Entity = _ecoResReleasedProductV2Entity;
+
+        ecoResReleasedProductV2Entity.ItemNumber                                            = fileReader.getStringByIndex(fileReader.getColumnIdByName(#ITEMNUMBER));
+
+        ecoResReleasedProductV2Entity.AlternativeItemNumber                                 = (fileReader.getColumnIdByName(#ALTERNATIVEITEMNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ALTERNATIVEITEMNUMBER)) : ecoResReleasedProductV2Entity.AlternativeItemNumber;
+
+        ecoResReleasedProductV2Entity.AlternativeProductColorId                             = (fileReader.getColumnIdByName(#ALTERNATIVEPRODUCTCOLORID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ALTERNATIVEPRODUCTCOLORID)) : ecoResReleasedProductV2Entity.AlternativeProductColorId;
+        ecoResReleasedProductV2Entity.AlternativeProductConfigurationId                     = (fileReader.getColumnIdByName(#ALTERNATIVEPRODUCTCONFIGURATIONID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ALTERNATIVEPRODUCTCONFIGURATIONID)):ecoResReleasedProductV2Entity.AlternativeProductConfigurationId;
+        ecoResReleasedProductV2Entity.AlternativeProductSizeId                              = (fileReader.getColumnIdByName(#ALTERNATIVEPRODUCTSIZEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ALTERNATIVEPRODUCTSIZEID)):ecoResReleasedProductV2Entity.AlternativeProductSizeId;
+        ecoResReleasedProductV2Entity.AlternativeProductStyleId                             = (fileReader.getColumnIdByName(#ALTERNATIVEPRODUCTSTYLEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ALTERNATIVEPRODUCTSTYLEID)):ecoResReleasedProductV2Entity.AlternativeProductStyleId;
+        ecoResReleasedProductV2Entity.AlternativeProductUsageCondition                      = (fileReader.getColumnIdByName(#ALTERNATIVEPRODUCTUSAGECONDITION) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ALTERNATIVEPRODUCTUSAGECONDITION), enumNum(ItemNumAlternative)):ecoResReleasedProductV2Entity.AlternativeProductUsageCondition;
+        ecoResReleasedProductV2Entity.ApprovedVendorCheckMethod                             = (fileReader.getColumnIdByName(#APPROVEDVENDORCHECKMETHOD) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#APPROVEDVENDORCHECKMETHOD), enumNum(PdsVendorCheckItem)):ecoResReleasedProductV2Entity.ApprovedVendorCheckMethod;
+        ecoResReleasedProductV2Entity.AreTransportationManagementProcessesEnabled           = (fileReader.getColumnIdByName(#ARETRANSPORTATIONMANAGEMENTPROCESSESENABLED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ARETRANSPORTATIONMANAGEMENTPROCESSESENABLED), enumNum(NoYes)):ecoResReleasedProductV2Entity.AreTransportationManagementProcessesEnabled;
+        ecoResReleasedProductV2Entity.BarcodeSetupId                                        = (fileReader.getColumnIdByName(#BARCODESETUPID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#BARCODESETUPID)):ecoResReleasedProductV2Entity.BarcodeSetupId;
+        ecoResReleasedProductV2Entity.BaseSalesPriceSource                                  = (fileReader.getColumnIdByName(#BASESALESPRICESOURCE) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#BASESALESPRICESOURCE), enumNum(SalesPriceModelBasic)):ecoResReleasedProductV2Entity.BaseSalesPriceSource;
+        ecoResReleasedProductV2Entity.BatchMergeDateCalculationMethod                       = (fileReader.getColumnIdByName(#BATCHMERGEDATECALCULATIONMETHOD) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#BATCHMERGEDATECALCULATIONMETHOD), enumNum(InventBatchMergeDateCalculationMethod)):ecoResReleasedProductV2Entity.BatchMergeDateCalculationMethod;
+        ecoResReleasedProductV2Entity.BatchNumberGroupCode                                  = (fileReader.getColumnIdByName(#BATCHNUMBERGROUPCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#BATCHNUMBERGROUPCODE)):ecoResReleasedProductV2Entity.BatchNumberGroupCode;
+        ecoResReleasedProductV2Entity.BestBeforePeriodDays                                  = (fileReader.getColumnIdByName(#BESTBEFOREPERIODDAYS) != 0) ? fileReader.getIntByIndex(fileReader.getColumnIdByName(#BESTBEFOREPERIODDAYS)):ecoResReleasedProductV2Entity.BestBeforePeriodDays;
+        ecoResReleasedProductV2Entity.BOMUnitSymbol                                         = (fileReader.getColumnIdByName(#BOMUNITSYMBOL) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#BOMUNITSYMBOL)):ecoResReleasedProductV2Entity.BOMUnitSymbol;
+        ecoResReleasedProductV2Entity.BuyerGroupId                                          = (fileReader.getColumnIdByName(#BUYERGROUPID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#BUYERGROUPID)):ecoResReleasedProductV2Entity.BuyerGroupId;
+        ecoResReleasedProductV2Entity.CarryingCostABCCode                                   = (fileReader.getColumnIdByName(#CARRYINGCOSTABCCODE) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#CARRYINGCOSTABCCODE), enumNum(ABC)):ecoResReleasedProductV2Entity.CarryingCostABCCode;
+        ecoResReleasedProductV2Entity.CatchWeightUnitSymbol                                 = (fileReader.getColumnIdByName(#CATCHWEIGHTUNITSYMBOL) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#CATCHWEIGHTUNITSYMBOL)):ecoResReleasedProductV2Entity.CatchWeightUnitSymbol;
+        ecoResReleasedProductV2Entity.CommissionProductGroupId                              = (fileReader.getColumnIdByName(#COMMISSIONPRODUCTGROUPID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#COMMISSIONPRODUCTGROUPID)):ecoResReleasedProductV2Entity.CommissionProductGroupId;
+        ecoResReleasedProductV2Entity.ComparisonPriceBaseUnitSymbol                         = (fileReader.getColumnIdByName(#COMPARISONPRICEBASEUNITSYMBOL) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#COMPARISONPRICEBASEUNITSYMBOL)):ecoResReleasedProductV2Entity.ComparisonPriceBaseUnitSymbol;
+        ecoResReleasedProductV2Entity.ConstantScrapQuantity                                 = (fileReader.getColumnIdByName(#CONSTANTSCRAPQUANTITY) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#CONSTANTSCRAPQUANTITY)):ecoResReleasedProductV2Entity.ConstantScrapQuantity;
+        ecoResReleasedProductV2Entity.ContinuityEventDuration                               = (fileReader.getColumnIdByName(#CONTINUITYEVENTDURATION) != 0) ? fileReader.getIntByIndex(fileReader.getColumnIdByName(#CONTINUITYEVENTDURATION)):ecoResReleasedProductV2Entity.ContinuityEventDuration;
+        ecoResReleasedProductV2Entity.ContinuityScheduleId                                  = (fileReader.getColumnIdByName(#CONTINUITYSCHEDULEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#CONTINUITYSCHEDULEID)):ecoResReleasedProductV2Entity.ContinuityScheduleId;
+        ecoResReleasedProductV2Entity.CostCalculationGroupId                                = (fileReader.getColumnIdByName(#COSTCALCULATIONGROUPID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#COSTCALCULATIONGROUPID)):ecoResReleasedProductV2Entity.CostCalculationGroupId;
+        ecoResReleasedProductV2Entity.CostChargesQuantity                                   = (fileReader.getColumnIdByName(#COSTCHARGESQUANTITY) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#COSTCHARGESQUANTITY)):ecoResReleasedProductV2Entity.CostChargesQuantity;
+        ecoResReleasedProductV2Entity.CostGroupId                                           = (fileReader.getColumnIdByName(#COSTGROUPID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#COSTGROUPID)):ecoResReleasedProductV2Entity.CostGroupId;
+        ecoResReleasedProductV2Entity.DefaultDirectDeliveryWarehouse                        = (fileReader.getColumnIdByName(#DEFAULTDIRECTDELIVERYWAREHOUSE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DEFAULTDIRECTDELIVERYWAREHOUSE)):ecoResReleasedProductV2Entity.DefaultDirectDeliveryWarehouse;
+        ecoResReleasedProductV2Entity.DefaultLedgerDimensionDisplayValue                    = (fileReader.getColumnIdByName(#DEFAULTLEDGERDIMENSIONDISPLAYVALUE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DEFAULTLEDGERDIMENSIONDISPLAYVALUE)):ecoResReleasedProductV2Entity.DefaultLedgerDimensionDisplayValue;
+        ecoResReleasedProductV2Entity.DefaultOrderType                                      = (fileReader.getColumnIdByName(#DEFAULTORDERTYPE) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#DEFAULTORDERTYPE), enumNum(ReqPOType)):ecoResReleasedProductV2Entity.DefaultOrderType;
+        ecoResReleasedProductV2Entity.DefaultProductColorId                                 = (fileReader.getColumnIdByName(#DEFAULTPRODUCTCOLORID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DEFAULTPRODUCTCOLORID)):ecoResReleasedProductV2Entity.DefaultProductColorId;
+        ecoResReleasedProductV2Entity.DefaultProductConfigurationId                         = (fileReader.getColumnIdByName(#DEFAULTPRODUCTCONFIGURATIONID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DEFAULTPRODUCTCONFIGURATIONID)):ecoResReleasedProductV2Entity.DefaultProductConfigurationId;
+        ecoResReleasedProductV2Entity.DefaultProductSizeId                                  = (fileReader.getColumnIdByName(#DEFAULTPRODUCTSIZEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DEFAULTPRODUCTSIZEID)):ecoResReleasedProductV2Entity.DefaultProductSizeId;
+        ecoResReleasedProductV2Entity.DefaultProductStyleId                                 = (fileReader.getColumnIdByName(#DEFAULTPRODUCTSTYLEID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#DEFAULTPRODUCTSTYLEID)):ecoResReleasedProductV2Entity.DefaultProductStyleId;
+        ecoResReleasedProductV2Entity.DefaultReceivingQuantity                              = (fileReader.getColumnIdByName(#DEFAULTRECEIVINGQUANTITY) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#DEFAULTRECEIVINGQUANTITY)):ecoResReleasedProductV2Entity.DefaultReceivingQuantity;
+        ecoResReleasedProductV2Entity.FirstProductFilterCode                                = (fileReader.getColumnIdByName(#FIRSTPRODUCTFILTERCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#FIRSTPRODUCTFILTERCODE)):ecoResReleasedProductV2Entity.FirstProductFilterCode;
+        ecoResReleasedProductV2Entity.FirstProductFilterGroupId                             = (fileReader.getColumnIdByName(#FIRSTPRODUCTFILTERGROUPID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#FIRSTPRODUCTFILTERGROUPID)):ecoResReleasedProductV2Entity.FirstProductFilterGroupId;
+        ecoResReleasedProductV2Entity.FixedCostCharges                                      = (fileReader.getColumnIdByName(#FIXEDCOSTCHARGES) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#FIXEDCOSTCHARGES)):ecoResReleasedProductV2Entity.FixedCostCharges;
+        ecoResReleasedProductV2Entity.FixedPurchasePriceCharges                             = (fileReader.getColumnIdByName(#FIXEDPURCHASEPRICECHARGES) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#FIXEDPURCHASEPRICECHARGES)):ecoResReleasedProductV2Entity.FixedPurchasePriceCharges;
+        ecoResReleasedProductV2Entity.FixedSalesPriceCharges                                = (fileReader.getColumnIdByName(#FIXEDSALESPRICECHARGES) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#FIXEDSALESPRICECHARGES)):ecoResReleasedProductV2Entity.FixedSalesPriceCharges;
+        ecoResReleasedProductV2Entity.FlushingPrinciple                                     = (fileReader.getColumnIdByName(#FLUSHINGPRINCIPLE) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#FLUSHINGPRINCIPLE), enumNum(ProdFlushingPrincipItem)):ecoResReleasedProductV2Entity.FlushingPrinciple;
+        ecoResReleasedProductV2Entity.FourthProductFilterCode                               = (fileReader.getColumnIdByName(#FOURTHPRODUCTFILTERCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#FOURTHPRODUCTFILTERCODE)):ecoResReleasedProductV2Entity.FourthProductFilterCode;
+        ecoResReleasedProductV2Entity.FreightAllocationGroupId                              = (fileReader.getColumnIdByName(#FREIGHTALLOCATIONGROUPID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#FREIGHTALLOCATIONGROUPID)):ecoResReleasedProductV2Entity.FreightAllocationGroupId;
+        ecoResReleasedProductV2Entity.GrossDepth                                            = (fileReader.getColumnIdByName(#GROSSDEPTH) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#GROSSDEPTH)):ecoResReleasedProductV2Entity.GrossDepth;
+        ecoResReleasedProductV2Entity.GrossProductHeight                                    = (fileReader.getColumnIdByName(#GROSSPRODUCTHEIGHT) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#GROSSPRODUCTHEIGHT)):ecoResReleasedProductV2Entity.GrossProductHeight;
+        ecoResReleasedProductV2Entity.GrossProductWidth                                     = (fileReader.getColumnIdByName(#GROSSPRODUCTWIDTH) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#GROSSPRODUCTWIDTH)):ecoResReleasedProductV2Entity.GrossProductWidth;
+        ecoResReleasedProductV2Entity.IntrastatChargePercentage                             = (fileReader.getColumnIdByName(#INTRASTATCHARGEPERCENTAGE) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#INTRASTATCHARGEPERCENTAGE)):ecoResReleasedProductV2Entity.IntrastatChargePercentage;
+        ecoResReleasedProductV2Entity.IntrastatCommodityCode                                = (fileReader.getColumnIdByName(#INTRASTATCOMMODITYCODE) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#INTRASTATCOMMODITYCODE)):ecoResReleasedProductV2Entity.IntrastatCommodityCode;
+        ecoResReleasedProductV2Entity.InventoryCountingReasonCodePolicyName                 = (fileReader.getColumnIdByName(#INVENTORYCOUNTINGREASONCODEPOLICYNAME) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#INVENTORYCOUNTINGREASONCODEPOLICYNAME)):ecoResReleasedProductV2Entity.InventoryCountingReasonCodePolicyName;
+        ecoResReleasedProductV2Entity.InventoryReservationHierarchyName                     = (fileReader.getColumnIdByName(#INVENTORYRESERVATIONHIERARCHYNAME) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#INVENTORYRESERVATIONHIERARCHYNAME)):ecoResReleasedProductV2Entity.InventoryReservationHierarchyName;
+        ecoResReleasedProductV2Entity.InventoryUnitSymbol                                   = (fileReader.getColumnIdByName(#INVENTORYUNITSYMBOL) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#INVENTORYUNITSYMBOL)):ecoResReleasedProductV2Entity.InventoryUnitSymbol;
+        ecoResReleasedProductV2Entity.IsCatchWeightProduct                                  = (fileReader.getColumnIdByName(#ISCATCHWEIGHTPRODUCT) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISCATCHWEIGHTPRODUCT), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsCatchWeightProduct;
+        ecoResReleasedProductV2Entity.IsDeliveredDirectly                                   = (fileReader.getColumnIdByName(#ISDELIVEREDDIRECTLY) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISDELIVEREDDIRECTLY), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsDeliveredDirectly;
+        ecoResReleasedProductV2Entity.IsDiscountPOSRegistrationProhibited                   = (fileReader.getColumnIdByName(#ISDISCOUNTPOSREGISTRATIONPROHIBITED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISDISCOUNTPOSREGISTRATIONPROHIBITED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsDiscountPOSRegistrationProhibited;
+        ecoResReleasedProductV2Entity.IsExemptFromAutomaticNotificationAndCancellation      = (fileReader.getColumnIdByName(#ISEXEMPTFROMAUTOMATICNOTIFICATIONANDCANCELLATION) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISEXEMPTFROMAUTOMATICNOTIFICATIONANDCANCELLATION), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsExemptFromAutomaticNotificationAndCancellation;
+        ecoResReleasedProductV2Entity.IsInstallmentEligible                                 = (fileReader.getColumnIdByName(#ISINSTALLMENTELIGIBLE) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISINSTALLMENTELIGIBLE), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsInstallmentEligible;
+        ecoResReleasedProductV2Entity.IsIntercompanyPurchaseUsageBlocked                    = (fileReader.getColumnIdByName(#ISINTERCOMPANYPURCHASEUSAGEBLOCKED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISINTERCOMPANYPURCHASEUSAGEBLOCKED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsIntercompanyPurchaseUsageBlocked;
+        ecoResReleasedProductV2Entity.IsIntercompanySalesUsageBlocked                       = (fileReader.getColumnIdByName(#ISINTERCOMPANYSALESUSAGEBLOCKED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISINTERCOMPANYSALESUSAGEBLOCKED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsIntercompanySalesUsageBlocked;
+        ecoResReleasedProductV2Entity.IsManualDiscountPOSRegistrationProhibited             = (fileReader.getColumnIdByName(#ISMANUALDISCOUNTPOSREGISTRATIONPROHIBITED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISMANUALDISCOUNTPOSREGISTRATIONPROHIBITED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsManualDiscountPOSRegistrationProhibited;
+        ecoResReleasedProductV2Entity.IsPhantom                                             = (fileReader.getColumnIdByName(#ISPHANTOM) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISPHANTOM), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsPhantom;
+        ecoResReleasedProductV2Entity.IsPOSRegistrationBlocked                              = (fileReader.getColumnIdByName(#ISPOSREGISTRATIONBLOCKED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISPOSREGISTRATIONBLOCKED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsPOSRegistrationBlocked;
+        ecoResReleasedProductV2Entity.IsPOSRegistrationQuantityNegative                     = (fileReader.getColumnIdByName(#ISPOSREGISTRATIONQUANTITYNEGATIVE) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISPOSREGISTRATIONQUANTITYNEGATIVE), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsPOSRegistrationQuantityNegative;
+        ecoResReleasedProductV2Entity.IsPurchasePriceAutomaticallyUpdated                   = (fileReader.getColumnIdByName(#ISPURCHASEPRICEAUTOMATICALLYUPDATED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISPURCHASEPRICEAUTOMATICALLYUPDATED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsPurchasePriceAutomaticallyUpdated;
+        ecoResReleasedProductV2Entity.IsPurchasePriceIncludingCharges                       = (fileReader.getColumnIdByName(#ISPURCHASEPRICEINCLUDINGCHARGES) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISPURCHASEPRICEINCLUDINGCHARGES), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsPurchasePriceIncludingCharges;
+        ecoResReleasedProductV2Entity.IsPurchaseWithholdingTaxCalculated                    = (fileReader.getColumnIdByName(#ISPURCHASEWITHHOLDINGTAXCALCULATED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISPURCHASEWITHHOLDINGTAXCALCULATED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsPurchaseWithholdingTaxCalculated;
+        ecoResReleasedProductV2Entity.IsRestrictedForCoupons                                = (fileReader.getColumnIdByName(#ISRESTRICTEDFORCOUPONS) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISRESTRICTEDFORCOUPONS), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsRestrictedForCoupons;
+        ecoResReleasedProductV2Entity.IsRetailDiscountPOSRegistrationProhibited             = (fileReader.getColumnIdByName(#ISRETAILDISCOUNTPOSREGISTRATIONPROHIBITED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISRETAILDISCOUNTPOSREGISTRATIONPROHIBITED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsRetailDiscountPOSRegistrationProhibited;
+        ecoResReleasedProductV2Entity.IsSalesPriceAdjustmentAllowed                         = (fileReader.getColumnIdByName(#ISSALESPRICEADJUSTMENTALLOWED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISSALESPRICEADJUSTMENTALLOWED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsSalesPriceAdjustmentAllowed;
+        ecoResReleasedProductV2Entity.IsSalesPriceIncludingCharges                          = (fileReader.getColumnIdByName(#ISSALESPRICEINCLUDINGCHARGES) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISSALESPRICEINCLUDINGCHARGES), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsSalesPriceIncludingCharges;
+        ecoResReleasedProductV2Entity.IsSalesWithholdingTaxCalculated                       = (fileReader.getColumnIdByName(#ISSALESWITHHOLDINGTAXCALCULATED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISSALESWITHHOLDINGTAXCALCULATED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsSalesWithholdingTaxCalculated;
+        ecoResReleasedProductV2Entity.IsScaleProduct                                        = (fileReader.getColumnIdByName(#ISSCALEPRODUCT) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISSCALEPRODUCT), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsScaleProduct;
+        ecoResReleasedProductV2Entity.IsShipAloneEnabled                                    = (fileReader.getColumnIdByName(#ISSHIPALONEENABLED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISSHIPALONEENABLED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsShipAloneEnabled;
+        ecoResReleasedProductV2Entity.IsTenderDiscountPOSRegistrationProhibited             = (fileReader.getColumnIdByName(#ISTENDERDISCOUNTPOSREGISTRATIONPROHIBITED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISTENDERDISCOUNTPOSREGISTRATIONPROHIBITED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsTenderDiscountPOSRegistrationProhibited;
+        ecoResReleasedProductV2Entity.IsUnitCostAutomaticallyUpdated                        = (fileReader.getColumnIdByName(#ISUNITCOSTAUTOMATICALLYUPDATED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISUNITCOSTAUTOMATICALLYUPDATED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsUnitCostAutomaticallyUpdated;
+        ecoResReleasedProductV2Entity.IsUnitCostIncludingCharges                            = (fileReader.getColumnIdByName(#ISUNITCOSTINCLUDINGCHARGES) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISUNITCOSTINCLUDINGCHARGES), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsUnitCostIncludingCharges;
+        ecoResReleasedProductV2Entity.IsUnitCostProductVariantSpecific                      = (fileReader.getColumnIdByName(#ISUNITCOSTPRODUCTVARIANTSPECIFIC) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISUNITCOSTPRODUCTVARIANTSPECIFIC), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsUnitCostProductVariantSpecific;
+        ecoResReleasedProductV2Entity.IsVariantShelfLabelsPrintingEnabled                   = (fileReader.getColumnIdByName(#ISVARIANTSHELFLABELSPRINTINGENABLED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISVARIANTSHELFLABELSPRINTINGENABLED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsVariantShelfLabelsPrintingEnabled;
+        ecoResReleasedProductV2Entity.IsZeroPricePOSRegistrationAllowed                     = (fileReader.getColumnIdByName(#ISZEROPRICEPOSREGISTRATIONALLOWED) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#ISZEROPRICEPOSREGISTRATIONALLOWED), enumNum(NoYes)):ecoResReleasedProductV2Entity.IsZeroPricePOSRegistrationAllowed;
+        ecoResReleasedProductV2Entity.ItemModelGroupId                                      = (fileReader.getColumnIdByName(#ITEMMODELGROUPID) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#ITEMMODELGROUPID)) : ecoResReleasedProductV2Entity.ItemModelGroupId;
+        ecoResReleasedProductV2Entity.KeyInPriceRequirementsAtPOSRegister                   = (fileReader.getColumnIdByName(#KEYINPRICEREQUIREMENTSATPOSREGISTER) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#KEYINPRICEREQUIREMENTSATPOSREGISTER), enumNum(RetailPriceKeyingRequirement)) : ecoResReleasedProductV2Entity.KeyInPriceRequirementsAtPOSRegister;
+        ecoResReleasedProductV2Entity.KeyInQuantityRequirementsAtPOSRegister                = (fileReader.getColumnIdByName(#KEYINQUANTITYREQUIREMENTSATPOSREGISTER) != 0) ? fileReader.getEnumByPos(fileReader.getColumnIdByName(#KEYINQUANTITYREQUIREMENTSATPOSREGISTER), enumNum(RetailQtyKeyingRequirement)) : ecoResReleasedProductV2Entity.KeyInQuantityRequirementsAtPOSRegister;
+
+        ecoResReleasedProductV2Entity.LowerWarrantablePriceRangeLimit                       = (fileReader.getColumnIdByName(#LOWERWARRANTABLEPRICERANGELIMIT) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#LOWERWARRANTABLEPRICERANGELIMIT)):ecoResReleasedProductV2Entity.LowerWarrantablePriceRangeLimit;
+        ecoResReleasedProductV2Entity.MarginABCCode                                         = (fileReader.getColumnIdByName(#MARGINABCCODE) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#MARGINABCCODE), enumNum(ABC)):ecoResReleasedProductV2Entity.MarginABCCode;
+        ecoResReleasedProductV2Entity.MaximumCatchWeightQuantity                            = (fileReader.getColumnIdByName(#MAXIMUMCATCHWEIGHTQUANTITY) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#MAXIMUMCATCHWEIGHTQUANTITY)):ecoResReleasedProductV2Entity.MaximumCatchWeightQuantity;
+        ecoResReleasedProductV2Entity.MaximumPickQuantity                                   = (fileReader.getColumnIdByName(#MAXIMUMPICKQUANTITY) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#MAXIMUMPICKQUANTITY)):ecoResReleasedProductV2Entity.MaximumPickQuantity;
+        ecoResReleasedProductV2Entity.MinimumCatchWeightQuantity                            = (fileReader.getColumnIdByName(#MINIMUMCATCHWEIGHTQUANTITY) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#MINIMUMCATCHWEIGHTQUANTITY)):ecoResReleasedProductV2Entity.MinimumCatchWeightQuantity;
+        ecoResReleasedProductV2Entity.MustKeyInCommentAtPOSRegister                         = (fileReader.getColumnIdByName(#MUSTKEYINCOMMENTATPOSREGISTER) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#MUSTKEYINCOMMENTATPOSREGISTER), enumNum(NoYes)):ecoResReleasedProductV2Entity.MustKeyInCommentAtPOSRegister;
+        ecoResReleasedProductV2Entity.NecessaryProductionWorkingTimeSchedulingPropertyId    = (fileReader.getColumnIdByName(#NECESSARYPRODUCTIONWORKINGTIMESCHEDULINGPROPERTYID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#NECESSARYPRODUCTIONWORKINGTIMESCHEDULINGPROPERTYID)):ecoResReleasedProductV2Entity.NecessaryProductionWorkingTimeSchedulingPropertyId;
+        ecoResReleasedProductV2Entity.NetProductWeight                                      = (fileReader.getColumnIdByName(#NETPRODUCTWEIGHT) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#NETPRODUCTWEIGHT)):ecoResReleasedProductV2Entity.NetProductWeight;
+        ecoResReleasedProductV2Entity.OriginCountryRegionId                                 = (fileReader.getColumnIdByName(#ORIGINCOUNTRYREGIONID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#ORIGINCOUNTRYREGIONID)):ecoResReleasedProductV2Entity.OriginCountryRegionId;
+        ecoResReleasedProductV2Entity.OriginStateId                                         = (fileReader.getColumnIdByName(#ORIGINSTATEID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#ORIGINSTATEID)):ecoResReleasedProductV2Entity.OriginStateId;
+        ecoResReleasedProductV2Entity.PackageClassId                                        = (fileReader.getColumnIdByName(#PACKAGECLASSID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PACKAGECLASSID)):ecoResReleasedProductV2Entity.PackageClassId;
+        ecoResReleasedProductV2Entity.PackingDutyQuantity                                   = (fileReader.getColumnIdByName(#PACKINGDUTYQUANTITY) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#PACKINGDUTYQUANTITY)):ecoResReleasedProductV2Entity.PackingDutyQuantity;
+        ecoResReleasedProductV2Entity.PackingMaterialGroupId                                = (fileReader.getColumnIdByName(#PACKINGMATERIALGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PACKINGMATERIALGROUPID)):ecoResReleasedProductV2Entity.PackingMaterialGroupId;
+        ecoResReleasedProductV2Entity.PackSizeCategoryId                                    = (fileReader.getColumnIdByName(#PACKSIZECATEGORYID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PACKSIZECATEGORYID)):ecoResReleasedProductV2Entity.PackSizeCategoryId;
+        ecoResReleasedProductV2Entity.PhysicalDimensionGroupId                              = (fileReader.getColumnIdByName(#PHYSICALDIMENSIONGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PHYSICALDIMENSIONGROUPID)):ecoResReleasedProductV2Entity.PhysicalDimensionGroupId;
+        ecoResReleasedProductV2Entity.PlanningFormulaItemNumber                             = (fileReader.getColumnIdByName(#PLANNINGFORMULAITEMNUMBER) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PLANNINGFORMULAITEMNUMBER)):ecoResReleasedProductV2Entity.PlanningFormulaItemNumber;
+        ecoResReleasedProductV2Entity.POSRegistrationActivationDate                         = (fileReader.getColumnIdByName(#POSREGISTRATIONACTIVATIONDATE) != 0) ?fileReader.getDateByIndex(fileReader.getColumnIdByName(#POSREGISTRATIONACTIVATIONDATE)):ecoResReleasedProductV2Entity.POSRegistrationActivationDate;
+        ecoResReleasedProductV2Entity.POSRegistrationBlockedDate                            = (fileReader.getColumnIdByName(#POSREGISTRATIONBLOCKEDDATE) != 0) ?fileReader.getDateByIndex(fileReader.getColumnIdByName(#POSREGISTRATIONBLOCKEDDATE)):ecoResReleasedProductV2Entity.POSRegistrationBlockedDate;
+        ecoResReleasedProductV2Entity.POSRegistrationPlannedBlockedDate                     = (fileReader.getColumnIdByName(#POSREGISTRATIONPLANNEDBLOCKEDDATE) != 0) ?fileReader.getDateByIndex(fileReader.getColumnIdByName(#POSREGISTRATIONPLANNEDBLOCKEDDATE)):ecoResReleasedProductV2Entity.POSRegistrationPlannedBlockedDate;
+        ecoResReleasedProductV2Entity.PotencyBaseAttibuteTargetValue                        = (fileReader.getColumnIdByName(#POTENCYBASEATTIBUTETARGETVALUE) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#POTENCYBASEATTIBUTETARGETVALUE)):ecoResReleasedProductV2Entity.PotencyBaseAttibuteTargetValue;
+        ecoResReleasedProductV2Entity.PotencyBaseAttributeValueEntryEvent                   = (fileReader.getColumnIdByName(#POTENCYBASEATTRIBUTEVALUEENTRYEVENT) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#POTENCYBASEATTRIBUTEVALUEENTRYEVENT), enumNum(PDSPotencyAttribRecordingEnum)):ecoResReleasedProductV2Entity.PotencyBaseAttributeValueEntryEvent;
+        ecoResReleasedProductV2Entity.PrimaryVendorAccountNumber                            = (fileReader.getColumnIdByName(#PRIMARYVENDORACCOUNTNUMBER) != 0) ? fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRIMARYVENDORACCOUNTNUMBER)):ecoResReleasedProductV2Entity.PrimaryVendorAccountNumber;
+        ecoResReleasedProductV2Entity.ProductCoverageGroupId                                = (fileReader.getColumnIdByName(#PRODUCTCOVERAGEGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTCOVERAGEGROUPID)):ecoResReleasedProductV2Entity.ProductCoverageGroupId;
+        ecoResReleasedProductV2Entity.ProductDimensionGroupName                             = (fileReader.getColumnIdByName(#PRODUCTDIMENSIONGROUPNAME) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTDIMENSIONGROUPNAME)):ecoResReleasedProductV2Entity.ProductDimensionGroupName;
+        ecoResReleasedProductV2Entity.ProductGroupId                                        = (fileReader.getColumnIdByName(#PRODUCTGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTGROUPID)):ecoResReleasedProductV2Entity.ProductGroupId;
+        ecoResReleasedProductV2Entity.ProductionConsumptionDensityConversionFactor          = (fileReader.getColumnIdByName(#PRODUCTIONCONSUMPTIONDENSITYCONVERSIONFACTOR) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#PRODUCTIONCONSUMPTIONDENSITYCONVERSIONFACTOR)):ecoResReleasedProductV2Entity.ProductionConsumptionDensityConversionFactor;
+        ecoResReleasedProductV2Entity.ProductionConsumptionDepthConversionFactor            = (fileReader.getColumnIdByName(#PRODUCTIONCONSUMPTIONDEPTHCONVERSIONFACTOR) != 0) ? fileReader.getRealByIndex(fileReader.getColumnIdByName(#PRODUCTIONCONSUMPTIONDEPTHCONVERSIONFACTOR)):ecoResReleasedProductV2Entity.ProductionConsumptionDepthConversionFactor;
+        ecoResReleasedProductV2Entity.ProductionConsumptionHeightConversionFactor           = (fileReader.getColumnIdByName(#PRODUCTIONCONSUMPTIONHEIGHTCONVERSIONFACTOR) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#PRODUCTIONCONSUMPTIONHEIGHTCONVERSIONFACTOR)):ecoResReleasedProductV2Entity.ProductionConsumptionHeightConversionFactor;
+        ecoResReleasedProductV2Entity.ProductionConsumptionWidthConversionFactor            = (fileReader.getColumnIdByName(#PRODUCTIONCONSUMPTIONWIDTHCONVERSIONFACTOR) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#PRODUCTIONCONSUMPTIONWIDTHCONVERSIONFACTOR)):ecoResReleasedProductV2Entity.ProductionConsumptionWidthConversionFactor;
+        ecoResReleasedProductV2Entity.ProductionGroupId                                     = (fileReader.getColumnIdByName(#PRODUCTIONGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTIONGROUPID)):ecoResReleasedProductV2Entity.ProductionGroupId;
+        ecoResReleasedProductV2Entity.ProductionPoolId                                      = (fileReader.getColumnIdByName(#PRODUCTIONPOOLID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTIONPOOLID)):ecoResReleasedProductV2Entity.ProductionPoolId;
+        ecoResReleasedProductV2Entity.ProductionType                                        = (fileReader.getColumnIdByName(#PRODUCTIONTYPE) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#PRODUCTIONTYPE), enumNum(PmfProductType)):ecoResReleasedProductV2Entity.ProductionType;
+        ecoResReleasedProductV2Entity.ProductLifeCycleSeasonCode                            = (fileReader.getColumnIdByName(#PRODUCTLIFECYCLESEASONCODE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTLIFECYCLESEASONCODE)):ecoResReleasedProductV2Entity.ProductLifeCycleSeasonCode;
+        ecoResReleasedProductV2Entity.ProductLifecycleStateId                               = (fileReader.getColumnIdByName(#PRODUCTLIFECYCLESTATEID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTLIFECYCLESTATEID)):ecoResReleasedProductV2Entity.ProductLifecycleStateId;
+        ecoResReleasedProductV2Entity.ProductLifeCycleValidFromDate                         = (fileReader.getColumnIdByName(#PRODUCTLIFECYCLEVALIDFROMDATE) != 0) ?fileReader.getDateByIndex(fileReader.getColumnIdByName(#PRODUCTLIFECYCLEVALIDFROMDATE)):ecoResReleasedProductV2Entity.ProductLifeCycleValidFromDate;
+        ecoResReleasedProductV2Entity.ProductLifeCycleValidFromDate                         = (fileReader.getColumnIdByName(#PRODUCTLIFECYCLEVALIDTODATE) != 0) ?fileReader.getDateByIndex(fileReader.getColumnIdByName(#PRODUCTLIFECYCLEVALIDTODATE)):ecoResReleasedProductV2Entity.ProductLifeCycleValidFromDate;
+        ecoResReleasedProductV2Entity.ProductNumber                                         = (fileReader.getColumnIdByName(#PRODUCTNUMBER) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PRODUCTNUMBER)):ecoResReleasedProductV2Entity.ProductNumber;
+        ecoResReleasedProductV2Entity.ProductSubType                                        = (fileReader.getColumnIdByName(#PRODUCTSUBTYPE) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#PRODUCTSUBTYPE), enumNum(EcoResProductSubType)):ecoResReleasedProductV2Entity.ProductSubType;
+        ecoResReleasedProductV2Entity.ProductVolume                                         = (fileReader.getColumnIdByName(#PRODUCTVOLUME) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#PRODUCTVOLUME)):ecoResReleasedProductV2Entity.ProductVolume;
+        ecoResReleasedProductV2Entity.ProjectCategoryId                                     = (fileReader.getColumnIdByName(#PROJECTCATEGORYID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PROJECTCATEGORYID)):ecoResReleasedProductV2Entity.ProjectCategoryId;
+        ecoResReleasedProductV2Entity.PurchaseChargeProductGroupId                          = (fileReader.getColumnIdByName(#PURCHASECHARGEPRODUCTGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PURCHASECHARGEPRODUCTGROUPID)):ecoResReleasedProductV2Entity.PurchaseChargeProductGroupId;
+        ecoResReleasedProductV2Entity.PurchaseChargesQuantity                               = (fileReader.getColumnIdByName(#PURCHASECHARGESQUANTITY) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#PURCHASECHARGESQUANTITY)):ecoResReleasedProductV2Entity.PurchaseChargesQuantity;
+        ecoResReleasedProductV2Entity.PurchaseItemWithholdingTaxGroupCode                   = (fileReader.getColumnIdByName(#PURCHASEITEMWITHHOLDINGTAXGROUPCODE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PURCHASEITEMWITHHOLDINGTAXGROUPCODE)):ecoResReleasedProductV2Entity.PurchaseItemWithholdingTaxGroupCode;
+        ecoResReleasedProductV2Entity.PurchaseLineDiscountProductGroupCode                  = (fileReader.getColumnIdByName(#PURCHASELINEDISCOUNTPRODUCTGROUPCODE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PURCHASELINEDISCOUNTPRODUCTGROUPCODE)):ecoResReleasedProductV2Entity.PurchaseLineDiscountProductGroupCode;
+        ecoResReleasedProductV2Entity.PurchaseMultilineDiscountProductGroupCode             = (fileReader.getColumnIdByName(#PURCHASEMULTILINEDISCOUNTPRODUCTGROUPCODE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PURCHASEMULTILINEDISCOUNTPRODUCTGROUPCODE)):ecoResReleasedProductV2Entity.PurchaseMultilineDiscountProductGroupCode;
+        ecoResReleasedProductV2Entity.PurchaseOverdeliveryPercentage                        = (fileReader.getColumnIdByName(#PURCHASEOVERDELIVERYPERCENTAGE) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#PURCHASEOVERDELIVERYPERCENTAGE)):ecoResReleasedProductV2Entity.PurchaseOverdeliveryPercentage;
+        ecoResReleasedProductV2Entity.PurchasePrice                                         = (fileReader.getColumnIdByName(#PURCHASEPRICE) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#PURCHASEPRICE)):ecoResReleasedProductV2Entity.PurchasePrice;
+        ecoResReleasedProductV2Entity.PurchasePriceDate                                     = (fileReader.getColumnIdByName(#PURCHASEPRICEDATE) != 0) ?fileReader.getDateByIndex(fileReader.getColumnIdByName(#PURCHASEPRICEDATE)):ecoResReleasedProductV2Entity.PurchasePriceDate;
+        ecoResReleasedProductV2Entity.PurchasePriceQuantity                                 = (fileReader.getColumnIdByName(#PURCHASEPRICEQUANTITY) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#PURCHASEPRICEQUANTITY)):ecoResReleasedProductV2Entity.PurchasePriceQuantity;
+        ecoResReleasedProductV2Entity.PurchasePriceToleranceGroupId                         = (fileReader.getColumnIdByName(#PURCHASEPRICETOLERANCEGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PURCHASEPRICETOLERANCEGROUPID)):ecoResReleasedProductV2Entity.PurchasePriceToleranceGroupId;
+        ecoResReleasedProductV2Entity.PurchasePricingPrecision                              = (fileReader.getColumnIdByName(#PURCHASEPRICINGPRECISION) != 0) ?fileReader.getIntByIndex(fileReader.getColumnIdByName(#PURCHASEPRICINGPRECISION)):ecoResReleasedProductV2Entity.PurchasePricingPrecision;
+        ecoResReleasedProductV2Entity.PurchaseRebateProductGroupId                          = (fileReader.getColumnIdByName(#PURCHASEREBATEPRODUCTGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PURCHASEREBATEPRODUCTGROUPID)):ecoResReleasedProductV2Entity.PurchaseRebateProductGroupId;
+        ecoResReleasedProductV2Entity.PurchaseSalesTaxItemGroupCode                         = (fileReader.getColumnIdByName(#PURCHASESALESTAXITEMGROUPCODE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PURCHASESALESTAXITEMGROUPCODE)):ecoResReleasedProductV2Entity.PurchaseSalesTaxItemGroupCode;
+        ecoResReleasedProductV2Entity.PurchaseSupplementaryProductProductGroupId            = (fileReader.getColumnIdByName(#PURCHASESUPPLEMENTARYPRODUCTPRODUCTGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PURCHASESUPPLEMENTARYPRODUCTPRODUCTGROUPID)):ecoResReleasedProductV2Entity.PurchaseSupplementaryProductProductGroupId;
+        ecoResReleasedProductV2Entity.PurchaseUnderdeliveryPercentage                       = (fileReader.getColumnIdByName(#PURCHASEUNDERDELIVERYPERCENTAGE) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#PURCHASEUNDERDELIVERYPERCENTAGE)):ecoResReleasedProductV2Entity.PurchaseUnderdeliveryPercentage;
+        ecoResReleasedProductV2Entity.PurchaseUnitSymbol                                    = (fileReader.getColumnIdByName(#PURCHASEUNITSYMBOL) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#PURCHASEUNITSYMBOL)):ecoResReleasedProductV2Entity.PurchaseUnitSymbol;
+        ecoResReleasedProductV2Entity.RawMaterialPickingPrinciple                           = (fileReader.getColumnIdByName(#RAWMATERIALPICKINGPRINCIPLE) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#RAWMATERIALPICKINGPRINCIPLE), enumNum(WHSAllowMaterialOverPick)):ecoResReleasedProductV2Entity.RawMaterialPickingPrinciple;
+        ecoResReleasedProductV2Entity.RevenueABCCode                                        = (fileReader.getColumnIdByName(#REVENUEABCCODE) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#REVENUEABCCODE), enumNum(ABC)):ecoResReleasedProductV2Entity.RevenueABCCode;
+        ecoResReleasedProductV2Entity.SalesChargeProductGroupId                             = (fileReader.getColumnIdByName(#SALESCHARGEPRODUCTGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#SALESCHARGEPRODUCTGROUPID)):ecoResReleasedProductV2Entity.SalesChargeProductGroupId;
+        ecoResReleasedProductV2Entity.SalesChargesQuantity                                  = (fileReader.getColumnIdByName(#SALESCHARGESQUANTITY) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#SALESCHARGESQUANTITY)):ecoResReleasedProductV2Entity.SalesChargesQuantity;
+        ecoResReleasedProductV2Entity.SalesItemWithholdingTaxGroupCode                      = (fileReader.getColumnIdByName(#SALESITEMWITHHOLDINGTAXGROUPCODE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#SALESITEMWITHHOLDINGTAXGROUPCODE)):ecoResReleasedProductV2Entity.SalesItemWithholdingTaxGroupCode;
+        ecoResReleasedProductV2Entity.SalesLineDiscountProductGroupCode                     = (fileReader.getColumnIdByName(#SALESLINEDISCOUNTPRODUCTGROUPCODE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#SALESLINEDISCOUNTPRODUCTGROUPCODE)):ecoResReleasedProductV2Entity.SalesLineDiscountProductGroupCode;
+        ecoResReleasedProductV2Entity.SalesMultilineDiscountProductGroupCode                = (fileReader.getColumnIdByName(#SALESLINEDISCOUNTPRODUCTGROUPCODE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#SALESLINEDISCOUNTPRODUCTGROUPCODE)):ecoResReleasedProductV2Entity.SalesMultilineDiscountProductGroupCode;
+        ecoResReleasedProductV2Entity.SalesOverdeliveryPercentage                           = (fileReader.getColumnIdByName(#SALESOVERDELIVERYPERCENTAGE) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#SALESOVERDELIVERYPERCENTAGE)):ecoResReleasedProductV2Entity.SalesOverdeliveryPercentage;
+        ecoResReleasedProductV2Entity.SalesPrice                                            = (fileReader.getColumnIdByName(#SALESPRICE) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#SALESPRICE)):ecoResReleasedProductV2Entity.SalesPrice;
+        ecoResReleasedProductV2Entity.SalesPriceCalculationChargesPercentage                = (fileReader.getColumnIdByName(#SALESPRICECALCULATIONCHARGESPERCENTAGE) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#SALESPRICECALCULATIONCHARGESPERCENTAGE)):ecoResReleasedProductV2Entity.SalesPriceCalculationChargesPercentage;
+        ecoResReleasedProductV2Entity.SalesPriceCalculationContributionRatio                = (fileReader.getColumnIdByName(#SALESPRICECALCULATIONCONTRIBUTIONRATIO) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#SALESPRICECALCULATIONCONTRIBUTIONRATIO)):ecoResReleasedProductV2Entity.SalesPriceCalculationContributionRatio;
+        ecoResReleasedProductV2Entity.SalesPriceCalculationModel                            = (fileReader.getColumnIdByName(#SALESPRICECALCULATIONMODEL) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#SALESPRICECALCULATIONMODEL), enumNum(SalesPriceModel)):ecoResReleasedProductV2Entity.SalesPriceCalculationModel;
+        ecoResReleasedProductV2Entity.SalesPriceDate                                        = (fileReader.getColumnIdByName(#SALESPRICEDATE) != 0) ?fileReader.getDateByIndex(fileReader.getColumnIdByName(#SALESPRICEDATE)):ecoResReleasedProductV2Entity.SalesPriceDate;
+        ecoResReleasedProductV2Entity.SalesPriceQuantity                                    = (fileReader.getColumnIdByName(#SALESPRICEQUANTITY) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#SALESPRICEQUANTITY)):ecoResReleasedProductV2Entity.SalesPriceQuantity;
+        ecoResReleasedProductV2Entity.SalesPricingPrecision                                 = (fileReader.getColumnIdByName(#SALESPRICINGPRECISION) != 0) ?fileReader.getIntByIndex(fileReader.getColumnIdByName(#SALESPRICINGPRECISION)):ecoResReleasedProductV2Entity.SalesPricingPrecision;
+        ecoResReleasedProductV2Entity.SalesRebateProductGroupId                             = (fileReader.getColumnIdByName(#SALESREBATEPRODUCTGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#SALESREBATEPRODUCTGROUPID)):ecoResReleasedProductV2Entity.SalesRebateProductGroupId;
+        ecoResReleasedProductV2Entity.SalesRetailInventoryAvailabilityBuffer                = (fileReader.getColumnIdByName(#SALESRETAILINVENTORYAVAILABILITYBUFFER) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#SALESRETAILINVENTORYAVAILABILITYBUFFER)):ecoResReleasedProductV2Entity.SalesRetailInventoryAvailabilityBuffer;
+        ecoResReleasedProductV2Entity.SalesRetailInventoryAvailabilityLevelProfile          = (fileReader.getColumnIdByName(#SALESRETAILINVENTORYAVAILABILITYLEVELPROFILE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#SALESRETAILINVENTORYAVAILABILITYLEVELPROFILE)):ecoResReleasedProductV2Entity.SalesRetailInventoryAvailabilityLevelProfile;
+        ecoResReleasedProductV2Entity.SalesSalesTaxItemGroupCode                            = (fileReader.getColumnIdByName(#SALESSALESTAXITEMGROUPCODE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#SALESSALESTAXITEMGROUPCODE)):ecoResReleasedProductV2Entity.SalesSalesTaxItemGroupCode;
+        ecoResReleasedProductV2Entity.SalesSupplementaryProductProductGroupId               = (fileReader.getColumnIdByName(#SALESSUPPLEMENTARYPRODUCTPRODUCTGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#SALESSUPPLEMENTARYPRODUCTPRODUCTGROUPID)):ecoResReleasedProductV2Entity.SalesSupplementaryProductProductGroupId;
+        ecoResReleasedProductV2Entity.SalesUnderdeliveryPercentage                          = (fileReader.getColumnIdByName(#SALESUNDERDELIVERYPERCENTAGE) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#SALESUNDERDELIVERYPERCENTAGE)):ecoResReleasedProductV2Entity.SalesUnderdeliveryPercentage;
+        ecoResReleasedProductV2Entity.SalesUnitSymbol                                       = (fileReader.getColumnIdByName(#SALESUNITSYMBOL) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#SALESUNITSYMBOL)):ecoResReleasedProductV2Entity.SalesUnitSymbol;
+        ecoResReleasedProductV2Entity.ScaleIndicator                                        = (fileReader.getColumnIdByName(#SCALEINDICATOR) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#SCALEINDICATOR), enumNum(ScaleIndicator_BR)):ecoResReleasedProductV2Entity.ScaleIndicator;
+        ecoResReleasedProductV2Entity.SearchName                                            = (fileReader.getColumnIdByName(#SEARCHNAME) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#SEARCHNAME)):ecoResReleasedProductV2Entity.SearchName;
+        ecoResReleasedProductV2Entity.SecondProductFilterCode                               = (fileReader.getColumnIdByName(#SECONDPRODUCTFILTERCODE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#SECONDPRODUCTFILTERCODE)):ecoResReleasedProductV2Entity.SecondProductFilterCode;
+        ecoResReleasedProductV2Entity.SecondProductFilterGroupId                            = (fileReader.getColumnIdByName(#SECONDPRODUCTFILTERGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#SECONDPRODUCTFILTERGROUPID)):ecoResReleasedProductV2Entity.SecondProductFilterGroupId;
+        ecoResReleasedProductV2Entity.SellEndDate                                           = (fileReader.getColumnIdByName(#SELLENDDATE) != 0) ?fileReader.getDateByIndex(fileReader.getColumnIdByName(#SELLENDDATE)):ecoResReleasedProductV2Entity.SellEndDate;
+        ecoResReleasedProductV2Entity.SellStartDate                                         = (fileReader.getColumnIdByName(#SELLSTARTDATE) != 0) ?fileReader.getDateByIndex(fileReader.getColumnIdByName(#SELLSTARTDATE)):ecoResReleasedProductV2Entity.SellStartDate;
+        ecoResReleasedProductV2Entity.SerialNumberGroupCode                                 = (fileReader.getColumnIdByName(#SERIALNUMBERGROUPCODE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#SERIALNUMBERGROUPCODE)):ecoResReleasedProductV2Entity.SerialNumberGroupCode;
+        ecoResReleasedProductV2Entity.ServiceType                                           = (fileReader.getColumnIdByName(#SERVICETYPE) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#SERVICETYPE), enumNum(EcoResProductServiceType)):ecoResReleasedProductV2Entity.ServiceType;
+        ecoResReleasedProductV2Entity.ShelfAdvicePeriodDays                                 = (fileReader.getColumnIdByName(#SHELFADVICEPERIODDAYS) != 0) ?fileReader.getIntByIndex(fileReader.getColumnIdByName(#SHELFADVICEPERIODDAYS)):ecoResReleasedProductV2Entity.ShelfAdvicePeriodDays;
+        ecoResReleasedProductV2Entity.ShelfLifePeriodDays                                   = (fileReader.getColumnIdByName(#SHELFLIFEPERIODDAYS) != 0) ?fileReader.getIntByIndex(fileReader.getColumnIdByName(#SHELFLIFEPERIODDAYS)):ecoResReleasedProductV2Entity.ShelfLifePeriodDays;
+        ecoResReleasedProductV2Entity.ShippingAndReceivingSortOrderCode                     = (fileReader.getColumnIdByName(#SHIPPINGANDRECEIVINGSORTORDERCODE) != 0) ?fileReader.getIntByIndex(fileReader.getColumnIdByName(#SHIPPINGANDRECEIVINGSORTORDERCODE)):ecoResReleasedProductV2Entity.ShippingAndReceivingSortOrderCode;
+        ecoResReleasedProductV2Entity.ShipStartDate                                         = (fileReader.getColumnIdByName(#SHIPSTARTDATE) != 0) ?fileReader.getDateByIndex(fileReader.getColumnIdByName(#SHIPSTARTDATE)):ecoResReleasedProductV2Entity.ShipStartDate;
+        ecoResReleasedProductV2Entity.StorageDimensionGroupName                             = (fileReader.getColumnIdByName(#STORAGEDIMENSIONGROUPNAME) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#STORAGEDIMENSIONGROUPNAME)):ecoResReleasedProductV2Entity.StorageDimensionGroupName;
+        ecoResReleasedProductV2Entity.TareProductWeight                                     = (fileReader.getColumnIdByName(#TAREPRODUCTWEIGHT) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#TAREPRODUCTWEIGHT)):ecoResReleasedProductV2Entity.TareProductWeight;
+        ecoResReleasedProductV2Entity.TaxRateType                                           = (fileReader.getColumnIdByName(#TAXRATETYPE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#TAXRATETYPE)):ecoResReleasedProductV2Entity.TaxRateType;
+        ecoResReleasedProductV2Entity.ThirdProductFilterCode                                = (fileReader.getColumnIdByName(#THIRDPRODUCTFILTERCODE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#THIRDPRODUCTFILTERCODE)):ecoResReleasedProductV2Entity.ThirdProductFilterCode;
+        ecoResReleasedProductV2Entity.TrackingDimensionGroupName                            = (fileReader.getColumnIdByName(#TRACKINGDIMENSIONGROUPNAME) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#TRACKINGDIMENSIONGROUPNAME)):ecoResReleasedProductV2Entity.TrackingDimensionGroupName;
+        ecoResReleasedProductV2Entity.TransferOrderOverdeliveryPercentage                   = (fileReader.getColumnIdByName(#TRANSFERORDEROVERDELIVERYPERCENTAGE) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#TRANSFERORDEROVERDELIVERYPERCENTAGE)):ecoResReleasedProductV2Entity.TransferOrderOverdeliveryPercentage;
+        ecoResReleasedProductV2Entity.TransferOrderUnderdeliveryPercentage                  = (fileReader.getColumnIdByName(#TRANSFERORDERUNDERDELIVERYPERCENTAGE) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#TRANSFERORDERUNDERDELIVERYPERCENTAGE)):ecoResReleasedProductV2Entity.TransferOrderUnderdeliveryPercentage;
+        ecoResReleasedProductV2Entity.UnitConversionSequenceGroupId                         = (fileReader.getColumnIdByName(#UNITCONVERSIONSEQUENCEGROUPID) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#UNITCONVERSIONSEQUENCEGROUPID)):ecoResReleasedProductV2Entity.UnitConversionSequenceGroupId;
+        ecoResReleasedProductV2Entity.UnitCost                                              = (fileReader.getColumnIdByName(#UNITCOST) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#UNITCOST)):ecoResReleasedProductV2Entity.UnitCost;
+        ecoResReleasedProductV2Entity.UnitCostDate                                          = (fileReader.getColumnIdByName(#UNITCOSTDATE) != 0) ?fileReader.getDateByIndex(fileReader.getColumnIdByName(#UNITCOSTDATE)):ecoResReleasedProductV2Entity.UnitCostDate;
+        ecoResReleasedProductV2Entity.UnitCostQuantity                                      = (fileReader.getColumnIdByName(#UNITCOSTQUANTITY) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#UNITCOSTQUANTITY)):ecoResReleasedProductV2Entity.UnitCostQuantity;
+        ecoResReleasedProductV2Entity.UpdateProductVariantLifecycleState                    = (fileReader.getColumnIdByName(#UPDATEPRODUCTVARIANTLIFECYCLESTATE) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#UPDATEPRODUCTVARIANTLIFECYCLESTATE), enumNum(NoYes)):ecoResReleasedProductV2Entity.UpdateProductVariantLifecycleState;
+        ecoResReleasedProductV2Entity.UpperWarrantablePriceRangeLimit                       = (fileReader.getColumnIdByName(#UPPERWARRANTABLEPRICERANGELIMIT) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#UPPERWARRANTABLEPRICERANGELIMIT)):ecoResReleasedProductV2Entity.UpperWarrantablePriceRangeLimit;
+        ecoResReleasedProductV2Entity.ValueABCCode                                          = (fileReader.getColumnIdByName(#VALUEABCCODE) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#VALUEABCCODE), enumNum(ABC)):ecoResReleasedProductV2Entity.ValueABCCode;
+        ecoResReleasedProductV2Entity.VariableScrapPercentage                               = (fileReader.getColumnIdByName(#VARIABLESCRAPPERCENTAGE) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#VARIABLESCRAPPERCENTAGE)):ecoResReleasedProductV2Entity.VariableScrapPercentage;
+        ecoResReleasedProductV2Entity.VendorInvoiceLineMatchingPolicy                       = (fileReader.getColumnIdByName(#VENDORINVOICELINEMATCHINGPOLICY) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#VENDORINVOICELINEMATCHINGPOLICY), enumNum(PurchMatchingPolicyWithNotSetOption)):ecoResReleasedProductV2Entity.VendorInvoiceLineMatchingPolicy;
+        ecoResReleasedProductV2Entity.WarehouseFilterCode                                   = (fileReader.getColumnIdByName(#WAREHOUSEFILTERCODE) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#WAREHOUSEFILTERCODE)):ecoResReleasedProductV2Entity.WarehouseFilterCode;
+        ecoResReleasedProductV2Entity.WarehouseFilterGroup                                  = (fileReader.getColumnIdByName(#WAREHOUSEFILTERGROUP) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#WAREHOUSEFILTERGROUP)):ecoResReleasedProductV2Entity.WarehouseFilterGroup;
+        ecoResReleasedProductV2Entity.WarehouseMobileDeviceDescriptionLine1                 = (fileReader.getColumnIdByName(#WAREHOUSEMOBILEDEVICEDESCRIPTIONLINE1) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#WAREHOUSEMOBILEDEVICEDESCRIPTIONLINE1)):ecoResReleasedProductV2Entity.WarehouseMobileDeviceDescriptionLine1;
+        ecoResReleasedProductV2Entity.WarehouseMobileDeviceDescriptionLine2                 = (fileReader.getColumnIdByName(#WAREHOUSEMOBILEDEVICEDESCRIPTIONLINE2) != 0) ?fileReader.getStringByIndex(fileReader.getColumnIdByName(#WAREHOUSEMOBILEDEVICEDESCRIPTIONLINE2)):ecoResReleasedProductV2Entity.WarehouseMobileDeviceDescriptionLine2;
+        ecoResReleasedProductV2Entity.WarrantablePriceRangeBaseType                         = (fileReader.getColumnIdByName(#WARRANTABLEPRICERANGEBASETYPE) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#WARRANTABLEPRICERANGEBASETYPE), enumNum(WarrantablePriceRangeBaseType)):ecoResReleasedProductV2Entity.WarrantablePriceRangeBaseType;
+        ecoResReleasedProductV2Entity.WarrantyDurationTime                                  = (fileReader.getColumnIdByName(#WARRANTYDURATIONTIME) != 0) ?fileReader.getIntByIndex(fileReader.getColumnIdByName(#WARRANTYDURATIONTIME)):ecoResReleasedProductV2Entity.WarrantyDurationTime;
+        ecoResReleasedProductV2Entity.WarrantyDurationTimeUnit                              = (fileReader.getColumnIdByName(#WARRANTYDURATIONTIMEUNIT) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#WARRANTYDURATIONTIMEUNIT), enumNum(WarrantyDurationTimeUnit)):ecoResReleasedProductV2Entity.WarrantyDurationTimeUnit;
+        ecoResReleasedProductV2Entity.WillInventoryIssueAutomaticallyReportAsFinished       = (fileReader.getColumnIdByName(#WILLINVENTORYISSUEAUTOMATICALLYREPORTASFINISHED) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#WILLINVENTORYISSUEAUTOMATICALLYREPORTASFINISHED), enumNum(NoYes)):ecoResReleasedProductV2Entity.WillInventoryIssueAutomaticallyReportAsFinished;
+        ecoResReleasedProductV2Entity.WillInventoryReceiptIgnoreFlushingPrinciple           = (fileReader.getColumnIdByName(#WILLINVENTORYRECEIPTIGNOREFLUSHINGPRINCIPLE) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#WILLINVENTORYRECEIPTIGNOREFLUSHINGPRINCIPLE), enumNum(NoYes)):ecoResReleasedProductV2Entity.WillInventoryReceiptIgnoreFlushingPrinciple;
+        ecoResReleasedProductV2Entity.WillPickingWorkbenchApplyBoxingLogic                  = (fileReader.getColumnIdByName(#WILLPICKINGWORKBENCHAPPLYBOXINGLOGIC) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#WILLPICKINGWORKBENCHAPPLYBOXINGLOGIC), enumNum(NoYes)):ecoResReleasedProductV2Entity.WillPickingWorkbenchApplyBoxingLogic;
+        ecoResReleasedProductV2Entity.WillTotalPurchaseDiscountCalculationIncludeProduct    = (fileReader.getColumnIdByName(#WILLTOTALPURCHASEDISCOUNTCALCULATIONINCLUDEPRODUCT) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#WILLTOTALPURCHASEDISCOUNTCALCULATIONINCLUDEPRODUCT), enumNum(NoYes)):ecoResReleasedProductV2Entity.WillTotalPurchaseDiscountCalculationIncludeProduct;
+        ecoResReleasedProductV2Entity.WillTotalSalesDiscountCalculationIncludeProduct       = (fileReader.getColumnIdByName(#WILLTOTALSALESDISCOUNTCALCULATIONINCLUDEPRODUCT) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#WILLTOTALSALESDISCOUNTCALCULATIONINCLUDEPRODUCT), enumNum(NoYes)):ecoResReleasedProductV2Entity.WillTotalSalesDiscountCalculationIncludeProduct;
+        ecoResReleasedProductV2Entity.WillWorkCenterPickingAllowNegativeInventory           = (fileReader.getColumnIdByName(#WILLWORKCENTERPICKINGALLOWNEGATIVEINVENTORY) != 0) ?fileReader.getEnumByPos(fileReader.getColumnIdByName(#WILLWORKCENTERPICKINGALLOWNEGATIVEINVENTORY), enumNum(NoYes)):ecoResReleasedProductV2Entity.WillWorkCenterPickingAllowNegativeInventory;
+        ecoResReleasedProductV2Entity.YieldPercentage                                       = (fileReader.getColumnIdByName(#YIELDPERCENTAGE) != 0) ?fileReader.getRealByIndex(fileReader.getColumnIdByName(#YIELDPERCENTAGE)):ecoResReleasedProductV2Entity.YieldPercentage;
+
+        if (ecoResReleasedProductV2Entity.validateWrite())
+        {
+            ecoResReleasedProductV2Entity.update();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process file 
+    /// </summary>
+    public void processFile()
+    {
+        AVAAzureSMBFileStorageHandler      azureFileStorageProcessor;
+        Filename                           fileName;
+        System.IO.MemoryStream             fileStream;
+        ItemId                             itemId;
+        InventTable                        inventTable;
+        System.Uri                         uri;
+        AVACommodityServiceErrorHandler    errorHandler; 
+        EcoResReleasedProductV2Entity      ecoResReleasedProductV2Entity;
+       
+        #OCCRetryCount
+        #AVAReleaseProduct
+
+        azureFileStorageProcessor = this.getFileStorage();
+
+        if (azureFileStorageProcessor)
+        {
+            List list = azureFileStorageProcessor.getFileList();
+            ListEnumerator listEnumerator;
+
+            listEnumerator = list.getEnumerator();
+
+            while (listEnumerator.moveNext())
+            {
+                try
+                {
+                    ttsbegin;
+                    fileName = listEnumerator.current();
+
+                    fileStream = azureFileStorageProcessor.downloadStream(fileName);
+
+                    fileReader = new AVAFileReaderExcel();
+                    errorHandler  = new AVACommodityServiceErrorHandler(AVAProcessType::ReleaseProduct);
+
+                    uri = azureFileStorageProcessor.parmFilePath();
+
+                    errorHandler.parmFilePath(uri.OriginalString);
+                    errorHandler.parmFileName(fileName);
+
+                    fileReader.openFile(fileStream);
+                    fileReader.readHeaderRow();
+            
+                    while (fileReader.readNextRow())
+                    {
+                        itemId = fileReader.getStringByName(#ITEMNUMBER);
+
+                        inventTable = InventTable::find(itemId);
+
+                        if (!inventTable)
+                        {
+                            throw error(strFmt("@AVAExtensions:ItemNumberExists", itemId));
+                        }
+
+                        select firstonly forupdate ecoResReleasedProductV2Entity
+                            where ecoResReleasedProductV2Entity.ItemNumber  == itemId;
+
+                        if (ecoResReleasedProductV2Entity)
+                        {
+                            this.importReleaseProductLines(ecoResReleasedProductV2Entity);
+                        }
+                    }
+
+                    azureFileStorageProcessor.moveFile(fileName);
+                    ttscommit;
+                }
+                catch (Exception::CLRError)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    Error("@AVAExtensions:RPDataCancelled");
+                }
+                catch (Exception::PassClrObjectAcrossTiers)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    Error("@AVAExtensions:CLRError");
+                }
+                catch (Exception::UpdateConflict)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    // try to resolve update conflict
+                    if (appl.ttsLevel() == 0)
+                    {
+                        if (xSession::currentRetryCount() >= #RetryNum)
+                        {
+                            throw Exception::UpdateConflictNotRecovered;
+                        }
+                        else
+                        {
+                            retry;
+                        }
+                    }
+                    else
+                    {
+                        throw Exception::UpdateConflict;
+                    }
+                }
+                catch
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                }
+
+                if (errorHandler.isError())
+                {
+                    azureFileStorageProcessor.moveErrorFile(fileName);
+                    errorHandler.write();
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

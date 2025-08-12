@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENAxPurchLine_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for the <c>AxPurchLine</c> class.
+/// </summary>
+/// <remarks>
+/// N Developed by Deepika for Bug 52774: CPE - Intercompany orders are partially shipped and CPE run creates intercompany purchase orders with deliver remainder as purchasing qty dated 24/03/2025
+/// </remarks>
+[ExtensionOf(classStr(AxPurchLine))]
+final class PENAxPurchLine_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>write</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializing the deliver remainder value to purchase order line from split sales order line.
+    /// </summary>
+    protected void write()
+    {
+        PENIntercompanyPOContext context = PENIntercompanyPOContext::current();
+        
+        if (context)
+        {
+            this.inputStatus(InternalExternal::External);
+            this.parmRemainInventPhysical(context.parmRemainInventPhysical());
+            this.parmRemainPurchPhysical(context.parmRemainPurchPhysical());
+            this.inputStatus(InternalExternal::Internal);
+        }
+        next write();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

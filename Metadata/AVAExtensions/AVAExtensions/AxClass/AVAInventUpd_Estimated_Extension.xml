@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAInventUpd_Estimated_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class InventUpd_Estimated
+/// </summary>
+[ExtensionOf(classStr(InventUpd_Estimated))]
+final class AVAInventUpd_Estimated_Extension
+{
+    public ProdBOM prodBOM;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>avaParmProdBOM</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets or sets the PROD BOM 
+    /// </summary>
+    /// <param name = "_prodBOM">_prodBOM</param>
+    /// <returns>ProdBOM</returns>
+    public ProdBOM avaParmProdBOM(ProdBOM _prodBOM = prodBOM)
+    {
+        prodBOM = _prodBOM;
+
+        return prodBOM;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>newProdBOM</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Calls the new Prod BOM method 
+    /// </summary>
+    /// <param name = "_prodBOM">_prodBOM</param>
+    /// <param name = "_childBuffer">_childBuffer</param>
+    /// <param name = "_prodBOMType">_prodBOMType</param>
+    /// <returns></returns>
+    public static InventUpd_Estimated newProdBOM(
+        ProdBOM         _prodBOM,
+        Common          _childBuffer,
+        ProdBOMType     _prodBOMType)
+    {
+        InventUpd_Estimated inventUpd_Estimated;
+
+        inventUpd_Estimated = next newProdBOM(_prodBOM, _childBuffer, _prodBOMType);
+
+        if (_prodBOM)
+        {
+            inventUpd_Estimated.avaParmProdBOM(_prodBOM);
+        }
+
+        return inventUpd_Estimated;
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>retrieveInventTransInventDimId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Retrieves an inventory dimension ID for an inventory transaction instance.
+    /// </summary>
+    /// <param name = "_inventMovement">An inventory movement.</param>
+    /// <returns>An inventory dimension ID.</returns>
+    protected InventDimId retrieveInventTransInventDimId(InventMovement _inventMovement)
+    {
+        InventDimId                 inventDimId;
+        prodBOM                     prodBOMLoc;
+        ProdRoute                   prodRoute;
+        WrkCtrTable                 wrkCtrTable;
+        WrkCtrResourceGroup         resourceGroup;
+        WrkCtrResourceGroupResource resourceGroupResource;
+        WMSLocationIdInput          scrapInputLocation;
+        InventDim                   inventDim;
+
+        inventDimId = next retrieveInventTransInventDimId(_inventMovement);
+
+        prodBOMLoc = this.avaParmProdBOM();
+
+        if (prodBOMLoc && prodBOMLoc.AVAIsScrapItem == NoYes::Yes)
+        {
+            prodRoute = prodBOMLoc.prodRoute();
+
+            if (prodRoute)
+            {
+                wrkCtrTable = prodRoute.getResource();
+
+                if (wrkCtrTable && wrkCtrTable.WrkCtrType == WrkCtrType::Group)
+                {
+                    select firstonly  resourceGroup
+                        where resourceGroup.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                    if (resourceGroup)
+                    {
+                        scrapInputLocation = resourceGroup.AVAScrapInputWMSLocationId;
+                    }
+                }
+                else
+                {
+                    select firstonly  resourceGroupResource
+                        where resourceGroupResource.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                    if (resourceGroupResource)
+                    {
+                        scrapInputLocation = resourceGroupResource.AVAScrapInputWMSLocationId;
+                    }
+                }
+
+                if (scrapInputLocation && inventDimId)
+                {
+                    inventDim = InventDim::find(inventDimId);
+
+                    inventDim.wMSLocationId = scrapInputLocation;
+                    inventDim = InventDim::findOrCreate(inventDim);
+
+                    inventDimId = inventDim.inventDimId;
+                }
+
+            }
+        }
+
+        return inventDimId;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

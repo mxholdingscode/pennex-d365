@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SystemNotificationsManagerTAS_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class of SystemNotificationsManager.
+/// </summary>
+[ExtensionOf(classStr(SystemNotificationsManager))]
+public final class SystemNotificationsManagerTAS_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>ExecuteNotificationActionWithUserNotificationActiveCheck</Name>
+				<Source><![CDATA[
+    public static boolean ExecuteNotificationActionWithUserNotificationActiveCheck(int64 actionId)
+    {
+        SystemNotificationAction systemNotificationAction;
+
+        select firstonly forupdate systemNotificationAction
+         where systemNotificationAction.RecId == actionId;
+
+        if (systemNotificationAction
+            && systemNotificationAction.State == SystemNotificationActionState::Active
+            && (systemNotificationAction.Type == SystemNotificationActionType::AxDisplayMenuFunction
+                || systemNotificationAction.Type == SystemNotificationActionType::AxActionMenuFunction))
+        {
+            SystemNotificationMenuFunctionDataContract alertAction = FormJsonSerializer::deserializeObject(classNum(SystemNotificationMenuFunctionDataContract), systemNotificationAction.Data);
+            
+            if (alertAction.TableName() == tableStr(LedgerJournalTable)
+                && alertAction.MenuItemName() == menuItemDisplayStr(LedgerJournalTable3))
+            {
+                LedgerJournalTable jourTable = LedgerJournalTable::findRecId(alertAction.RecId());
+                if (jourTable)
+                {
+                    // is BTB journal
+                    LedgerJournalName jourName = jourTable.ledgerJournalName();
+                    if (jourName.SKS_BTB_BankTransferJournal)
+                    {
+                        alertAction.MenuItemName(menuItemDisplayStr(SKS_BTB_BankTransferJournal));
+
+                        // update menu item name
+                        ttsbegin;
+                        systemNotificationAction.Data = FormJsonSerializer::serializeClass(alertAction);
+                        systemNotificationAction.doUpdate();
+                        ttscommit;
+                    }
+                }
+            }
+        }
+
+
+        return next ExecuteNotificationActionWithUserNotificationActiveCheck(actionId);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAProdJournalTransDataBOMCls_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of class ProdJournalTransDataBOM
+/// </summary>
+[ExtensionOf(classStr(ProdJournalTransDataBOM))]
+final class AVAProdJournalTransDataBOMCls_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>create</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Create the data in ProdJournalTransDataBOM
+    /// </summary>
+    /// <param name = "_doInsert">_doInsert</param>
+    /// <param name = "_initVoucherList">_initVoucherList</param>
+    void create(boolean _doInsert, boolean _initVoucherList)  
+    {
+        ProdRoute                   prodRoute;
+        WrkCtrTable                 wrkCtrTable;
+        WrkCtrResourceGroup         resourceGroup;
+        WrkCtrResourceGroupResource resourceGroupResource;
+        WMSLocationIdInput          scrapInputLocation;
+        InventDim                   inventDim;
+        ProdBOM                     prodBOM;
+
+        prodBOM = prodJournalBOM.prodBOM();
+
+        if (prodBOM.AVAIsScrapItem == NoYes::Yes)
+        {
+            prodRoute = prodBOM.prodRoute();
+
+            if (prodRoute)
+            {
+                wrkCtrTable = prodRoute.getResource();
+
+                if (wrkCtrTable && wrkCtrTable.WrkCtrType == WrkCtrType::Group)
+                {
+                    select firstonly  resourceGroup
+                        where resourceGroup.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                    if (resourceGroup)
+                    {
+                        scrapInputLocation = resourceGroup.AVAScrapInputWMSLocationId;
+                    }
+                }
+                else
+                {
+                    select firstonly  resourceGroupResource
+                        where resourceGroupResource.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                    if (resourceGroupResource)
+                    {
+                        scrapInputLocation = resourceGroupResource.AVAScrapInputWMSLocationId;
+                    }
+                }
+
+                if (scrapInputLocation && prodJournalBOM.InventDimId)
+                {
+                    inventDim = prodJournalBOM.inventDim();
+
+                    inventDim.wMSLocationId = scrapInputLocation;
+                    inventDim = InventDim::findOrCreate(inventDim);
+
+                    prodJournalBOM.setInventDimId(inventDim.inventDimId);
+                }
+
+            }
+        }
+
+        next create(_doInsert, _initVoucherList);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

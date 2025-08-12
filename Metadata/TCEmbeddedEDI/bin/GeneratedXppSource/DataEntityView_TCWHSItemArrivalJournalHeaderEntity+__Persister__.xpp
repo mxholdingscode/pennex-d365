@@ -1,0 +1,611 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.WMSJournalTable_ID(1)
+    #define.InventDim_ID(2)
+    
+    // Data source buffers
+    WMSJournalTable m_WMSJournalTable;
+    InventDim m_InventDim;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('WMSJournalTable'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('InventDim'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(InventDim _inventDim, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_inventDim.isFieldSet(fieldnum(InventDim,InventSiteId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,InventLocationId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,wMSLocationId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,InventStatusId)))
+        {
+            return true;
+        }
+        if(_inventDim.isFieldSet(fieldnum(InventDim,LicensePlateId)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _inventDim) ? true : false;
+        return rtrn;
+    }
+    private void foreignKeyPropagation_DS1(DataEntityRuntimeContext _entityCtx, WMSJournalTable _wMSJournalTable)
+    {
+        InventDim inventDim_ = _entityCtx.getRuntimeContextByName('InventDim').getBuffer();
+        // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+        if(_wMSJournalTable.inventDimId != inventDim_.inventDimId)
+        {
+            _wMSJournalTable.inventDimId = inventDim_.inventDimId;
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('WMSJournalTable').getDatabaseOperation();
+        TCWHSItemArrivalJournalHeaderEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!this.validateDataSourceField(dataSourceDBOperation, 'WMSJournalTable.inventDimId', _wMSJournalTable, fieldnum(WMSJournalTable, inventDimId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+        {
+            validationFailed = true;
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // save/update data sources referenced by [WMSJournalTable].
+            {
+                // handle datasources which are part of extensions and need to be saved before [InventDim]
+                if(!this.preSaveDataSource(_entityCtx, 'InventDim'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('InventDim');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                if(this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // invoke conflict detection for read-only data source.
+                    InventDim resolvedRecord = this.detectConflictForDataSource(_entityCtx, _dataSourceCtx);
+                    if(!resolvedRecord)
+                    {
+                        InventDim inventDim_ = _dataSourceCtx.getBuffer();
+                        if((inventDim_.inventDimId) || (inventDim_.SHA1HashHex))
+                        {
+                            container dataSourceKeys = ["inventDimId", "SHA1HashHex"];
+                            container resolvedRecordValues = [resolvedRecord.inventDimId, resolvedRecord.SHA1HashHex];
+                            container dataSourceConflictingValues = [inventDim_.inventDimId, inventDim_.SHA1HashHex];
+                            str errorMessage = "";
+                            for(int i = 1; i <= conLen(dataSourceKeys); i++)
+                            {
+                                if(conPeek(dataSourceConflictingValues, i))
+                                {
+                                    errorMessage += strfmt("'%1': %2, ", conPeek(dataSourceKeys, i), conPeek(resolvedRecordValues, i));
+                                }
+                            }
+                            errorMessage = strDel(errorMessage, strLen(errorMessage) - 1, 2);
+                            checkFailed(strfmt("@ApplicationPlatform:DataEntityReadonlyDataSourceNotFoundWithKey", _dataSourceCtx.name(), errorMessage));
+                            throw Exception::ViewDataSourceValidation;
+                        }
+                    }
+                    // marks the read-only data source as 'saved' and skips actual insert/update operation.
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                // in case of update marks the read-only data source as 'saved' and skips actual insert/update operation.
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    _dataSourceCtx.setDataSaved(true);
+                }
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // inserts/updates data source [InventDim].
+                if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+                {
+                    // returns from here if an inner joined data source fails to be saved.
+                    return false;
+                }
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [WMSJournalTable]
+            if(!this.preSaveDataSource(_entityCtx, 'WMSJournalTable'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('WMSJournalTable');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // propagates foreign key values from referenced data sources.
+            this.foreignKeyPropagation_DS1(_entityCtx, _dataSourceCtx.getBuffer());
+            // inserts/updates data source [WMSJournalTable].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [WMSJournalTable]
+            if(!this.preSaveDataSource(_entityCtx, 'WMSJournalTable'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('WMSJournalTable');
+            // deletes data source [WMSJournalTable].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // deletes data sources referenced by [WMSJournalTable].
+            {
+                // handle datasources which are part of extensions and need to be saved before [InventDim]
+                if(!this.preSaveDataSource(_entityCtx, 'InventDim'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('InventDim');
+                // skips delete operation against read-only data source.
+                // marks the read-only data source as 'saved' and skips actual delete operation.
+                _dataSourceCtx.setDataSaved(true);
+                _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                // deletes data source [InventDim].
+                if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+                {
+                    // returns from here if an inner joined data source fails to be saved.
+                    return false;
+                }
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, WMSJournalTable _wMSJournalTable, TCWHSItemArrivalJournalHeaderEntity _tCWHSItemArrivalJournalHeaderEntity)
+    {
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, JournalNumber), _wMSJournalTable, fieldnum(WMSJournalTable, journalId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, JournalNameId), _wMSJournalTable, fieldnum(WMSJournalTable, journalNameId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, JournalDescription), _wMSJournalTable, fieldnum(WMSJournalTable, description), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultTransactionReferenceType), _wMSJournalTable, fieldnum(WMSJournalTable, inventTransType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultTransactionReferenceNumber), _wMSJournalTable, fieldnum(WMSJournalTable, inventTransRefId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, IsItemMovedToDefaultItemPickingWarehouseLocation), _wMSJournalTable, fieldnum(WMSJournalTable, checkPickingLocation), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, IsQuarantineOrderCreatedForReceivedItem), _wMSJournalTable, fieldnum(WMSJournalTable, createQuarantineOrder), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, PackingSlipId), _wMSJournalTable, fieldnum(WMSJournalTable, packingSlip), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReturnDispositionCodeId), _wMSJournalTable, fieldnum(WMSJournalTable, ReturnDispositionCodeId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReturnItemNumber), _wMSJournalTable, fieldnum(WMSJournalTable, ReturnItemNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultAccountNumber), _wMSJournalTable, fieldnum(WMSJournalTable, vendAccount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, IsPosted), _wMSJournalTable, fieldnum(WMSJournalTable, posted), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, PostedDateTime), _wMSJournalTable, fieldnum(WMSJournalTable, postedDateTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, PostedUserId), _wMSJournalTable, fieldnum(WMSJournalTable, postedUserId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, AreLinesDeletedAfterPosting), _wMSJournalTable, fieldnum(WMSJournalTable, deletePostedLines), 1);
+        
+        this.mapToDataSourceExtensions(_dataSourceCtx, _wMSJournalTable, _tCWHSItemArrivalJournalHeaderEntity);
+        _wMSJournalTable.journalType = this.string2Enum('Reception', 'WMSJournalType');
+        _wMSJournalTable.trackFieldExternallySet(false);
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, InventDim _inventDim, TCWHSItemArrivalJournalHeaderEntity _tCWHSItemArrivalJournalHeaderEntity)
+    {
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('LedgerBasic')))
+        {
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingSiteId), _inventDim, fieldnum(InventDim, InventSiteId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingWarehouseId), _inventDim, fieldnum(InventDim, InventLocationId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingWarehouseLocationId), _inventDim, fieldnum(InventDim, wMSLocationId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingInventoryStatusId), _inventDim, fieldnum(InventDim, InventStatusId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingLicensePlateNumber), _inventDim, fieldnum(InventDim, LicensePlateId), 1);
+            
+            this.mapToDataSourceExtensions(_dataSourceCtx, _inventDim, _tCWHSItemArrivalJournalHeaderEntity);
+            _inventDim.trackFieldExternallySet(false);
+        }
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #WMSJournalTable_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #InventDim_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, WMSJournalTable _wMSJournalTable, TCWHSItemArrivalJournalHeaderEntity _tCWHSItemArrivalJournalHeaderEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, journalId), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, JournalNumber), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, journalNameId), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, JournalNameId), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, description), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, JournalDescription), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, inventTransType), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultTransactionReferenceType), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, inventTransRefId), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultTransactionReferenceNumber), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, checkPickingLocation), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, IsItemMovedToDefaultItemPickingWarehouseLocation), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, createQuarantineOrder), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, IsQuarantineOrderCreatedForReceivedItem), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, packingSlip), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, PackingSlipId), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, ReturnDispositionCodeId), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReturnDispositionCodeId), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, ReturnItemNum), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReturnItemNumber), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, vendAccount), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultAccountNumber), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, posted), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, IsPosted), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, postedDateTime), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, PostedDateTime), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, postedUserId), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, PostedUserId), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, deletePostedLines), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, AreLinesDeletedAfterPosting), false);
+        this.mapDataSourceFieldToEntityField(_wMSJournalTable, fieldnum(WMSJournalTable, RecId), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, HdrDtlRecId), true);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _wMSJournalTable, _tCWHSItemArrivalJournalHeaderEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCWHSItemArrivalJournalHeaderEntity.fromViewDataSource(_dataSourceCtx.id(), _wMSJournalTable);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, InventDim _inventDim, TCWHSItemArrivalJournalHeaderEntity _tCWHSItemArrivalJournalHeaderEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, InventSiteId), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingSiteId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, InventLocationId), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingWarehouseId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, wMSLocationId), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingWarehouseLocationId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, InventStatusId), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingInventoryStatusId), false);
+        this.mapDataSourceFieldToEntityField(_inventDim, fieldnum(InventDim, LicensePlateId), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingLicensePlateNumber), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _inventDim, _tCWHSItemArrivalJournalHeaderEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCWHSItemArrivalJournalHeaderEntity.fromViewDataSource(_dataSourceCtx.id(), _inventDim);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #WMSJournalTable_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #InventDim_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #WMSJournalTable_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #InventDim_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(TCWHSItemArrivalJournalHeaderEntity _tCWHSItemArrivalJournalHeaderEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, JournalNumber)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, JournalNameId)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, JournalDescription)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultTransactionReferenceType)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultTransactionReferenceNumber)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, IsItemMovedToDefaultItemPickingWarehouseLocation)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, IsQuarantineOrderCreatedForReceivedItem)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, PackingSlipId)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReturnDispositionCodeId)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReturnItemNumber)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultAccountNumber)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, IsPosted)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, PostedDateTime)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, PostedUserId)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, AreLinesDeletedAfterPosting)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, HdrDtlRecId)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCWHSItemArrivalJournalHeaderEntity, 'WMSJournalTable', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(TCWHSItemArrivalJournalHeaderEntity _tCWHSItemArrivalJournalHeaderEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingSiteId)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingWarehouseId)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingWarehouseLocationId)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingInventoryStatusId)))
+        {
+            return true;
+        }
+        if(_tCWHSItemArrivalJournalHeaderEntity.isFieldSet(fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReceivingLicensePlateNumber)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCWHSItemArrivalJournalHeaderEntity, 'InventDim', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #WMSJournalTable_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #InventDim_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, TCWHSItemArrivalJournalHeaderEntity _tCWHSItemArrivalJournalHeaderEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, WMSJournalTable _wMSJournalTable)
+    {
+        boolean rtrn = true;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, JournalNumber), 'TCWHSItemArrivalJournalHeaderEntity.JournalNumber', _wMSJournalTable, fieldnum(WMSJournalTable, journalId), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, JournalNameId), 'TCWHSItemArrivalJournalHeaderEntity.JournalNameId', _wMSJournalTable, fieldnum(WMSJournalTable, journalNameId), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, JournalDescription), 'TCWHSItemArrivalJournalHeaderEntity.JournalDescription', _wMSJournalTable, fieldnum(WMSJournalTable, description), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultTransactionReferenceType), 'TCWHSItemArrivalJournalHeaderEntity.DefaultTransactionReferenceType', _wMSJournalTable, fieldnum(WMSJournalTable, inventTransType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultTransactionReferenceNumber), 'TCWHSItemArrivalJournalHeaderEntity.DefaultTransactionReferenceNumber', _wMSJournalTable, fieldnum(WMSJournalTable, inventTransRefId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, IsItemMovedToDefaultItemPickingWarehouseLocation), 'TCWHSItemArrivalJournalHeaderEntity.IsItemMovedToDefaultItemPickingWarehouseLocation', _wMSJournalTable, fieldnum(WMSJournalTable, checkPickingLocation), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, IsQuarantineOrderCreatedForReceivedItem), 'TCWHSItemArrivalJournalHeaderEntity.IsQuarantineOrderCreatedForReceivedItem', _wMSJournalTable, fieldnum(WMSJournalTable, createQuarantineOrder), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, PackingSlipId), 'TCWHSItemArrivalJournalHeaderEntity.PackingSlipId', _wMSJournalTable, fieldnum(WMSJournalTable, packingSlip), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReturnDispositionCodeId), 'TCWHSItemArrivalJournalHeaderEntity.DefaultReturnDispositionCodeId', _wMSJournalTable, fieldnum(WMSJournalTable, ReturnDispositionCodeId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultReturnItemNumber), 'TCWHSItemArrivalJournalHeaderEntity.DefaultReturnItemNumber', _wMSJournalTable, fieldnum(WMSJournalTable, ReturnItemNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, DefaultAccountNumber), 'TCWHSItemArrivalJournalHeaderEntity.DefaultAccountNumber', _wMSJournalTable, fieldnum(WMSJournalTable, vendAccount), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, IsPosted), 'TCWHSItemArrivalJournalHeaderEntity.IsPosted', _wMSJournalTable, fieldnum(WMSJournalTable, posted), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, PostedDateTime), 'TCWHSItemArrivalJournalHeaderEntity.PostedDateTime', _wMSJournalTable, fieldnum(WMSJournalTable, postedDateTime), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, PostedUserId), 'TCWHSItemArrivalJournalHeaderEntity.PostedUserId', _wMSJournalTable, fieldnum(WMSJournalTable, postedUserId), true/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCWHSItemArrivalJournalHeaderEntity, fieldnum(TCWHSItemArrivalJournalHeaderEntity, AreLinesDeletedAfterPosting), 'TCWHSItemArrivalJournalHeaderEntity.AreLinesDeletedAfterPosting', _wMSJournalTable, fieldnum(WMSJournalTable, deletePostedLines), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+        rtrn = this.validateDataSourceExtensions(_entityCtx, _tCWHSItemArrivalJournalHeaderEntity, _dataSourceCtx, _wMSJournalTable) ? rtrn : false;
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #WMSJournalTable_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, WMSJournalTable _wMSJournalTable, WMSJournalTable _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, journalId), _matchingRecord, fieldnum(WMSJournalTable, journalId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, journalNameId), _matchingRecord, fieldnum(WMSJournalTable, journalNameId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, description), _matchingRecord, fieldnum(WMSJournalTable, description), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, inventTransType), _matchingRecord, fieldnum(WMSJournalTable, inventTransType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, inventTransRefId), _matchingRecord, fieldnum(WMSJournalTable, inventTransRefId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, checkPickingLocation), _matchingRecord, fieldnum(WMSJournalTable, checkPickingLocation), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, createQuarantineOrder), _matchingRecord, fieldnum(WMSJournalTable, createQuarantineOrder), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, packingSlip), _matchingRecord, fieldnum(WMSJournalTable, packingSlip), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, ReturnDispositionCodeId), _matchingRecord, fieldnum(WMSJournalTable, ReturnDispositionCodeId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, ReturnItemNum), _matchingRecord, fieldnum(WMSJournalTable, ReturnItemNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, vendAccount), _matchingRecord, fieldnum(WMSJournalTable, vendAccount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, posted), _matchingRecord, fieldnum(WMSJournalTable, posted), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, postedDateTime), _matchingRecord, fieldnum(WMSJournalTable, postedDateTime), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, postedUserId), _matchingRecord, fieldnum(WMSJournalTable, postedUserId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, deletePostedLines), _matchingRecord, fieldnum(WMSJournalTable, deletePostedLines), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCWHSItemArrivalJournalHeaderEntity), _wMSJournalTable, _matchingRecord);
+        // map data changes in unbound FK fields
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _wMSJournalTable, fieldnum(WMSJournalTable, inventDimId), _matchingRecord, fieldnum(WMSJournalTable, inventDimId), 1);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, InventDim _inventDim, InventDim _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, InventSiteId), _matchingRecord, fieldnum(InventDim, InventSiteId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, InventLocationId), _matchingRecord, fieldnum(InventDim, InventLocationId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, wMSLocationId), _matchingRecord, fieldnum(InventDim, wMSLocationId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, InventStatusId), _matchingRecord, fieldnum(InventDim, InventStatusId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _inventDim, fieldnum(InventDim, LicensePlateId), _matchingRecord, fieldnum(InventDim, LicensePlateId), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCWHSItemArrivalJournalHeaderEntity), _inventDim, _matchingRecord);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #WMSJournalTable_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #InventDim_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+        // Ensure that the entity configuration key is enabled
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('LogisticsBasic')))
+        {
+            // Entity configuration key is disabled
+            throw error(strfmt("@ApplicationPlatform:DataEntityConfigKeyDisabled",'LogisticsBasic'));
+        }
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('LedgerBasic')))
+        {
+            // Inner joined data source configuration key is disabled
+            throw error(strfmt("@ApplicationPlatform:DataEntityDataSourceConfigKeyDisabled",'InventDim','LedgerBasic'));
+        }
+    }
+    protected boolean hasDataSourceRecordChanged(int _dataSourceId, common _originalRecord, common _updatedRecord)
+    {
+        boolean hasDataSourceRecordChanged_ = true;
+        
+        // The method is called for OCC validation and only upon data sources that have One-to-Many relationships.
+        
+        switch (_dataSourceId)
+        {
+            case #InventDim_ID:
+                hasDataSourceRecordChanged_ = this.hasDataSourceRecordChanged_DS2(_originalRecord, _updatedRecord);
+                break;
+        }
+        return hasDataSourceRecordChanged_;
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'WMSJournalTable', m_WMSJournalTable, this.getDataSourceId('WMSJournalTable'), this.getDataSourceRuntimeId('WMSJournalTable'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'InventDim', m_InventDim, this.getDataSourceId('InventDim'), this.getDataSourceRuntimeId('InventDim'), false/* optional */, true/* readonly */, true/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private boolean hasDataSourceRecordChanged_DS2(InventDim _originalRecord, InventDim _updatedRecord)
+    {
+        if (_originalRecord.InventSiteId != _updatedRecord.InventSiteId)
+        {
+            return true;
+        }
+        if (_originalRecord.InventLocationId != _updatedRecord.InventLocationId)
+        {
+            return true;
+        }
+        if (_originalRecord.wMSLocationId != _updatedRecord.wMSLocationId)
+        {
+            return true;
+        }
+        if (_originalRecord.InventStatusId != _updatedRecord.InventStatusId)
+        {
+            return true;
+        }
+        if (_originalRecord.LicensePlateId != _updatedRecord.LicensePlateId)
+        {
+            return true;
+        }
+        return false;
+    }
+    private WMSJournalTable LookForUniqueKeyMatch_DS1(TCWHSItemArrivalJournalHeaderEntity _tCWHSItemArrivalJournalHeaderEntity, WMSJournalTable _wMSJournalTable)
+    {
+        WMSJournalTable wMSJournalTable_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                wMSJournalTable_
+        where
+            wMSJournalTable_.journalId == _wMSJournalTable.journalId
+        ;
+        
+        if (wMSJournalTable_)
+        {
+            return wMSJournalTable_;
+        }
+        
+        return wMSJournalTable_;
+    }
+    private InventDim LookForUniqueKeyMatch_DS2(TCWHSItemArrivalJournalHeaderEntity _tCWHSItemArrivalJournalHeaderEntity, InventDim _inventDim)
+    {
+        InventDim inventDim_ = null;
+        
+        // Ensuring only fields in the selection list should be accessed for read-only data source.
+        inventDim_.checkInvalidFieldAccess(true);
+        
+        select
+            firstOnly
+                // Specify explicit field selection for read-only data source.
+                InventSiteId, InventLocationId, wMSLocationId, InventStatusId, LicensePlateId, inventDimId
+            from
+                inventDim_
+        where
+            inventDim_.RecId == _inventDim.RecId
+        ;
+        
+        if (inventDim_)
+        {
+            return inventDim_;
+        }
+        
+        return inventDim_;
+    }
+
+}
+

@@ -1,0 +1,36 @@
+﻿<!-- Module-WHS -->
+<!-- Function-InventoryAdjustment -->
+<!-- SubFunction-InventoryAdjustment -->
+<ns0:InboundInventReportWF x:Name="InboundInventReportWF" ProcessLevel="PreProcess" KeepGoing="Continue" RegisterPickList="True" 
+							 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/workflow" 
+							 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" 
+							 xmlns:ns0="clr-namespace:TCLibraryWHSWorkFlow.WHS;Assembly=TCLibraryWHSWorkFlow">
+	<ns0:InboundInventReportWF.InventReportProcessor>
+		<ns0:InboundInventReport RegistrationAlreadyDone="False">
+			<ns0:InboundInventReport.KeysToProcess>
+				<x:Array Type="{x:Type p7:String}" xmlns:p7="clr-namespace:System;Assembly=mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+			</ns0:InboundInventReport.KeysToProcess>
+		</ns0:InboundInventReport>
+	</ns0:InboundInventReportWF.InventReportProcessor>
+	<ns0:InboundInventReportWF.LocalService>
+		<ns0:InboundInventReportWFService />
+	</ns0:InboundInventReportWF.LocalService>
+	<ns0:GetInbInvRptMsgServiceActivity x:Name="GetMsgService" MessageService="{ActivityBind InboundInventReportWF,Path=LocalService}" />
+	<CodeActivity x:Name="StartMsg" ExecuteCode="{ActivityBind InboundInventReportWF,Path=LogStartMessage}" />
+		<SequenceActivity x:Name="PostInventReport">
+			<IfElseActivity x:Name="ifElseActivity2">
+				<IfElseBranchActivity x:Name="ifElseBranchActivity1">
+					<IfElseBranchActivity.Condition>
+						<CodeCondition Condition="{ActivityBind InboundInventReportWF,Path=ContinueWorkflow}" />
+					</IfElseBranchActivity.Condition>
+					<CodeActivity x:Name="PostTheInventReport" ExecuteCode="{ActivityBind InboundInventReportWF,Path=DoPostInventReport}" />
+				</IfElseBranchActivity>
+				<IfElseBranchActivity x:Name="ifElseBranchActivity2" />
+			</IfElseActivity>
+		</SequenceActivity>
+  <FaultHandlersActivity x:Name="faultHandlersActivity1">
+		<FaultHandlerActivity x:Name="faultHandlerActivity1" FaultType="{x:Type p7:Exception}" xmlns:p7="clr-namespace:System;Assembly=mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+			<CodeActivity x:Name="LogException" ExecuteCode="{ActivityBind InboundInventReportWF,Path=LogWFException}" />
+		</FaultHandlerActivity>
+	</FaultHandlersActivity>
+</ns0:InboundInventReportWF>

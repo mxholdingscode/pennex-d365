@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVATradeAgreementJournalLinePOService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The trade agreement journal po line service  <c>AVATradeAgreementJournalLinePOService</c>
+/// </summary>
+class AVATradeAgreementJournalLinePOService extends SysOperationServiceBase
+{
+    public AVAFileReaderExcel   fileReader;
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getFileStorage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get file storage 
+    /// </summary>
+    /// <returns></returns>
+    public AVAAzureSMBFileStorageHandler getFileStorage()
+    {
+        AVAAzureSMBFileStorageHandler       azureFileStorageProcessor;
+        AVACommodityServiceErrorHandler     errorHandler  = new AVACommodityServiceErrorHandler(AVAProcessType::TradeAgreementLines);
+        AVACommodityPricingSetup			systemParameters = AVACommodityPricingSetup::find();
+
+
+        #OCCRetryCount
+
+        try
+        {
+            azureFileStorageProcessor   = new AVAAzureSMBFileStorageHandler();
+            azureFileStorageProcessor.parmAccountName(systemParameters.AzureStorageAccount);
+            azureFileStorageProcessor.parmAccountKey(systemParameters.AzureAccessKey);
+            azureFileStorageProcessor.parmFileShareName(systemParameters.InboundAgreementPOFileShareName);
+            azureFileStorageProcessor.parmDestinationFileShareName(systemParameters.InboundAgreementPOMoveFileShareName);
+            azureFileStorageProcessor.parmErrorFileShareName(systemParameters.InboundAgreementPOErrorFileShareName);
+            azureFileStorageProcessor.openConnection();
+            azureFileStorageProcessor.resetToRootDirectory();
+            azureFileStorageProcessor.resetToRootDirectoryDest();
+            azureFileStorageProcessor.resetToRootErrorDirectoryDest();
+        }
+        catch (Exception::CLRError)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:TradeAgreementJournalDataProcessIsCancelled");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+        }
+
+        if (errorHandler.isError())
+        {
+            errorHandler.write();
+        }
+
+        return azureFileStorageProcessor;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    public void processOperation()
+    {
+        AVACommodityServiceErrorHandler    errorHandler  = new AVACommodityServiceErrorHandler(AVAProcessType::TradeAgreementHeader);
+       
+        #OCCRetryCount
+
+        this.processFile();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVATradeAgreementJournalLinePOService construct()
+    {
+        return new AVATradeAgreementJournalLinePOService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>importTradeAgreementLines</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Import trade agreement PO lines
+    /// </summary>
+    public void importTradeAgreementLines()
+    {
+        PurchOpenPurchasePriceJournalLineEntity  purchOpenPurchasePriceJournalLineEntity;
+
+        #AVATradeAgreementPOLine
+
+        purchOpenPurchasePriceJournalLineEntity.initValue();
+        purchOpenPurchasePriceJournalLineEntity.defaultRow();
+
+        purchOpenPurchasePriceJournalLineEntity.TradeAgreementJournalNumber              = fileReader.getStringByIndex(fileReader.getColumnIdByName(#TRADEAGREEMENTJOURNALNUMBER));
+        purchOpenPurchasePriceJournalLineEntity.LineNumber                               = fileReader.getRealByIndex(fileReader.getColumnIdByName(#LINENUMBER));
+        purchOpenPurchasePriceJournalLineEntity.AttributeBasedPricingId                  = fileReader.getStringByName(#ATTRIBUTEBASEDPRICINGID);
+        purchOpenPurchasePriceJournalLineEntity.AVACommodityPricing                      = fileReader.getEnumByName(#AVACOMMODITYPRICING, enumNum(NoYes));
+        purchOpenPurchasePriceJournalLineEntity.FixedPriceCharges                        = fileReader.getRealByIndex(fileReader.getColumnIdByName(#FIXEDPRICECHARGES));
+        purchOpenPurchasePriceJournalLineEntity.FromQuantity                             = fileReader.getRealByIndex(fileReader.getColumnIdByName(#FROMQUANTITY));
+        purchOpenPurchasePriceJournalLineEntity.IsProcurementLeadTimeUsingWorkingDays    = fileReader.getEnumByName(#ISPROCUREMENTLEADTIMEUSINGWORKINGDAYS, enumNum(NoYes));
+        purchOpenPurchasePriceJournalLineEntity.ItemNumber                               = fileReader.getStringByName(#ITEMNUMBER);
+        purchOpenPurchasePriceJournalLineEntity.Price                                    = fileReader.getRealByIndex(fileReader.getColumnIdByName(#PRICE));
+        purchOpenPurchasePriceJournalLineEntity.PriceApplicableFromDate                  = fileReader.getDateByIndex(fileReader.getColumnIdByName(#PRICEAPPLICABLEFROMDATE));
+        purchOpenPurchasePriceJournalLineEntity.PriceApplicableToDate                    = fileReader.getDateByIndex(fileReader.getColumnIdByName(#PRICEAPPLICABLETODATE));
+        purchOpenPurchasePriceJournalLineEntity.PriceCurrencyCode                        = fileReader.getStringByName(#PRICECURRENCYCODE);
+        purchOpenPurchasePriceJournalLineEntity.PriceSiteId                              = fileReader.getStringByName(#PRICESITEID);
+        purchOpenPurchasePriceJournalLineEntity.PriceVendorGroupCode                     = fileReader.getStringByName(#PRICEVENDORGROUPCODE);
+        purchOpenPurchasePriceJournalLineEntity.PriceWarehouseId                         = fileReader.getStringByName(#PRICEWAREHOUSEID);
+        purchOpenPurchasePriceJournalLineEntity.ProcessingLog                            = fileReader.getStringByName(#PROCESSINGLOG);
+        purchOpenPurchasePriceJournalLineEntity.ProcurementLeadTimeDays                  = fileReader.getIntByIndex(fileReader.getColumnIdByName(#PROCUREMENTLEADTIMEDAYS));
+        purchOpenPurchasePriceJournalLineEntity.ProductColorId                           = fileReader.getStringByName(#PRODUCTCOLORID);
+        purchOpenPurchasePriceJournalLineEntity.ProductConfigurationId                   = fileReader.getStringByName(#PRODUCTCONFIGURATIONID);
+        purchOpenPurchasePriceJournalLineEntity.ProductSizeId                            = fileReader.getStringByName(#PRODUCTSIZEID);
+        purchOpenPurchasePriceJournalLineEntity.ProductStyleId                           = fileReader.getStringByName(#PRODUCTSTYLEID);
+        purchOpenPurchasePriceJournalLineEntity.ProductVersionId                         = fileReader.getStringByName(#PRODUCTVERSIONID);
+        purchOpenPurchasePriceJournalLineEntity.PurchasePriceQuantity                    = fileReader.getRealByIndex(fileReader.getColumnIdByName(#PURCHASEPRICEQUANTITY));
+        purchOpenPurchasePriceJournalLineEntity.QuantityUnitSymbol                       = fileReader.getStringByName(#QUANTITYUNITSYMBOL);
+        purchOpenPurchasePriceJournalLineEntity.ToQuantity                               = fileReader.getRealByIndex(fileReader.getColumnIdByName(#TOQUANTITY));
+        purchOpenPurchasePriceJournalLineEntity.VendorAccountNumber                      = fileReader.getStringByName(#VENDORACCOUNTNUMBER);
+        purchOpenPurchasePriceJournalLineEntity.WillDeliveryDateControlDisregardLeadTime = fileReader.getEnumByName(#WILLDELIVERYDATECONTROLDISREGARDLEADTIME, enumNum(NoYes));
+        purchOpenPurchasePriceJournalLineEntity.WillSearchContinue                       = fileReader.getEnumByName(#WILLSEARCHCONTINUE, enumNum(NoYes));
+
+        purchOpenPurchasePriceJournalLineEntity.defaultField(fieldnum(PurchOpenPurchasePriceJournalLineEntity, AccountCode));
+        purchOpenPurchasePriceJournalLineEntity.defaultField(fieldnum(PurchOpenPurchasePriceJournalLineEntity, AccountRelation));
+        purchOpenPurchasePriceJournalLineEntity.defaultField(fieldnum(PurchOpenPurchasePriceJournalLineEntity, JournalNum));
+        purchOpenPurchasePriceJournalLineEntity.defaultField(fieldnum(PurchOpenPurchasePriceJournalLineEntity, ItemCode));
+        purchOpenPurchasePriceJournalLineEntity.defaultField(fieldnum(PurchOpenPurchasePriceJournalLineEntity, ItemRelation));
+
+        if (purchOpenPurchasePriceJournalLineEntity.validateWrite())
+        {
+            purchOpenPurchasePriceJournalLineEntity.write();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process file 
+    /// </summary>
+    public void processFile()
+    {
+        AVAAzureSMBFileStorageHandler      azureFileStorageProcessor;
+        Filename                           fileName;
+        System.IO.MemoryStream             fileStream;
+        NoYesId                            noYesId;
+        PriceDiscJournalNum                priceDiscJournalNum;
+        PriceDiscAdmTable                  priceDiscAdmTable;
+        System.Uri                         uri;
+        AVACommodityServiceErrorHandler    errorHandler; 
+       
+        #OCCRetryCount
+        #AVATradeAgreementPOLine
+
+        azureFileStorageProcessor = this.getFileStorage();
+
+        if (azureFileStorageProcessor)
+        {
+
+            List list = azureFileStorageProcessor.getFileList();
+            ListEnumerator listEnumerator;
+
+            listEnumerator = list.getEnumerator();
+
+            while (listEnumerator.moveNext())
+            {
+                try
+                {
+                    ttsbegin;
+                    fileName = listEnumerator.current();
+
+                    fileStream = azureFileStorageProcessor.downloadStream(fileName);
+
+                    fileReader = new AVAFileReaderExcel();
+                    errorHandler  = new AVACommodityServiceErrorHandler(AVAProcessType::TradeAgreementLines);
+
+                    uri = azureFileStorageProcessor.parmFilePath();
+
+                    errorHandler.parmFilePath(uri.OriginalString);
+                    errorHandler.parmFileName(fileName);
+
+                    fileReader.openFile(fileStream);
+                    fileReader.readHeaderRow();
+            
+                    while (fileReader.readNextRow())
+                    {
+                       priceDiscJournalNum = fileReader.getStringByName(#TRADEAGREEMENTJOURNALNUMBER);
+
+                        if (priceDiscJournalNum)
+                        {
+
+                            priceDiscAdmTable = PriceDiscAdmTable::find(priceDiscJournalNum);
+
+                            if (!priceDiscAdmTable)
+                            {
+                                throw error(strFmt("@AVAExtensions:JournalNumDoesNotExists", priceDiscJournalNum));
+                            }
+                            else
+                            {
+                              this.importTradeAgreementLines();
+                            }
+                        }
+                    }
+           
+                    azureFileStorageProcessor.moveFile(fileName);
+                    ttscommit;
+                }
+                catch (Exception::CLRError)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    Error("@AVAExtensions:SOPackingSlipDataCancelled");
+                }
+                catch (Exception::PassClrObjectAcrossTiers)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    Error("@AVAExtensions:CLRError");
+                }
+                catch (Exception::UpdateConflict)
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    // try to resolve update conflict
+                    if (appl.ttsLevel() == 0)
+                    {
+                        if (xSession::currentRetryCount() >= #RetryNum)
+                        {
+                            throw Exception::UpdateConflictNotRecovered;
+                        }
+                        else
+                        {
+                            retry;
+                        }
+                    }
+                    else
+                    {
+                        throw Exception::UpdateConflict;
+                    }
+                }
+                catch
+                {
+                    errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                }
+
+                if (errorHandler.isError())
+                {
+                    azureFileStorageProcessor.moveErrorFile(fileName);
+                    errorHandler.write();
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

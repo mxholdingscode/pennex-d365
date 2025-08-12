@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAConfirmPurchaseOrderService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The <c>AVADeletePendingItemPriceService</c> is for deleting pending item prices 
+/// </summary>
+class AVAConfirmPurchaseOrderService extends SysOperationServiceBase
+{
+    public AVAFileReaderExcel   fileReader;
+
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>processOperation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    public void processOperation()
+    {
+        #OCCRetryCount
+
+        try
+        {
+            ttsbegin;
+            this.processFile();
+            ttscommit;
+        }
+        catch (Exception::CLRError)
+        {
+            Error("@AVAExtensions:ConfirmPurchaseOrderProcessIsCancelled");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch
+        {
+            ttsabort;
+            Error("@AVAExtensions:ExceptionCaught");
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    static AVAConfirmPurchaseOrderService construct()
+    {
+        return new AVAConfirmPurchaseOrderService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>confirmPurchaseOrders</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Confirm purchase orders
+    /// </summary>
+    public void confirmPurchaseOrders()
+    {
+        PurchLine       purchLine, purchLineUpd;
+        PurchTable      purchTable;
+        PurchFormLetter purchFormLetter;
+
+        while select forupdate purchLine group by PurchId,LineNumber
+            where purchLine.AVAIsConfirmed == NoYes::Yes
+        {
+            purchLineUpd.clear();
+
+            purchTable = purchLine.purchTable();
+
+            purchFormLetter = PurchFormLetter::construct(DocumentStatus::PurchaseOrder);
+            purchFormLetter.update(purchTable, strFmt("PO_%1", purchTable.PurchId));
+
+            select firstonly forupdate purchLineUpd
+                where purchLineUpd.PurchId  == purchLine.PurchId
+                && purchLineUpd.LineNumber  == purchLine.LineNumber;
+
+            if (purchLineUpd)
+            {
+                purchLineUpd.AVAIsConfirmed = NoYes::No;
+                purchLineUpd.doUpdate();
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process file 
+    /// </summary>
+    public void processFile()
+    {
+        this.confirmPurchaseOrders();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

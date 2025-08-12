@@ -1,0 +1,602 @@
+Private class __Persister__
+extends SysDataEntityPersister
+{
+    // Data source ID macros
+    #define.CustPackingSlipJour_ID(1)
+    #define.TMSCarrierService_ID(2)
+    
+    // Data source buffers
+    CustPackingSlipJour m_CustPackingSlipJour;
+    TMSCarrierService m_TMSCarrierService;
+    
+    protected void mapEntityToDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.validateFieldFailed = false;
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('CustPackingSlipJour'));
+        this.mapEntityToDataSource(_entityCtx, _entityCtx.getRuntimeContextByName('TMSCarrierService'));
+        this.mapEntityToDataSourcesExtensions(_entityCtx);
+        if(this.validateFieldFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private void foreignKeyPropagation_DS2(DataEntityRuntimeContext _entityCtx, TMSCarrierService _tMSCarrierService)
+    {
+        CustPackingSlipJour custPackingSlipJour_ = _entityCtx.getRuntimeContextByName('CustPackingSlipJour').getBuffer();
+        // do not set foreign key values if they are same to make sure validation is not fired unless value changed
+        if(_tMSCarrierService.DlvModeId != custPackingSlipJour_.DlvMode)
+        {
+            _tMSCarrierService.DlvModeId = custPackingSlipJour_.DlvMode;
+        }
+        
+        // foreign key value validation
+        boolean validationFailed = false;
+        DataEntityDatabaseOperation dataSourceDBOperation = _entityCtx.getRuntimeContextByName('TMSCarrierService').getDatabaseOperation();
+        TCCustPackingSlipJourEntity dataEntityRecord = _entityCtx.getEntityRecord();
+        
+        if(!this.validateDataSourceField(dataSourceDBOperation, 'TMSCarrierService.DlvModeId', _tMSCarrierService, fieldnum(TMSCarrierService, DlvModeId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, false/*callValidateField*/, 1))
+        {
+            validationFailed = true;
+        }
+        
+        if(validationFailed)
+        {
+            throw Exception::ViewDataSourceValidation;
+        }
+    }
+    private boolean isAnyFieldSet_DS2(TMSCarrierService _tMSCarrierService, DataEntityDataSourceRuntimeContext _dataSourceCtx, DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = false;
+        if(_tMSCarrierService.isFieldSet(fieldnum(TMSCarrierService,CarrierCode)))
+        {
+            return true;
+        }
+        if(_tMSCarrierService.isFieldSet(fieldnum(TMSCarrierService,CarrierServiceCode)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyFieldSet_Extensions(_entityCtx, _dataSourceCtx, _tMSCarrierService) ? true : false;
+        return rtrn;
+    }
+    protected boolean saveDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // save data sources in topological order.
+        {
+            // handle datasources which are part of extensions and need to be saved before [CustPackingSlipJour]
+            if(!this.preSaveDataSource(_entityCtx, 'CustPackingSlipJour'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('CustPackingSlipJour');
+            // propagates foreign key values from referenced data sources which are part of extensions.
+            this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+            // inserts/updates data source [CustPackingSlipJour].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+            // insert/update data sources that reference [CustPackingSlipJour].
+            {
+                // handle datasources which are part of extensions and need to be saved before [TMSCarrierService]
+                if(!this.preSaveDataSource(_entityCtx, 'TMSCarrierService'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('TMSCarrierService');
+                // propagates foreign key values from referenced data sources which are part of extensions.
+                this.foreignKeyPropagationExtensions(_entityCtx, _dataSourceCtx);
+                // propagates foreign key values from referenced data sources.
+                this.foreignKeyPropagation_DS2(_entityCtx, _dataSourceCtx.getBuffer());
+                // checks if there is any field that has been set for outer joined data source buffer.
+                if(!this.isAnyFieldSet_DS2(_dataSourceCtx.getBuffer(),_dataSourceCtx,_entityCtx))
+                {
+                    // insert/update operation is not applicable when there is no field that has been set.
+                    if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Insert || _dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                    {
+                        _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::None);
+                    }
+                }
+                else if(_dataSourceCtx.getDatabaseOperation() == DataEntityDatabaseOperation::Update)
+                {
+                    if(_dataSourceCtx.getBuffer().RecId == 0)
+                    {
+                        // change to insert operation for the new record.
+                        _dataSourceCtx.setDatabaseOperation(DataEntityDatabaseOperation::Insert);
+                    }
+                }
+                // inserts/updates data source [TMSCarrierService].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    protected boolean deleteDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        boolean rtrn = true;
+        DataEntityDataSourceRuntimeContext _dataSourceCtx = null;
+        // delete data sources in reverse topological order.
+        {
+            // deletes data sources that reference [CustPackingSlipJour].
+            {
+                // handle datasources which are part of extensions and need to be saved before [TMSCarrierService]
+                if(!this.preSaveDataSource(_entityCtx, 'TMSCarrierService'))
+                {
+                    return false;
+                }
+                _dataSourceCtx = _entityCtx.getRuntimeContextByName('TMSCarrierService');
+                // deletes data source [TMSCarrierService].
+                this.saveDataSource(_entityCtx, _dataSourceCtx);
+                this.postSaveDataSource();
+            }
+            // handle datasources which are part of extensions and need to be saved before [CustPackingSlipJour]
+            if(!this.preSaveDataSource(_entityCtx, 'CustPackingSlipJour'))
+            {
+                return false;
+            }
+            _dataSourceCtx = _entityCtx.getRuntimeContextByName('CustPackingSlipJour');
+            // deletes data source [CustPackingSlipJour].
+            if(!this.saveDataSource(_entityCtx, _dataSourceCtx))
+            {
+                // returns from here if the root data source fails to be saved.
+                return false;
+            }
+            this.postSaveDataSource();
+        }
+        // handle datasources which are part of extensions and need to be saved in last 
+        this.preSaveDataSource(_entityCtx, '');
+        return rtrn;
+    }
+    private void mapToDataSource_DS1(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPackingSlipJour _custPackingSlipJour, TCCustPackingSlipJourEntity _tCCustPackingSlipJourEntity)
+    {
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('LogisticsBasic')))
+        {
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, BillOfLadingId), _custPackingSlipJour, fieldnum(CustPackingSlipJour, BillOfLadingId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, BOLCarrierName), _custPackingSlipJour, fieldnum(CustPackingSlipJour, BOLCarrierName), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, CustomerRef), _custPackingSlipJour, fieldnum(CustPackingSlipJour, CustomerRef), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DeliveryDate), _custPackingSlipJour, fieldnum(CustPackingSlipJour, DeliveryDate), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DeliveryName), _custPackingSlipJour, fieldnum(CustPackingSlipJour, DeliveryName), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DlvMode), _custPackingSlipJour, fieldnum(CustPackingSlipJour, DlvMode), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DlvReason), _custPackingSlipJour, fieldnum(CustPackingSlipJour, DlvReason), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DlvTerm), _custPackingSlipJour, fieldnum(CustPackingSlipJour, DlvTerm), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ExportReason), _custPackingSlipJour, fieldnum(CustPackingSlipJour, ExportReason), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, FreightSlipNum), _custPackingSlipJour, fieldnum(CustPackingSlipJour, FreightSlipNum), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, FreightSlipType), _custPackingSlipJour, fieldnum(CustPackingSlipJour, FreightSlipType), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, LedgerVoucher), _custPackingSlipJour, fieldnum(CustPackingSlipJour, LedgerVoucher), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, PackingSlipId), _custPackingSlipJour, fieldnum(CustPackingSlipJour, PackingSlipId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, PdsCWQty), _custPackingSlipJour, fieldnum(CustPackingSlipJour, PdsCWQty), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, Qty), _custPackingSlipJour, fieldnum(CustPackingSlipJour, Qty), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, SalesId), _custPackingSlipJour, fieldnum(CustPackingSlipJour, SalesId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ShipCarrierAccount), _custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierAccount), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ShipCarrierEmail), _custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierEmail), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ShipCarrierId), _custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierId), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ShipCarrierPhone), _custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierPhone), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, Volume), _custPackingSlipJour, fieldnum(CustPackingSlipJour, Volume), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, Weight), _custPackingSlipJour, fieldnum(CustPackingSlipJour, Weight), 1);
+            
+            this.mapToDataSourceExtensions(_dataSourceCtx, _custPackingSlipJour, _tCCustPackingSlipJourEntity);
+            _custPackingSlipJour.trackFieldExternallySet(false);
+        }
+    }
+    private void mapToDataSource_DS2(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx, TMSCarrierService _tMSCarrierService, TCCustPackingSlipJourEntity _tCCustPackingSlipJourEntity)
+    {
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('LogisticsBasic')))
+        {
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, CarrierCode), _tMSCarrierService, fieldnum(TMSCarrierService, CarrierCode), 1);
+            this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, CarrierServiceCode), _tMSCarrierService, fieldnum(TMSCarrierService, CarrierServiceCode), 1);
+            
+            this.mapToDataSourceExtensions(_dataSourceCtx, _tMSCarrierService, _tCCustPackingSlipJourEntity);
+            _tMSCarrierService.trackFieldExternallySet(false);
+        }
+    }
+    protected void doMapEntityToDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #CustPackingSlipJour_ID:
+                this.mapToDataSource_DS1(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #TMSCarrierService_ID:
+                this.mapToDataSource_DS2(_entityCtx, _dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapEntityToDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    private void mapFromDataSource_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPackingSlipJour _custPackingSlipJour, TCCustPackingSlipJourEntity _tCCustPackingSlipJourEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, RecId), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, CPJRecId), true);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, BillOfLadingId), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, BillOfLadingId), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, BOLCarrierName), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, BOLCarrierName), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, CustomerRef), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, CustomerRef), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, DeliveryDate), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DeliveryDate), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, DeliveryName), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DeliveryName), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, DlvMode), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DlvMode), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, DlvReason), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DlvReason), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, DlvTerm), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DlvTerm), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, ExportReason), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ExportReason), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, FreightSlipNum), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, FreightSlipNum), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, FreightSlipType), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, FreightSlipType), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, LedgerVoucher), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, LedgerVoucher), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, PackingSlipId), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, PackingSlipId), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, PdsCWQty), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, PdsCWQty), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, Qty), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, Qty), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, SalesId), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, SalesId), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierAccount), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ShipCarrierAccount), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierEmail), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ShipCarrierEmail), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierId), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ShipCarrierId), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierPhone), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ShipCarrierPhone), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, Volume), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, Volume), false);
+        this.mapDataSourceFieldToEntityField(_custPackingSlipJour, fieldnum(CustPackingSlipJour, Weight), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, Weight), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _custPackingSlipJour, _tCCustPackingSlipJourEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCCustPackingSlipJourEntity.fromViewDataSource(_dataSourceCtx.id(), _custPackingSlipJour);
+    }
+    private void mapFromDataSource_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TMSCarrierService _tMSCarrierService, TCCustPackingSlipJourEntity _tCCustPackingSlipJourEntity)
+    {
+        this.mapDataSourceFieldToEntityField(_tMSCarrierService, fieldnum(TMSCarrierService, CarrierCode), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, CarrierCode), false);
+        this.mapDataSourceFieldToEntityField(_tMSCarrierService, fieldnum(TMSCarrierService, CarrierServiceCode), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, CarrierServiceCode), false);
+        this.mapFromDataSourceExtensions(_dataSourceCtx, _tMSCarrierService, _tCCustPackingSlipJourEntity);
+        // map system fields (e.g. recid and recversion) from data source buffer to view record.
+        _tCCustPackingSlipJourEntity.fromViewDataSource(_dataSourceCtx.id(), _tMSCarrierService);
+    }
+    protected void doMapDataSourceToEntity(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #CustPackingSlipJour_ID:
+                this.mapFromDataSource_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            case #TMSCarrierService_ID:
+                this.mapFromDataSource_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _entityCtx.getEntityRecord());
+                break;
+            default :
+                this.doMapDataSourceToEntityExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+    }
+    protected Common doFindDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        Common rtrn = null;
+        switch(_dataSourceCtx.id())
+        {
+            case #CustPackingSlipJour_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS1(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            case #TMSCarrierService_ID:
+                rtrn = this.LookForUniqueKeyMatch_DS2(_entityCtx.getEntityRecord(), _dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.doFindDataSourceExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS1(TCCustPackingSlipJourEntity _tCCustPackingSlipJourEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, CPJRecId)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, BillOfLadingId)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, BOLCarrierName)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, CustomerRef)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, DeliveryDate)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, DeliveryName)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, DlvMode)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, DlvReason)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, DlvTerm)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, ExportReason)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, FreightSlipNum)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, FreightSlipType)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, LedgerVoucher)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, PackingSlipId)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, PdsCWQty)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, Qty)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, SalesId)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, ShipCarrierAccount)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, ShipCarrierEmail)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, ShipCarrierId)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, ShipCarrierPhone)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, Volume)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, Weight)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCCustPackingSlipJourEntity, 'CustPackingSlipJour', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet_DS2(TCCustPackingSlipJourEntity _tCCustPackingSlipJourEntity, str disabledConfigKey = null)
+    {
+        boolean rtrn = false;
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, CarrierCode)))
+        {
+            return true;
+        }
+        if(_tCCustPackingSlipJourEntity.isFieldSet(fieldnum(TCCustPackingSlipJourEntity, CarrierServiceCode)))
+        {
+            return true;
+        }
+        rtrn = this.isAnyMappedDataSourceExtensionFieldSet(_tCCustPackingSlipJourEntity, 'TMSCarrierService', disabledConfigKey);
+        return rtrn;
+    }
+    protected boolean isAnyMappedDataSourceFieldSet(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = false;
+        switch(_dataSourceCtx.id())
+        {
+            case #CustPackingSlipJour_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS1(_entityCtx.getEntityRecord());
+                break;
+            case #TMSCarrierService_ID:
+                rtrn = this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord());
+                break;
+            default :
+                rtrn = this.isAnyMappedDataSourceFieldSet_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS1(DataEntityRuntimeContext _entityCtx, TCCustPackingSlipJourEntity _tCCustPackingSlipJourEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPackingSlipJour _custPackingSlipJour)
+    {
+        boolean rtrn = true;
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('LogisticsBasic')))
+        {
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, BillOfLadingId), 'TCCustPackingSlipJourEntity.BillOfLadingId', _custPackingSlipJour, fieldnum(CustPackingSlipJour, BillOfLadingId), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, BOLCarrierName), 'TCCustPackingSlipJourEntity.BOLCarrierName', _custPackingSlipJour, fieldnum(CustPackingSlipJour, BOLCarrierName), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, CustomerRef), 'TCCustPackingSlipJourEntity.CustomerRef', _custPackingSlipJour, fieldnum(CustPackingSlipJour, CustomerRef), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DeliveryDate), 'TCCustPackingSlipJourEntity.DeliveryDate', _custPackingSlipJour, fieldnum(CustPackingSlipJour, DeliveryDate), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DeliveryName), 'TCCustPackingSlipJourEntity.DeliveryName', _custPackingSlipJour, fieldnum(CustPackingSlipJour, DeliveryName), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DlvMode), 'TCCustPackingSlipJourEntity.DlvMode', _custPackingSlipJour, fieldnum(CustPackingSlipJour, DlvMode), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DlvReason), 'TCCustPackingSlipJourEntity.DlvReason', _custPackingSlipJour, fieldnum(CustPackingSlipJour, DlvReason), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, DlvTerm), 'TCCustPackingSlipJourEntity.DlvTerm', _custPackingSlipJour, fieldnum(CustPackingSlipJour, DlvTerm), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ExportReason), 'TCCustPackingSlipJourEntity.ExportReason', _custPackingSlipJour, fieldnum(CustPackingSlipJour, ExportReason), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, FreightSlipNum), 'TCCustPackingSlipJourEntity.FreightSlipNum', _custPackingSlipJour, fieldnum(CustPackingSlipJour, FreightSlipNum), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, FreightSlipType), 'TCCustPackingSlipJourEntity.FreightSlipType', _custPackingSlipJour, fieldnum(CustPackingSlipJour, FreightSlipType), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, LedgerVoucher), 'TCCustPackingSlipJourEntity.LedgerVoucher', _custPackingSlipJour, fieldnum(CustPackingSlipJour, LedgerVoucher), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, PackingSlipId), 'TCCustPackingSlipJourEntity.PackingSlipId', _custPackingSlipJour, fieldnum(CustPackingSlipJour, PackingSlipId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, PdsCWQty), 'TCCustPackingSlipJourEntity.PdsCWQty', _custPackingSlipJour, fieldnum(CustPackingSlipJour, PdsCWQty), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, Qty), 'TCCustPackingSlipJourEntity.Qty', _custPackingSlipJour, fieldnum(CustPackingSlipJour, Qty), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, SalesId), 'TCCustPackingSlipJourEntity.SalesId', _custPackingSlipJour, fieldnum(CustPackingSlipJour, SalesId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ShipCarrierAccount), 'TCCustPackingSlipJourEntity.ShipCarrierAccount', _custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierAccount), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ShipCarrierEmail), 'TCCustPackingSlipJourEntity.ShipCarrierEmail', _custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierEmail), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ShipCarrierId), 'TCCustPackingSlipJourEntity.ShipCarrierId', _custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierId), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, ShipCarrierPhone), 'TCCustPackingSlipJourEntity.ShipCarrierPhone', _custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierPhone), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, Volume), 'TCCustPackingSlipJourEntity.Volume', _custPackingSlipJour, fieldnum(CustPackingSlipJour, Volume), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, Weight), 'TCCustPackingSlipJourEntity.Weight', _custPackingSlipJour, fieldnum(CustPackingSlipJour, Weight), false/*disallowEditOnCreate*/, false/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateDataSourceExtensions(_entityCtx, _tCCustPackingSlipJourEntity, _dataSourceCtx, _custPackingSlipJour) ? rtrn : false;
+        }
+        return rtrn;
+    }
+    private boolean validateDataSource_DS2(DataEntityRuntimeContext _entityCtx, TCCustPackingSlipJourEntity _tCCustPackingSlipJourEntity, DataEntityDataSourceRuntimeContext _dataSourceCtx, TMSCarrierService _tMSCarrierService)
+    {
+        boolean rtrn = true;
+        if(isConfigurationKeyEnabled(configurationKeyName2Id('LogisticsBasic')))
+        {
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, CarrierCode), 'TCCustPackingSlipJourEntity.CarrierCode', _tMSCarrierService, fieldnum(TMSCarrierService, CarrierCode), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateMappedDataSourceField(_entityCtx, _dataSourceCtx, '', '', conNull(), _tCCustPackingSlipJourEntity, fieldnum(TCCustPackingSlipJourEntity, CarrierServiceCode), 'TCCustPackingSlipJourEntity.CarrierServiceCode', _tMSCarrierService, fieldnum(TMSCarrierService, CarrierServiceCode), false/*disallowEditOnCreate*/, true/*disallowEdit*/, true/*callValidateField*/, 1) ? rtrn : false;
+            rtrn = this.validateDataSourceExtensions(_entityCtx, _tCCustPackingSlipJourEntity, _dataSourceCtx, _tMSCarrierService) ? rtrn : false;
+        }
+        return rtrn;
+    }
+    protected boolean validateDataSource(DataEntityRuntimeContext _entityCtx, DataEntityDataSourceRuntimeContext _dataSourceCtx)
+    {
+        boolean rtrn = true;
+        switch(_dataSourceCtx.id())
+        {
+            case #CustPackingSlipJour_ID:
+                rtrn = this.validateDataSource_DS1(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            case #TMSCarrierService_ID:
+                rtrn = this.validateDataSource_DS2(_entityCtx,_entityCtx.getEntityRecord(),_dataSourceCtx,_dataSourceCtx.getBuffer());
+                break;
+            default :
+                rtrn = this.validateDataSourceExtensions_DSExtensions(_entityCtx, _dataSourceCtx);
+                break;
+        }
+        return rtrn;
+    }
+    private void mapToMatchingRecord_DS1(DataEntityDataSourceRuntimeContext _dataSourceCtx, CustPackingSlipJour _custPackingSlipJour, CustPackingSlipJour _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, BillOfLadingId), _matchingRecord, fieldnum(CustPackingSlipJour, BillOfLadingId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, BOLCarrierName), _matchingRecord, fieldnum(CustPackingSlipJour, BOLCarrierName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, CustomerRef), _matchingRecord, fieldnum(CustPackingSlipJour, CustomerRef), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, DeliveryDate), _matchingRecord, fieldnum(CustPackingSlipJour, DeliveryDate), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, DeliveryName), _matchingRecord, fieldnum(CustPackingSlipJour, DeliveryName), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, DlvMode), _matchingRecord, fieldnum(CustPackingSlipJour, DlvMode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, DlvReason), _matchingRecord, fieldnum(CustPackingSlipJour, DlvReason), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, DlvTerm), _matchingRecord, fieldnum(CustPackingSlipJour, DlvTerm), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, ExportReason), _matchingRecord, fieldnum(CustPackingSlipJour, ExportReason), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, FreightSlipNum), _matchingRecord, fieldnum(CustPackingSlipJour, FreightSlipNum), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, FreightSlipType), _matchingRecord, fieldnum(CustPackingSlipJour, FreightSlipType), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, LedgerVoucher), _matchingRecord, fieldnum(CustPackingSlipJour, LedgerVoucher), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, PackingSlipId), _matchingRecord, fieldnum(CustPackingSlipJour, PackingSlipId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, PdsCWQty), _matchingRecord, fieldnum(CustPackingSlipJour, PdsCWQty), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, Qty), _matchingRecord, fieldnum(CustPackingSlipJour, Qty), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, SalesId), _matchingRecord, fieldnum(CustPackingSlipJour, SalesId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierAccount), _matchingRecord, fieldnum(CustPackingSlipJour, ShipCarrierAccount), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierEmail), _matchingRecord, fieldnum(CustPackingSlipJour, ShipCarrierEmail), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierId), _matchingRecord, fieldnum(CustPackingSlipJour, ShipCarrierId), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, ShipCarrierPhone), _matchingRecord, fieldnum(CustPackingSlipJour, ShipCarrierPhone), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, Volume), _matchingRecord, fieldnum(CustPackingSlipJour, Volume), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _custPackingSlipJour, fieldnum(CustPackingSlipJour, Weight), _matchingRecord, fieldnum(CustPackingSlipJour, Weight), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCCustPackingSlipJourEntity), _custPackingSlipJour, _matchingRecord);
+    }
+    private void mapToMatchingRecord_DS2(DataEntityDataSourceRuntimeContext _dataSourceCtx, TMSCarrierService _tMSCarrierService, TMSCarrierService _matchingRecord)
+    {
+        // map data changes in bound fields.
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tMSCarrierService, fieldnum(TMSCarrierService, CarrierCode), _matchingRecord, fieldnum(TMSCarrierService, CarrierCode), 1);
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tMSCarrierService, fieldnum(TMSCarrierService, CarrierServiceCode), _matchingRecord, fieldnum(TMSCarrierService, CarrierServiceCode), 1);
+        this.mapToMatchingRecordExtensions(_dataSourceCtx, tablestr(TCCustPackingSlipJourEntity), _tMSCarrierService, _matchingRecord);
+        // map data changes in unbound FK fields
+        this.mapEntityFieldToDataSourceField(_dataSourceCtx.getDatabaseOperation(), _tMSCarrierService, fieldnum(TMSCarrierService, DlvModeId), _matchingRecord, fieldnum(TMSCarrierService, DlvModeId), 1);
+    }
+    protected void mapDataSourceToMatchingRecord(DataEntityDataSourceRuntimeContext _dataSourceCtx, Common _matchingRecord)
+    {
+        switch(_dataSourceCtx.id())
+        {
+            case #CustPackingSlipJour_ID:
+                this.mapToMatchingRecord_DS1(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            case #TMSCarrierService_ID:
+                this.mapToMatchingRecord_DS2(_dataSourceCtx, _dataSourceCtx.getBuffer(), _matchingRecord);
+                break;
+            default :
+                this.mapDataSourceToMatchingRecordExtensions(_dataSourceCtx, _matchingRecord);
+                break;
+        }
+    }
+    protected void validateConfigurationKeys(DataEntityRuntimeContext _entityCtx)
+    {
+        // Ensure that the entity configuration key is enabled
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('LedgerBasic')))
+        {
+            // Entity configuration key is disabled
+            throw error(strfmt("@ApplicationPlatform:DataEntityConfigKeyDisabled",'LedgerBasic'));
+        }
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('LogisticsBasic')))
+        {
+            // Root data source configuration key is disabled
+            throw error(strfmt("@ApplicationPlatform:DataEntityDataSourceConfigKeyDisabled",'CustPackingSlipJour','LogisticsBasic'));
+        }
+        if(!isConfigurationKeyEnabled(configurationKeyName2Id('LogisticsBasic')))
+        {
+            if(this.isAnyMappedDataSourceFieldSet_DS2(_entityCtx.getEntityRecord(), 'LogisticsBasic'))
+            {
+                // Outer joined data source configuration key is disabled and fields mapped to this data source are set
+                throw error(strfmt("@ApplicationPlatform:DataEntityDataSourceConfigKeyDisabled",'TMSCarrierService','LogisticsBasic'));
+            }
+        }
+    }
+    protected void initializeDataSources(DataEntityRuntimeContext _entityCtx)
+    {
+        this.initializeDataSource(_entityCtx, 'CustPackingSlipJour', m_CustPackingSlipJour, this.getDataSourceId('CustPackingSlipJour'), this.getDataSourceRuntimeId('CustPackingSlipJour'), false/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSource(_entityCtx, 'TMSCarrierService', m_TMSCarrierService, this.getDataSourceId('TMSCarrierService'), this.getDataSourceRuntimeId('TMSCarrierService'), true/* optional */, false/* readonly */, false/* oneToMany */, false/* dateEffective */, false/* applyDateFilter */);
+        this.initializeDataSourcesExtensions(_entityCtx);
+    }
+    private CustPackingSlipJour LookForUniqueKeyMatch_DS1(TCCustPackingSlipJourEntity _tCCustPackingSlipJourEntity, CustPackingSlipJour _custPackingSlipJour)
+    {
+        CustPackingSlipJour custPackingSlipJour_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                custPackingSlipJour_
+        where
+            custPackingSlipJour_.SourceDocumentHeader == _custPackingSlipJour.SourceDocumentHeader
+        ;
+        
+        if (custPackingSlipJour_)
+        {
+            return custPackingSlipJour_;
+        }
+        
+        return custPackingSlipJour_;
+    }
+    private TMSCarrierService LookForUniqueKeyMatch_DS2(TCCustPackingSlipJourEntity _tCCustPackingSlipJourEntity, TMSCarrierService _tMSCarrierService)
+    {
+        TMSCarrierService tMSCarrierService_ = null;
+        
+        select
+            forUpdate
+            firstOnly
+                tMSCarrierService_
+        where
+            tMSCarrierService_.CarrierCode == _tMSCarrierService.CarrierCode && tMSCarrierService_.CarrierServiceCode == _tMSCarrierService.CarrierServiceCode
+        ;
+        
+        if (tMSCarrierService_)
+        {
+            return tMSCarrierService_;
+        }
+        
+        select
+            forUpdate
+            firstOnly
+                tMSCarrierService_
+        where
+            tMSCarrierService_.DlvModeId == _tMSCarrierService.DlvModeId
+        ;
+        
+        if (tMSCarrierService_)
+        {
+            return tMSCarrierService_;
+        }
+        
+        return tMSCarrierService_;
+    }
+
+}
+

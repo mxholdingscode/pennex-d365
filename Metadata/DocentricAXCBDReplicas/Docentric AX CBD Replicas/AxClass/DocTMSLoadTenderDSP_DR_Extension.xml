@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocTMSLoadTenderDSP_DR_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of <c>DocTMSLoadTenderDSP</c> class.
+/// </summary>
+[ExtensionOf(classStr(DocTMSLoadTenderDSP))]
+final class DocTMSLoadTenderDSP_DR_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Replaces all standard placeholders if any is presented.
+    /// </summary>
+    /// <param name = "_reportRunContext">Report run context</param>
+    /// <param name = "_replaceStandardPlaceholders">Should be standard placeholders replaced</param>
+    /// <returns>DocPlaceholderManager instance to enable replacing 
+    /// of custom placeholders if the method is overridden</returns>
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders)
+    {
+        if (_reportRunContext.isCbdDataSourceGenMode())
+        {
+            MapEnumerator enumerator = this.getSrsReportDataContract().parmQueryContracts().getEnumerator();
+
+            while (enumerator.moveNext())
+            {
+                Query query = enumerator.currentValue();
+                QueryRun queryRun = new QueryRun(query);
+
+                while (queryRun.next())
+                {
+                    WHSLoadLine whsLoadLineRecord = queryRun.get(tableNum(WHSLoadLine));
+
+                    if (whsLoadLineRecord != null)
+                    {
+                        if (placeholderLoadId != whsLoadLineRecord.LoadId)
+                        {
+                            // Check if there are more than one load.
+                            isMultipleLoadIds = placeholderLoadId == '' ? false : true;
+                            placeholderLoadId = whsLoadLineRecord.LoadId;
+                        }
+
+                        if (placeholderOrderNumber != whsLoadLineRecord.OrderNum)
+                        {
+                            // Check if there are more than one order.
+                            isMultipleOrders = placeholderOrderNumber == '' ? false : true;
+                            placeholderOrderNumber = whsLoadLineRecord.OrderNum;
+                        }
+                    }
+
+                    custTable = queryRun.get(tableNum(CustTable));
+                    SalesTable salesTableRecord = queryRun.get(tableNum(SalesTable));
+                    ContactPerson contactPerson = salesTableRecord.contactPerson();
+
+                    if (placeholderCustAccount != salesTableRecord.CustAccount)
+                    {
+                        // Check if there is more than one customer
+                        isMultipleCustomers = placeholderCustAccount == '' ? false : true;
+                
+                        placeholderCustAccount = salesTableRecord.CustAccount;
+                        placeholderContactName = contactPerson.personName();
+                        placeholderContactEmail = contactPerson.email();
+                    }
+
+                    // If we have multiple of everything then there is no need to read any more records.
+                    if (isMultipleLoadIds && isMultipleOrders && isMultipleCustomers)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+
+        DocPlaceholderManager placeholderManager = next overrideReportRunSettings(_reportRunContext, _replaceStandardPlaceholders);
+
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVASalesInvoiceDP_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// This class is the extension of SalesInvoiceDP
+/// </summary>
+[ExtensionOf(classStr(SalesInvoiceDP))]
+internal final class AVASalesInvoiceDP_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>populateSalesInvoiceTmp</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Populates the invoice detail information into the <c>SalesInvoiceTmp</c> table buffer.
+    /// </summary>
+    /// <param name="_custInvoiceJour">
+    /// The <c>CustInvoiceJour</c> record that has the invoice header information.
+    /// </param>
+    /// <param name="_custInvoiceTrans">
+    /// The <c>CustInvoiceTrans</c> record that has the invoice details information.
+    /// </param>
+    /// <param name="_taxSpec">
+    /// The <c>TaxSpec</c> class instance that has the taxes information.
+    /// </param>
+    /// <param name="_custPaymSchedLine">
+    /// The <c>CustPaymSchedLine</c> record that has the payment schedules information.
+    /// </param>
+    /// <param name="_prepaymentCustTrans">
+    /// The <c>CustTrans</c> record that has the prepayment information.
+    /// </param>
+    /// <param name="_prepaymentTaxTrans">
+    /// The <c>TaxTrans</c> record that has the prepayment taxes information.
+    /// </param>
+    protected void populateSalesInvoiceTmp(CustInvoiceJour _custInvoiceJour,
+        CustInvoiceTrans _custInvoiceTrans,
+        TaxSpec _taxSpec,
+        CustPaymSchedLine _custPaymSchedLine,
+        CustTrans _prepaymentCustTrans,
+        TaxTrans _prepaymentTaxTrans)
+    {
+        SalesLine salesLineLoc = _custInvoiceTrans.salesLine();
+
+        next populateSalesInvoiceTmp(_custInvoiceJour, _custInvoiceTrans, _taxSpec, _custPaymSchedLine, _prepaymentCustTrans, _prepaymentTaxTrans);
+
+        salesInvoiceTmp.AVAExternalDesc     = salesLineLoc.AVADescription;
+        salesInvoiceTmp.AVAExternalItemId   = salesLineLoc.AVAExternalItemId;
+        salesInvoiceTmp.AVAExternalItemTxt  = salesLineLoc.AVAExternalItemTxt;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>avaGetPackingSlip</Name>
+				<Source><![CDATA[
+    public str avaGetPackingSlip(CustInvoiceJour _custInvoiceJour)
+    {
+        CustPackingSlipTrans custPackingSlipTrans;
+        InventTrans          inventTrans;
+        InventTransOrigin    inventTransOrigin;
+        CustInvoiceTrans     custInvoiceTrans;
+        str                  packingSlipInDetails;
+
+        while select InventTransId from custInvoiceTrans
+            where custInvoiceTrans.InvoiceId == _custInvoiceJour.InvoiceId
+        {
+            while select PackingSlipId from custPackingSlipTrans
+                    where custPackingSlipTrans.InventTransId == custInvoiceTrans.InventTransId
+                    exists join inventTransOrigin
+                        where inventTransOrigin.InventTransId == custPackingSlipTrans.InventTransId
+                    exists join inventTrans
+                        where inventTrans.InventTransOrigin == inventTransOrigin.RecId &&
+                            inventTrans.PackingSlipId == custPackingSlipTrans.PackingSlipId &&
+                            inventTrans.InvoiceId == _custInvoiceJour.InvoiceId
+            {
+                packingSlipInDetails += custPackingSlipTrans.PackingSlipId + ','; //'\n';
+            }
+        }
+
+        packingSlipInDetails =  subStr(packingSlipInDetails,1,strLen(packingSlipInDetails)-1);
+
+        return packingSlipInDetails;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>populateSalesInvoiceHeaderFooterTmp</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Populates the invoice header information into the <c>SalesInvoiceHeaderFooterTmp</c> table buffer.
+    /// </summary>
+    /// <param name="_custInvoiceJour">
+    /// The <c>CustInvoiceJour</c> record that has the invoice header information.
+    /// </param>
+    /// <param name="_companyInfo">
+    /// The <c>CompanyInfo</c> record that has the company information.
+    /// </param>
+    /// <remarks>
+    /// This method will insert the invoice header information into the <c>SalesInvoiceHeaderFooterTmp</c>
+    /// table which is only used for Eastern European countries and other countries that need customization
+    /// from the SYS layer functionality.
+    /// </remarks>
+    protected void populateSalesInvoiceHeaderFooterTmp(CustInvoiceJour _custInvoiceJour, CompanyInfo _companyInfo)
+    {
+        LogisticsElectronicAddress      logisticsElectronicAddress;
+        DirPartyTable                   partyTable;
+        DirPartyLocation                partyLocation;
+        RefRecId                        partyId;
+        SalesTable                      salesTable = SalesTable::find(_custInvoiceJour.SalesId);
+        Description1000                 salesMan;
+        SysDocuBrands                   sysDocuBrands;
+        LogisticsPostalAddress          businessAddress;
+        LogisticsPostalAddress          companyAddress;
+        DirPartyPostalAddressView       postalAddressView;
+
+        CompanyInfo                     companyInfo = CompanyInfo::find();
+
+        next populateSalesInvoiceHeaderFooterTmp(_custInvoiceJour,_companyInfo);
+
+        partyId = _custInvoiceJour.custTable_OrderAccount().Party;
+
+        select firstonly RecId from partyTable
+            join Location from partyLocation
+             where partyLocation.Party == partyId
+            join Description from  logisticsElectronicAddress
+                where logisticsElectronicAddress.Location   == partyLocation.Location
+                   && logisticsElectronicAddress.IsPrimary  == NoYes::Yes;
+
+        if (logisticsElectronicAddress)
+        {
+            salesInvoiceHeaderFooterTmp.AVADescription  = logisticsElectronicAddress.Description;
+        }
+
+        if (salesTable.WorkerSalesResponsible)
+        {
+            salesMan =  HcmWorker::find(salesTable.WorkerSalesResponsible).name();
+        }
+
+       /* if (salesTable.WorkerSalesTaker)
+        {
+            salesMan = salesMan +" "+ HcmWorker::find(salesTable.WorkerSalesTaker).name();
+        } */
+
+        businessAddress = DirParty::findPostalAddressByRole(partyId, LogisticsLocationRoleType::Business);
+        companyAddress  = DirParty::findPostalAddressByRole(companyInfo.RecId, LogisticsLocationRoleType::RemitTo);
+
+        select firstonly postalAddressView
+            where postalAddressView.PostalAddress == companyAddress.RecId;
+
+        salesInvoiceHeaderFooterTmp.AVADeliveryAddress       = _custInvoiceJour.deliveryAddress();
+        salesInvoiceHeaderFooterTmp.AVADeliveryName  = _custInvoiceJour.DeliveryName;
+        salesInvoiceHeaderFooterTmp.AVABusinessAddress  = businessAddress.Address;
+        salesInvoiceHeaderFooterTmp.AVAInvoiceName      =  businessAddress.displayLocationDescription();
+        salesInvoiceHeaderFooterTmp.AVACompanyRemitTo   = companyAddress.Address;
+        salesInvoiceHeaderFooterTmp.AVACompanyName      = postalAddressView.LocationName;
+
+        salesInvoiceHeaderFooterTmp.AVADlvTerm              = _custInvoiceJour.DlvTerm;
+        salesInvoiceHeaderFooterTmp.AVAShipDate             = _custInvoiceJour.InvoiceDate;
+        salesInvoiceHeaderFooterTmp.AVAShipVia              = salesMan;
+
+        sysDocuBrands = SysDocuBrands::find(curExt());
+        salesInvoiceHeaderFooterTmp.CompanyName = sysDocuBrands.Description;
+
+        salesInvoiceHeaderFooterTmp.AVAPackingSlipId = this.avaGetPackingSlip(_custInvoiceJour);
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>updateHeaderTable</Name>
+				<Source><![CDATA[
+    public void updateHeaderTable(SalesInvoiceHeaderFooterTmp _salesInvoiceHeaderFooterTmp, CustInvoiceJour _custInvoiceJour)
+    {
+        LogisticsElectronicAddress      logisticsElectronicAddress;
+        DirPartyTable                   partyTable;
+        DirPartyLocation                partyLocation;
+        RefRecId                        partyId;
+        CustInvoiceJour                 custInvoiceJourLoc = _custInvoiceJour;
+        SalesTable                      salesTable = SalesTable::find(custInvoiceJourLoc.SalesId);
+        Description1000                 salesMan;
+        SysDocuBrands                   sysDocuBrands;
+        LogisticsPostalAddress          businessAddress;
+        LogisticsPostalAddress          companyAddress;
+        DirPartyPostalAddressView       postalAddressView;
+
+        CompanyInfo                     companyInfo = CompanyInfo::find();
+
+        partyId = custInvoiceJourLoc.custTable_OrderAccount().Party;
+
+        select firstonly RecId from partyTable
+            join Location from partyLocation 
+             where partyLocation.Party == partyId
+            join Description from  logisticsElectronicAddress
+                where logisticsElectronicAddress.Location   == partyLocation.Location
+                   && logisticsElectronicAddress.IsPrimary  == NoYes::Yes;
+
+        if (logisticsElectronicAddress)
+        {
+            _salesInvoiceHeaderFooterTmp.AVADescription  = logisticsElectronicAddress.Description;
+        }
+
+        if (salesTable.WorkerSalesResponsible)
+        {
+            salesMan =  HcmWorker::find(salesTable.WorkerSalesResponsible).name();
+        }
+
+        /*if (salesTable.WorkerSalesTaker)
+        {
+            salesMan = salesMan +" "+ HcmWorker::find(salesTable.WorkerSalesTaker).name();
+        }*/
+
+        businessAddress = DirParty::findPostalAddressByRole(partyId, LogisticsLocationRoleType::Business);
+        companyAddress  = DirParty::findPostalAddressByRole(companyInfo.RecId, LogisticsLocationRoleType::RemitTo);
+
+        select firstonly postalAddressView
+            where postalAddressView.PostalAddress == companyAddress.RecId;
+
+        _salesInvoiceHeaderFooterTmp.AVADeliveryAddress  = custInvoiceJourLoc.deliveryAddress();
+        _salesInvoiceHeaderFooterTmp.AVADeliveryName     = custInvoiceJourLoc.DeliveryName;
+        _salesInvoiceHeaderFooterTmp.AVABusinessAddress  = businessAddress.Address;
+        _salesInvoiceHeaderFooterTmp.AVAInvoiceName      = businessAddress.displayLocationDescription();
+        _salesInvoiceHeaderFooterTmp.AVACompanyRemitTo   = companyAddress.Address;
+        _salesInvoiceHeaderFooterTmp.AVACompanyName      = postalAddressView.LocationName;
+        _salesInvoiceHeaderFooterTmp.AVADlvTerm               = custInvoiceJourLoc.DlvTerm;
+        _salesInvoiceHeaderFooterTmp.AVAShipDate              = custInvoiceJourLoc.InvoiceDate;
+        _salesInvoiceHeaderFooterTmp.AVAShipVia               = salesMan;
+
+        sysDocuBrands = SysDocuBrands::find(curExt());
+        _salesInvoiceHeaderFooterTmp.CompanyName = sysDocuBrands.Description;
+
+        _salesInvoiceHeaderFooterTmp.AVAPackingSlipId = this.avaGetPackingSlip(custInvoiceJourLoc);
+
+        _salesInvoiceHeaderFooterTmp.update();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processReport</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Processes the report business logic.
+    /// </summary>
+    /// <remarks>
+    /// This method provides the ability to write the report business logic and will be called by the SSRS
+    /// at runtime. The method will compute data and populate the data tables that will be returned to the
+    /// SSRS. Note that this is a framework class. Customizing this class can cause problems with future
+    /// upgrades to the software.
+    /// </remarks>
+    public void processReport()
+    {
+        RecId jourRecId = this.parmDataContract().parmRecordId();
+        CreatedTransactionId createdTransactionId = this.parmDataContract().parmCreatedTransactionId();
+        LanguageId languageId = this.parmDataContract().parmLanguageId();
+
+        SalesInvoiceHeaderFooterTmp localSalesInvoiceHeaderFooterTmp = SalesInvoiceHeaderFooterTmp::findJourRecId(jourRecId, createdTransactionId, languageId);
+        CustInvoiceJour             custInvoiceJourLoc = CustInvoiceJour::findRecId(localSalesInvoiceHeaderFooterTmp.JournalRecId);
+
+        if (localSalesInvoiceHeaderFooterTmp && custInvoiceJourLoc)
+        {
+            localSalesInvoiceHeaderFooterTmp.selectForUpdate(true);
+
+            this.updateHeaderTable(localSalesInvoiceHeaderFooterTmp, custInvoiceJourLoc);
+        }
+
+        next processReport();
+
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

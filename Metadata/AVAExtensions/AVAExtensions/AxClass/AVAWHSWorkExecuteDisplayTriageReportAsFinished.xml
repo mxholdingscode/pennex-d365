@@ -1,0 +1,1483 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVAWHSWorkExecuteDisplayTriageReportAsFinished</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Handles the logic behind the RF flow used to report that the work is finished.
+/// </summary>
+[WHSWorkExecuteMode(WHSWorkExecuteMode::AVATriageAsReportFinished)]
+public class AVAWHSWorkExecuteDisplayTriageReportAsFinished extends WHSWorkExecuteDisplay
+{
+    #define.SelectedValueProblemType("ProblemType")
+    #define.ProblemType("NonconformanceProblemType")
+    boolean isProblemType;
+    str inventTestProblemTypeId;
+    WMSLocationIdOutput     scrapOutputLocation;
+    InventBatchId getBatchId;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getTriageAccount</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get Triage account 
+    /// </summary>
+    /// <param name = "_prodId">_prodId</param>
+    /// <returns></returns>
+    public WMSLocationIdOutput getTriageAccount(ProdId _prodId)
+    {
+        ProdRoute                   prodRoute;
+        WrkCtrTable                 wrkCtrTable;
+        WrkCtrResourceGroup         resourceGroup;
+        WrkCtrResourceGroupResource resourceGroupResource;
+        InventDim                   inventDim;
+        
+        select firstonly prodRoute
+                                index NumOprNumIdx
+                                    where prodRoute.ProdId       == _prodId
+                                        && prodRoute.OprPriority == RouteOprPriority::Primary
+                                        && prodRoute.OprNumNext == 0;
+
+        if (prodRoute)
+        {
+            wrkCtrTable = prodRoute.getResource();
+
+            if (wrkCtrTable && wrkCtrTable.WrkCtrType == WrkCtrType::Group)
+            {
+                select firstonly  resourceGroup
+                    where resourceGroup.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                if (resourceGroup)
+                {
+                    scrapOutputLocation = resourceGroup.AVATriageOutputWMSLocationId;
+                }
+            }
+            else
+            {
+                select firstonly  resourceGroupResource
+                    where resourceGroupResource.WrkCtrId == wrkCtrTable.WrkCtrId;
+
+                if (resourceGroupResource)
+                {
+                    scrapOutputLocation = resourceGroupResource.AVATriageOutputWMSLocationId;
+                }
+            }
+        }
+
+        return scrapOutputLocation;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validateProblemType</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validate problem type 
+    /// </summary>
+    /// <param name = "_inventTestProblemTypeId">_inventTestProblemTypeId</param>
+    public void validateProblemType(InventTestProblemTypeId _inventTestProblemTypeId)  
+    {
+        InventProblemType      inventProblemType;
+        InventProblemTypeSetup inventProblemTypeSetup;
+
+        select inventProblemType
+                exists join inventProblemTypeSetup
+                where inventProblemTypeSetup.ProblemTypeId   == inventProblemType.ProblemTypeId
+                    &&  inventProblemTypeSetup.NonConformanceType == InventNonConformanceType::Production
+                    &&  inventProblemTypeSetup.ProblemTypeId == _inventTestProblemTypeId;
+
+        if (!inventProblemType)
+        {
+            throw error(strFmt("@AVAExtensions:ProblemTypeIdVal", _inventTestProblemTypeId));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildProblemTypeString</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///     Builds a pipe-delimited string containing sequence group unit values.
+    /// </summary>
+    /// <param name="_showBlank">
+    ///     A Boolean value to indicate whether a blank value should be included in the list of available options.
+    /// </param>
+    /// <returns>
+    ///     Returns a pipe-delimited string containing sequence group unit values.
+    /// </returns>
+    public str buildProblemTypeString(
+        boolean _showBlank)
+    {
+        InventProblemType      inventProblemType;
+        InventProblemTypeSetup inventProblemTypeSetup;
+        boolean            first = true;
+        str                elements;
+
+        if (_showBlank)
+        {
+            elements = '||';
+        }
+
+        while select inventProblemType
+                exists join inventProblemTypeSetup
+                where inventProblemTypeSetup.ProblemTypeId   == inventProblemType.ProblemTypeId
+                    &&  inventProblemTypeSetup.NonConformanceType == InventNonConformanceType::Production
+        {
+            if (first)
+            {
+                first = false;
+            }
+            else
+            {
+                elements += '||';
+            }
+
+            elements += inventProblemType.ProblemTypeId +","+inventProblemType.Description;
+        }
+
+        return elements;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildDispositonCode</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds a list of disposition codes to be used within the RF
+    /// </summary>
+    /// <param name="_con">
+    /// Container holding RF information
+    /// </param>
+    /// <param name="_selected">
+    /// Selected value for disposition control
+    /// </param>
+    /// <param name="_enabled">
+    /// Determines if control is enabled or not
+    /// </param>
+    /// <param name="_addEmpty">
+    /// Determines if an empty entry should be added as the first disposition code
+    /// </param>
+    /// <returns>
+    /// Container with disposition values
+    /// </returns>
+    public container buildDispositonCode(
+        container    _con,
+        str          _selected = '',
+        boolean      _enabled = false,
+        boolean      _addEmpty = false)
+    {
+        container           ret = _con;
+        boolean             first = true;
+        str                 elements;
+        WHSDispositionTable dispositionTable;
+        WHSDispositionCode  dispositionCode;
+        str                 selected = _selected;
+        WHSRFMenuItemTable  menuItemTable = WHSRFMenuItemTable::find(pass.lookup(#MenuItem));
+
+        elements = '';
+
+        if (_addEmpty)
+        {
+            elements += '||';
+        }
+
+        while select dispositionTable
+        {
+            if (controller.canShowDispositionCodeForMode(mode, dispositionTable)
+                ||  controller.canShowDispositionCodeForMixedLPMode(mode, dispositionTable, menuItemTable.MixedLPReceivingMode))
+            {
+                if (first)
+                {
+                    elements += dispositionTable.DispositionCode;
+                    first = false;
+                }
+                else
+                {
+                    elements = elements + '||' + dispositionTable.DispositionCode;
+                }
+            }
+        }
+
+        if (menuItemTable.DefaultData)
+        {
+            dispositionCode = WHSRFDefaultData::getDefaultValue(pass.lookup(#MenuItem),
+                                                                WHSDefaultDataField::Disposition,
+                                                                pass.lookup(#UserId),
+                                                                pass.lookupStr(#InventLocationId),
+                                                                pass.lookupStr(#WMSLocationId));
+        }
+
+        if (!selected && dispositionCode)
+        {
+            selected = dispositionCode;
+        }
+
+       // ret += [this.buildControl(#RFCombobox, #Disposition, "@WAX1841", 1, elements, #WHSRFUndefinedDataType, '', 0, _enabled, selected ? selected : '', WHSRFColorText::Default, extendedTypeNum(WHSDispositionCode))];
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildReportAsFinished</Name>
+				<Source><![CDATA[
+       /// <summary>
+    /// Adds controls to form state to build PO Put Away screen.
+    /// </summary>
+    /// <param name="_con">
+    /// Container containing the form state before the controls are added.
+    /// </param>
+    /// <param name="_licensePlateId">
+    /// The license plate id.
+    /// </param>
+    /// <param name="_extraText">
+    /// Label text.
+    /// </param>
+    /// <param name="_outputLocationRequiresLicensePlate">
+    /// A flag determining if the license plate control should be shown to the user; optional.
+    /// </param>
+    /// <returns>
+    /// Container containing the form state after the controls are added.
+    /// </returns>
+    container buildReportAsFinished(container           _con,
+                                    WHSLicensePlateId   _licensePlateId = '',
+                                    str                 _extraText = '',
+                                    boolean             _outputLocationRequiresLicensePlate = true)
+    {
+        container       ret = _con;
+        WHSInventTable  whsInventTable;
+        InventDim       inventDim;
+        boolean         canEditItem;
+        InventQty       proposalQty;
+        ProdQty         wHSDefaultProdQty;
+        str             elements;
+        Qty             totalQty, orderQty;
+        ProdTable       prodTable;
+       
+
+        WHSRFMenuItemTable menuItemTable = WHSRFMenuItemTable::find(pass.lookupStr(#MenuItem));
+
+        ret += [this.buildControl(#RFLabel, 'ProdPutaway', menuItemTable.rfTitle, 1, '', #WHSRFUndefinedDataType, '', 0)];
+
+        if (pass.exists(#ProdId) && pass.lookup(#ProdId) != '')
+        {
+            ret += [this.buildControl(#RFText, #ProdId, "@WAX725", 1, pass.lookup(#ProdId), extendedTypeNum(ProdId), '', 0, false)];
+
+            canEditItem = ProdTable::find(pass.lookup(#ProdId)).ProdType == ProdType::Process
+                            && !pass.hasvalue(#ItemId);
+
+            ret += [this.buildControl(#RFText, #ItemId, "@WAX1240", 1, pass.lookup(#ItemId), extendedTypeNum(InventInventItemSearchItem), '', 0, canEditItem)];
+
+            if (pass.hasValue(#ItemId) && (!pass.hasValue(#Qty)))
+            {
+                if (InventTable::find(pass.lookup(#ItemId)).PmfProductType == PmfProductType::Co_Product ||
+                    InventTable::find(pass.lookup(#ItemId)).PmfProductType == PmfProductType::By_Product)
+                {
+                    wHSDefaultProdQty = WHSInventTable::find(pass.lookup(#ItemId)).ProdQty;
+                }
+                else
+                {
+                    if (PdsGlobal::pdsIsCWItem(pass.lookup(#ItemId)))
+                    {
+                        proposalQty = ProdUpdReportFinished::pdsCWProposalQtyGood(pass.lookup(#ProdId));
+                    }
+                    else
+                    {
+                        proposalQty = ProdUpdReportFinished::proposalQtyGood(pass.lookup(#ProdId));
+                    }
+                    wHSDefaultProdQty   = WHSProdTable::find(pass.lookup(#ProdId)).ProdQty;
+                }
+
+                if (wHSDefaultProdQty > 0)
+                {
+                    pass.insert(#Qty, min(proposalQty, whsDefaultProdQty));
+                }
+                else
+                {
+                    if (proposalQty > 0)
+                    {
+                       pass.insert(#Qty, 0);
+                    }
+                    else
+                    {
+                        pass.insert(#Qty, '');
+                    }
+                }
+
+                pass.insert(#SelectedValueUOM, WHSUOMSeqGroupTable::getDefaultProdUOM(pass.lookup(#ItemId)));
+            }
+        }
+        else
+        {
+            ret += [this.buildControl(#RFText, #ProdId, "@WAX725", 1, '', extendedTypeNum(ProdId), '', 0)];
+            ret += [this.buildControl(#RFText, #ItemId, "@WAX1240", 1, '', extendedTypeNum(InventInventItemSearchItem), '', 0)];
+        }
+
+        if (pass.exists(#ItemId) && pass.lookup(#ItemId) != '')
+        {
+            whsInventTable = WHSInventTable::find(pass.lookup(#ItemId));
+
+            if (whsInventTable.rfDescription1)
+            {
+                ret += [this.buildControl(#RFLabel, #RFDescription1, strFmt("\t        %1", whsInventTable.rfDescription1), 1, '', #WHSRFUndefinedDataType, '', 0, false, "", WHSRFColorText::Default, extendedTypeNum(WHSRFDescription1))];
+            }
+            else
+            {
+                ret += [this.buildControl(#RFLabel, #RFDescription1, strFmt("\t        %1", InventTable::find(whsInventTable.ItemId).defaultProductName()), 1, '', #WHSRFUndefinedDataType, '', 0, false, "", WHSRFColorText::Default, extendedTypeNum(EcoResProductName))];
+            }
+
+            if (whsInventTable.rfDescription2)
+            {
+                ret += [this.buildControl(#RFLabel, #RFDescription2, strFmt("\t        %1", whsInventTable.rfDescription2), 1, '', #WHSRFUndefinedDataType, '', 0, false, "", WHSRFColorText::Default, extendedTypeNum(WHSRFDescription2))];
+            }
+
+            if (pass.exists(#ProdId))
+            {
+                inventDim = this.retrieveInventDimFromPass();
+            }
+
+            elements = this.buildProblemTypeString(true);
+            ret += [this.buildControl(#RFCombobox,#ProblemType, "@AVAExtensions:NonConformanceProblemType", 1, elements, extendedTypeNum(InventTestProblemTypeId), '', 0, true, pass.lookupStr(#SelectedValueProblemType)?pass.lookupStr(#SelectedValueProblemType):'', WHSRFColorText::Default, extendedTypeNum(InventTestProblemTypeId))];
+
+
+            ret = this.buildReportAsFinishedDimensions(ret, inventDim);
+        }
+
+        ret += [this.buildControl(#RFText, #Qty, "@SYS105177", 1, pass.lookupStr(#Qty), extendedTypeNum(Qty), '', 0)];
+
+        ret = this.buildUOM(ret, '', false, false, false, pass.lookupStr(#SelectedValueUOM));
+
+        // Builds the batch control elements
+        ret = this.buildBatchOverrideIfMenuItemAllows(ret, inventDim.InventBatchId, _licensePlateId, _outputLocationRequiresLicensePlate);
+
+        // Create the batch immediately after entry as it needs to be committed. Since the RAF process runs in a new session, it will not see uncommitted data from the mobile device session.
+        this.createBatchFromPassIfBatchOverrideMenuEnabled(menuItemTable);
+
+        // Only adds the license plate control if it wasn't added via batch override.
+        if (_outputLocationRequiresLicensePlate && !this.getControlLocation(ret, #LicensePlateId))
+        {
+            ret += [this.buildControl(#RFText, #LicensePlateId, "@WAX1198", 1, _licensePlateId, extendedTypeNum(WHSLicensePlateId), '', 0, WHSRFMenuItemTable::generatedLPEnabled(pass.lookupStr(#MenuItem)))];
+        }
+
+        if (menuItemTable.DisplayContainerTypeCode)
+        {
+            if (pass.hasValue(#LicensePlateId))
+            {
+                ret = this.buildContainerType(ret, pass.lookupStr(#ContainerType));
+            }
+            else if (!pass.exists(#Initiation) && pass.hasValue(#ContainerType))
+            {
+                pass.remove(#ContainerType);
+            }
+        }
+
+        /* 
+            The item must have one of the following conditions met for the catch weight control to be drawn to the screen:
+                1. Catch weight enabled, non catch weight tag tracked
+                2. Catch weight enabled, catch weight tag tracked, requires aggregate weight checks and not auto-selecting inbound catch weight tags
+        */
+
+        
+
+        if (menuItemTable.ShowDisposition)
+        {
+           // ret = this.buildDispositon(ret, pass.lookupStr(#Disposition), true, true);
+           ret = this.buildDispositon(ret, menuItemTable.AVAWHSDispositionCode, false, true);
+        }
+
+        if (menuItemTable.AVAOverproductionLimit == NoYes::Yes)
+        {
+            if (pass.exists(#ProdId) && pass.lookup(#ProdId) != '')
+            {
+                prodTable = ProdTable::find(pass.lookup(#ProdId));
+            }
+            if (pass.exists(#Qty) && pass.lookupNum(#Qty))
+            {
+                orderQty = pass.lookupNum(#Qty);
+            }
+
+            if (prodTable)
+            {
+                totalQty = AVATotalRAFedJournalHelper::getTotalRAFQty(prodTable.ProdId) + orderQty;
+
+                if (menuItemTable.WHSAllowEndJob && (totalQty >=  prodTable.QtySched))
+                {
+                    ret = this.buildEndJob(ret, true, pass.lookupStr(#RAFEndJob));
+                }
+            }
+        }
+        else
+        {
+            if (menuItemTable.WHSAllowEndJob)
+            {
+                ret = this.buildEndJob(ret, true, pass.lookupStr(#RAFEndJob));
+            }
+        }
+
+        ret += [this.buildControl(#RFButton, #RFOK, "@SYS5473", 1, '', #WHSRFUndefinedDataType, '', 1)];
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>checkNumberSequenceTable</Name>
+				<Source><![CDATA[
+    protected void checkNumberSequenceTable(RefRecId _numberSequenceTable, InventNumGroup _inventNumGroup)
+    {
+        if (!NumberSequenceTable::exist(_numberSequenceTable))
+        {
+            throw error(strFmt("@SYS27365",_inventNumGroup.NumGroupId));
+        }
+
+        if (NumberSequenceTable::find(_numberSequenceTable).Manual)
+        {
+            throw error(strFmt("@SYS26209", NumberSequenceTable::find(_numberSequenceTable).NumberSequence));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>inventBatchIdDelimiter</Name>
+				<Source><![CDATA[
+    protected str inventBatchIdDelimiter()
+    {
+        return '-';
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getBatchNumber</Name>
+				<Source><![CDATA[
+    public str getBatchNumber(ItemId _itemId, ProdId _prodId) 
+    {
+        str                 number;
+        RefRecId            numberSequenceTable;
+        str 255             tmpError;
+        InventNumGroup      inventNumGroupBatch;
+
+        number = _prodId; 
+
+        inventNumGroupBatch = InventNumGroup::find(InventTable::find(_itemId).BatchNumGroupId);
+
+        numberSequenceTable = inventNumGroupBatch.NumberSequenceTable;
+
+        if (!numberSequenceTable)
+        {
+            numberSequenceTable = InventNumGroup::standardNumberSequenceTable().RecId;
+        }
+
+        this.checkNumberSequenceTable(numberSequenceTable, inventNumGroupBatch);
+        number = number + (number ? this.inventBatchIdDelimiter() : '') + NumberSeq::newGetNumFromId(numberSequenceTable).num();
+
+        return number;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createBatchFromPassIfBatchOverrideMenuEnabled</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates a new batch when the batch override menu is enabled.
+    /// </summary>
+    /// <param name="_menuItemTable">A <c>WHSRFMenuItemTable</c> buffer to check if the override batch menu is enabled.</param>
+    private void createBatchFromPassIfBatchOverrideMenuEnabled(WHSRFMenuItemTable _menuItemTable)
+    {
+        if (_menuItemTable.OverrideInventBatchId
+            && pass.exists(#BatchId) && pass.lookup(#BatchId)
+            && pass.exists(#ItemId) && pass.lookup(#ItemId))
+        {
+            InventBatch inventBatch = InventBatch::find(pass.lookup(#BatchId), pass.lookup(#ItemId));
+
+            InventTable inventTable     = InventTable::find(pass.lookup(#ItemId));
+
+            if (!inventBatch && inventTable.isItemBatchActivated())
+            {
+                inventBatch.InventBatchId   = pass.lookup(#BatchId);
+                inventBatch.ItemId          = pass.lookup(#ItemId);
+                inventBatch.initializeProductionDate();
+                inventBatch.ExpDate         = inventTable.isShelfLifeItem() ? inventBatch.ProdDate : dateNull();
+                inventBatch.PdsDispositionCode = _menuItemTable.AVADispositionCode;
+
+                inventBatch.insert();
+
+                pass.remove(#ExpDate);
+
+                // If the batch ID changes, remove the default disposition code and potency warning.
+                if (pass.exists(#BatchDispositionDefault))
+                {
+                    pass.remove(#BatchDispositionDefault);
+                }
+
+                if (pass.exists(#PotencyValueWarn))
+                {
+                    pass.remove(#PotencyValueWarn);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createBatchFromPassIfBatchOverrideMenuDisabled</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates a new batch when the batch override menu is enabled.
+    /// </summary>
+    /// <param name="_menuItemTable">A <c>WHSRFMenuItemTable</c> buffer to check if the override batch menu is enabled.</param>
+    private void createBatchFromPassIfBatchOverrideMenuDisabled(WHSRFMenuItemTable _menuItemTable)
+    {
+        InventBatch         inventBatch;
+        ProdId              getProdId;
+        ItemId              getItemId;
+       
+        if (pass.exists(#ItemId) && pass.lookup(#ItemId) &&
+            pass.exists(#ProdId) && pass.lookup(#ProdId) && !pass.exists(#BatchId) && !getBatchId && !_menuItemTable.OverrideInventBatchId)
+        { 
+            getProdId = pass.lookup(#ProdId);
+            getItemId = pass.lookup(#ItemId);
+
+            getBatchId = this.getBatchNumber(getItemId, getProdId);
+            pass.insert(#BatchId, getBatchId);
+
+            InventTable inventTable     = InventTable::find(pass.lookup(#ItemId));
+            
+            if (!inventBatch && inventTable.isItemBatchActivated())
+            {
+                inventBatch.InventBatchId   = getBatchId;
+                inventBatch.ItemId          = getItemId;
+                inventBatch.initializeProductionDate();
+                inventBatch.ExpDate         = inventTable.isShelfLifeItem() ? inventBatch.ProdDate : dateNull();
+                inventBatch.PdsDispositionCode = _menuItemTable.AVADispositionCode;
+
+                inventBatch.insert();
+
+                pass.remove(#ExpDate);
+
+                // If the batch ID changes, remove the default disposition code and potency warning.
+                if (pass.exists(#BatchDispositionDefault))
+                {
+                    pass.remove(#BatchDispositionDefault);
+                }
+
+                if (pass.exists(#PotencyValueWarn))
+                {
+                    pass.remove(#PotencyValueWarn);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildReportAsFinishedDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Updates RF display to show label controls for production order dimensions.
+    /// </summary>
+    /// <param name="_con">
+    /// The current RF display container.
+    /// </param>
+    /// <param name="_inventDim">
+    /// The inventory dimensions that label controls will be built for.
+    /// </param>
+    /// <returns>
+    /// An updated RF display container with added label controls.
+    /// </returns>
+    private container buildReportAsFinishedDimensions(
+        container   _con,
+        InventDim   _inventDim)
+    {
+        container       ret = _con;
+        InventDimParm   inventDimParm;
+        ListEnumerator  le;
+        FieldId         dimFieldId;
+        boolean         skipBatchDimControl;
+
+        inventDimParm.initFromInventDim(_inventDim);
+
+        // Only build the base inventory batch dimension control if the RF menu item is not configured for batch number override.
+        skipBatchDimControl = WHSRFMenuItemTable::find(pass.lookup(#MenuItem)).OverrideInventBatchId;
+
+        le = inventDimParm.selectedDimFields().getEnumerator();
+
+        while (le.moveNext())
+        {
+            dimFieldId = le.current();
+
+            // Don't build controls for specific dimensions
+            if (this.mustShowInventoryDimension(dimFieldId)
+                &&  dimFieldId      != fieldNum(InventDim, InventSiteId)
+                &&  dimFieldId      != fieldNum(InventDim, InventLocationId)
+                &&  dimFieldId      != fieldNum(InventDim, LicensePlateId)
+                &&  dimFieldId      != fieldNum(InventDim, wmsLocationId)
+                &&  !(dimFieldId    == fieldNum(InventDim, InventBatchId)
+                    && skipBatchDimControl))
+            {
+                ret += [this.buildControl(#RFLabel,
+                                          fieldId2name(tableNum(InventDim), dimFieldId),
+                                          strFmt("%1: %2", new DictField(tableNum(InventDim), dimFieldId).label(), _inventDim.(dimFieldId)),
+                                          1, '', #WHSRFUndefinedDataType, '', 0, false)];
+            }
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildEndJob</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///  Builds an end production order combobox control on the RF device.
+    /// </summary>
+    /// <param name="_con">
+    ///  Container with built up RF controls.
+    /// </param>
+    /// <param name="_enabled">
+    ///  Determines whether or not the end production order combobox control is enabled.
+    /// </param>
+    /// <param name="_selected">
+    ///  Value selected in the RF device for the end production order parameter.
+    /// </param>
+    /// <returns>
+    ///  Returns container with RF controls.
+    /// </returns>
+    public container buildEndJob(
+                            container   _con,
+                            boolean     _enabled,
+                            str         _selected = '')
+    {
+        container   ret = _con;
+        str         elements;
+        str         selected = _selected;
+
+        elements = enum2str(NoYes::No) + '||' + enum2str(NoYes::Yes);
+
+        if (!selected)
+        {
+            selected = enum2str(NoYes::No);
+        }
+
+        ret += [this.buildControl(#RFCombobox, #RAFEndJob, 'End Job', 1, elements, #WHSRFUndefinedDataType, '', 0, _enabled, selected)];
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>displayForm</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///    Returns a container of form layout information to be displayed on a RF device.
+    /// </summary>
+    /// <param name="_con">
+    ///    A container of form state information.
+    /// </param>
+    /// <param name="_buttonClicked">
+    ///    The name of a button that was clicked; optional.
+    /// </param>
+    /// <returns>
+    ///    A container of form layout information to be displayed on a RF device.
+    /// </returns>
+    /// <exception cref="Exception::Error">
+    ///    The user is in a warehouse that is different from the warehouse where work is executed.
+    /// </exception>
+    /// <exception cref="Exception::Error">
+    ///    The work class is invalid.
+    /// </exception>
+    /// <exception cref="Exception::Error">
+    ///    The work class is invalid.
+    /// </exception>
+    /// <exception cref="Exception::Error">
+    ///    The work line is invalid.
+    /// </exception>
+    /// <exception cref="Exception::Error">
+    ///    The work line is invalid.
+    /// </exception>
+    container displayForm(container _con, str _buttonClicked = '')
+    {
+        Set                         excludeLocationId = new Set(Types::String);
+        WHSWorkExecuteDisplay       workExecuteDisplay = WHSWorkExecuteDisplay::construct(mode);
+        WHSLicensePlateId           licensePlateId;
+        WhsWorkExecute              workExecute = WhsWorkExecute::construct();
+        WHSWorkBuildId              workBuildId;
+        WMSLocationId               newLocationId;
+        container                   ret = conNull();
+        container                   tmpPass;
+        container                   con = _con;
+        container                   tmpCon;
+        int                         hasError = 0;
+        boolean                     recall;
+        boolean                     addCancel = true;
+        container                   tmpFieldValues;
+        WHSRFPassthrough            fieldValues = new WHSRFPassthrough(Types::String, Types::String);
+        boolean                     complete;
+        WHSRFPassthrough            globalPass;
+        WHSLicensePlateLabelBuild   labelBuild;
+        boolean                     inventBatchChanged;
+        boolean                     itemIdChanged;
+        InventDim                   productionDimensions;
+        boolean                     displayContainerType;
+        boolean                     uomChanged;
+        int                         i;
+        str                         data, name, controlType;
+        container                   conType;
+
+
+        globalPass = pass;
+        pass = WHSRFPassthrough::create(conPeek(_con, 2));
+        pass = this.combineMaps(globalPass, pass);
+
+        hasError = this.hasError(_con);
+
+        if (pass.exists(#UserId))
+        {
+            userId = pass.lookup(#UserId);
+        }
+
+        if (_buttonClicked == #RFOverride)       // Override
+        {
+            step = #OverrideStep1;
+        }
+        else if (_buttonClicked == #RFFull && step != 0)  // Full (Split)
+        {
+            step = #SplitWork;
+        }
+        else if (_buttonClicked == #RFNoLocation)  // Suggest Location (NoLocation)
+        {
+            workLine = WHSWorkLine::find(pass.lookup(#WorkId), pass.parmLineNum());
+            if (pass.exists(#ExcludedLocations))
+            {
+                excludeLocationId = this.buildLocationListFromStr(pass.lookup(#ExcludedLocations));
+            }
+            else
+            {
+                excludeLocationId = this.buildLocationListFromStr(workLine.wmsLocationId);
+            }
+            [newLocationId, tmpCon] = workExecute.findNewLocation(workLine, excludeLocationId);
+            excludeLocationId = Set::create(tmpCon);
+            pass.insert(#SuggestLocation, 1);
+            pass.insert(#ExcludedLocations, this.buildLocationListFromSet(excludeLocationId));
+            if (pass.exists(#PrevStep))
+            {
+                step = pass.lookup(#PrevStep);
+            }
+            else
+            {
+                pass.insert(#NoValidation, '1');
+            }
+        }
+        else if (_buttonClicked == #RFSplitPut)
+        {
+            this.validateSplitPutAllowed();
+            step = #SplitPutWork;
+        }
+
+        switch (step)
+        {
+            case 0,1:
+                if (pass.exists(#WorkComplete))
+                {
+                    ret = this.addErrorLabel(ret, "@AVAExtensions:TriageRAFJournalCompleted", WHSRFColorText::Success);
+                    pass.remove(#WorkComplete);
+                    addCancel = false;
+
+                    ret = this.addClusterMessages(ret);
+                }
+
+                if (step)
+                {
+                    if (hasError)
+                    {
+                        con = this.removeErrorMessages(con);
+                    }
+                    
+                    pass.insert(#ProblemType,'');
+                    pass.insert(#SelectedValueProblemType,'');
+
+                    [con, tmpFieldValues] = WHSRFControlData::processData(con, pass);
+                    fieldValues = WHSRFPassthrough::create(tmpFieldValues);
+                        
+                    for (i = 3; i <= conLen(con); i++)
+                    {
+                        container controlContainer = conPeek(con, i);
+                        controlType = conPeek(controlContainer, #controlType);
+                        name        = conPeek(controlContainer, #name);
+
+                        if (controlType == #RFComboBox && name == #ProblemType)
+                        {
+                            data    = conPeek(controlContainer, #data);
+                            name    = conPeek(controlContainer, #name);
+
+                            conType = str2con(data, ",");
+
+                            inventTestProblemTypeId = conPeek(conType, 1);
+
+                            fieldValues.avaParmProblemType(data);
+                            fieldValues.avaParmSelectedProblemType(data);
+                            break;
+                        }
+                    }
+                    
+                    inventBatchChanged = this.fieldValueChanged(fieldValues, #BatchId);
+                    itemIdChanged = this.fieldValueChanged(fieldValues, #ItemId);
+                    uomChanged = this.fieldValueChanged(fieldValues, #UOM);
+                    displayContainerType = WHSRFMenuItemTable::find(pass.lookupStr(#MenuItem)).DisplayContainerTypeCode;
+
+                    pass = this.combineMaps(pass, fieldValues);
+                    hasError = this.hasError(con);
+                    if (hasError)
+                    {
+                        ret = con;
+                        ret = this.rebuildDimUOM(ret, false, #UOM);
+                        ret = this.rebuildBatchDisposition(ret);
+                        addCancel = false;
+                        break;
+                    }
+                    if (pass.lookup(#LicensePlateId) == '' && pass.lookup(#UOM) && WHSRFMenuItemTable::find(pass.lookup(#MenuItem)).GenerateLP && pass.hasValue(#ItemId))
+                    {
+                        licensePlateId = WHSLicensePlate::generateLicensePlateId(pass.lookup(#ItemId), pass.lookup(#UOM));
+                        pass.insert(#LicensePlateId, licensePlateId);
+                        fieldValues.insert(#LicensePlateId, licensePlateId);
+                    }
+                }
+                else
+                {
+                    if (pass.exists(#ProdId) && pass.lookup(#ProdId) != '' && pass.lookup(#UOM) && WHSRFMenuItemTable::find(pass.lookup(#MenuItem)).GenerateLP)
+                    {
+                        licensePlateId = WHSLicensePlate::generateLicensePlateId(pass.lookup(#ItemId), pass.lookup(#UOM));
+                        pass.insert(#LicensePlateId, licensePlateId);
+                        fieldValues.insert(#LicensePlateId, licensePlateId);
+                    }
+                    else if (!WHSRFMenuItemTable::find(pass.lookup(#MenuItem)).GenerateLP)
+                    {
+                        if (pass.exists(#LicensePlateId) && pass.lookup(#LicensePlateId) != '')
+                        {
+                            pass.remove(#LicensePlateId);
+                            fieldValues.insert(#LicensePlateId, '');
+                        }
+                    }
+                    step = 1;
+                }
+
+                if (itemIdChanged && pass.exists(#ProdId) && pass.exists(#ItemId))
+                {
+                    if (!PmfProdCoBy::validateBatchOrderTransItem(pass.lookup(#ProdId), pass.lookup(#ItemId)))
+                    {
+                        pass.insert(#ItemId, '');
+                        fieldValues.insert(#ItemId, '');
+                        ret = this.addErrorLabel(ret, "@WAX758", WHSRFColorText::Error);
+                    }
+                }
+
+                boolean outputLocationRequiresLP = this.productionRAFRequiresLicensePlate();
+
+                con = this.buildReportAsFinished(ret, licensePlateId, '', outputLocationRequiresLP);
+
+                if (!InventLocation::find(WHSWorkUserSession::find(userId).InventLocationId).DefaultProductionFinishGoodsLocation)
+                {
+                    throw error("@WAX5380");
+                }
+
+                if (pass.exists(#Qty) && pass.lookupNum(#Qty) != 0)
+                {
+                    fieldValues.insert(#Qty, pass.lookup(#Qty));
+                    fieldValues.insert(#SelectedValueUOM, pass.lookup(#SelectedValueUOM));
+                }
+
+                // If container type is displayed and the user has entered an LP into the mobile device, ensure that
+                // RAF screen is displayed once more to allow container type to be set.
+                if (displayContainerType
+                &&  this.displayContainerTypeDuringRAF(licensePlateId))
+                {
+                    // Reassign license plate Id to the one entered by the user
+                    licensePlateId = pass.lookupStr(#LicensePlateId);
+                }
+
+                if (!fieldValues.empty())
+                {
+                    [ret, complete] = this.processFieldValues(con, fieldValues);
+
+                    // If inventory batch has changed, remove the expiration date and rebuild the screen.
+                    if (inventBatchChanged)
+                    {
+                        complete = false;
+                        pass.remove(#ExpDate);
+
+                        // If the batch ID changes, remove the default disposition code and potency warning.
+                        if (pass.exists(#BatchDispositionDefault))
+                        {
+                            pass.remove(#BatchDispositionDefault);
+                        }
+
+                        if (pass.exists(#PotencyValueWarn))
+                        {
+                            pass.remove(#PotencyValueWarn);
+                        }
+
+                        if (WHSRFMenuItemTable::find(pass.lookup(#MenuItem)).GenerateLP && pass.exists(#LicensePlateId))
+                        {
+                            licensePlateId = pass.lookupStr(#LicensePlateId);
+                        }
+
+                        ret = conNull();
+                        ret = this.buildReportAsFinished(ret, licensePlateId,'', outputLocationRequiresLP);
+                        break;
+                    }
+
+                    // If the unit of measure has been changed and the container type is being displayed, update the container type to reflect the new unit of measure
+                    if (uomChanged
+                    &&  displayContainerType)
+                    {
+                        complete = false;
+
+                        if (pass.exists(#ContainerType))
+                        {
+                            pass.remove(#ContainerType);
+                        }
+
+                        ret = conNull();
+                        ret = this.buildReportAsFinished(ret, licensePlateId);
+                        break;
+                    }
+
+                    if (outputLocationRequiresLP)
+                    {
+                        // if the license plate id has been generated but not shown to the user.
+                        if (complete && licensePlateId)
+                        {
+                            complete = false;
+                        }
+                    }
+                    else
+                    {
+                        if (this.indexOfBuildControlFromContainer(_con, #LicensePlateId))
+                        {
+                            // confirm to the user that LP is not required
+                            complete = false;
+                        }
+                    }
+                    
+                    if (pass.exists(#ProblemType) && pass.lookup(#ProblemType) == '')
+                    {
+                        complete = false;
+                    }
+                    else if (complete && pass.exists(#ProblemType) && inventTestProblemTypeId != '')
+                    {
+                        this.validateProblemType(inventTestProblemTypeId);
+                    }
+
+                    if (complete)
+                    {
+                        productionDimensions = ProdTable::find(pass.lookup(#ProdId)).inventDim();
+
+                        if (productionDimensions.InventLocationId != pass.lookup(#InventLocationId))
+                        {
+                            addCancel = true;
+                            throw error("@WAX1239");
+                        }
+                        
+                        WHSWorkCreateProdPut workCreateProdPut = this.initializeWHSWorkCreateProdPut(productionDimensions);
+
+                        boolean qualityManagementBlock;
+                        boolean qualityManagementExecuted;
+
+                        if (qualityManagementBlock)
+                        {
+                            ret = conIns(ret, 1, conPeek(this.addErrorLabelFromInfolog(conNull(), infologLine(), WHSRFColorText::Error), 1));
+                        }
+                        else
+                        {
+                            if (outputLocationRequiresLP)
+                            {
+                                WHSLicensePlate::createLicensePlate(pass.parmLicensePlateId(), true, this.getDefaultContainerTypeCode());
+                                workCreateProdPut.parmTargetLicensePlateId(pass.parmLicensePlateId());
+                            }
+                        
+                            if (this.mustSetCoByProductInventDim())
+                            {
+                                workCreateProdPut.parmCoByProductInventDim(pass.createInventDimFromPass());
+                            }
+
+                            
+                            workCreateProdPut.avaParmProblemType(inventTestProblemTypeId);
+                           // workCreateProdPut.parmRespectFlushingPrinciple(WHSRFMenuItemTable::find(pass.lookup(#MenuItem)).RespectFlushingPrincipleForWHSReportedOverproduction);
+
+                            if (scrapOutputLocation)
+                            {
+                                workCreateProdPut.avaParmScrapOutputLocation(scrapOutputLocation);
+                            }
+
+                            workBuildId = workCreateProdPut.createReportFinished();
+
+                            if (workBuildId != '' && WHSRFMenuItemTable::find(pass.lookup(#MenuItem)).PrintLabel)
+                            {
+                                labelBuild = new WHSLicensePlateLabelBuild(WHSWorkTable::getFirstWorkLineByWorkBuildId(workBuildId, userId).WorkId,
+                                                                            null,
+                                                                            pass.lookup(#MenuItem),
+                                                                            pass.lookup(#UserId));
+                                labelBuild.buildLicensePlateLabels();
+                            }
+
+                            if (mode == WHSWorkExecuteMode::ReportAsFinishedAndLocate && workBuildId != '')
+                            {
+                                workLine = WHSWorkTable::getFirstWorkLineByWorkBuildId(workBuildId, userId);
+                                if (step != #Restart && workLine && !WHSRFMenuItemLine::validateMenuItemWorkClass(pass.lookupStr(#MenuItem), workLine.WorkClassId))
+                                {
+                                    throw error("@WAX1459");
+                                }
+                                workTable = workLine.whsWorkTable();
+
+                                if (workLine)
+                                {
+                                    pass.insert(#DetermineStep, 1);
+                                    con = this.updateModeStepPass(con, mode, step, pass);
+                                    [ret, step, recall, tmpPass] = this.processWorkLine(workLine, con, mode, step, userId, newLocationId, _buttonClicked, false);
+                                    pass = new WHSRFPassthrough(Types::String, Types::String);
+                                    pass = WHSRFPassthrough::create(tmpPass);
+
+                                    if (step == #Restart)
+                                    {
+                                        step = 0;
+                                    }
+                                    else if (step == #StepOne)
+                                    {
+                                        step = 2;
+                                        pass.insert(#DetermineStep, 1);
+                                    }
+
+                                    con = this.updateModeStepPass(ret, mode, step, pass);
+                                    con = conPoke(con, 1, [mode, step]);
+                                    workExecuteDisplay.setGlobals(mode, step, userId, pass, null);
+                                    ret = workExecuteDisplay.displayForm(con, _buttonClicked);
+                                    pass = new WHSRFPassthrough(Types::String, Types::String);
+                                    pass = WHSRFPassthrough::create(conPeek(ret, 2));
+                                    if (pass.exists(#WorkId) && pass.exists(#LineNum))
+                                    {
+                                        workLine = WHSWorkLine::find(pass.lookup(#WorkId), pass.parmLineNum());
+                                        workTable = workLine.whsWorkTable();
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                if (workBuildId != '')
+                                {
+                                    WHSWorkTable::autoExecuteWorkInWorkBuildId(workBuildId);
+                                }
+
+                                // clean up the variables so that a new production order can be reported as finished.
+                                pass.insert(#WorkComplete, 1);
+                                pass.remove(#ProdId);
+                                pass.remove(#ItemId);
+                                pass.remove(#Qty);
+                                pass.remove(#BatchId);
+                                pass.remove(#ProblemType);
+                                pass.remove(#SelectedValueProblemType);
+                                inventTestProblemTypeId = '';
+
+                                boolean continueToNextStep;
+
+                                [continueToNextStep, ret] = this.assigningPutawayCluster(ret, workBuildId, 0, WHSRFMenuItemTable::find(pass.lookup(#MenuItem)));
+
+                                if (continueToNextStep)
+                                {
+                                    break;
+                                }
+
+                                step = 0;
+                                con = this.updateModeStepPass(ret, mode, step, pass);
+                                workExecuteDisplay.setGlobals(mode, step, userId, pass, null);
+                                ret = workExecuteDisplay.displayForm(con, _buttonClicked);
+                                pass = new WHSRFPassthrough(Types::String, Types::String);
+                                pass = WHSRFPassthrough::create(conPeek(ret, 2));
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    ret = con;
+                }
+                break;
+            
+            case #SortReceive:
+                ret = this.stepSortReceive(con, _buttonClicked);
+                break;
+
+            case #CatchWeightTagCapture:
+                ret = this.processCatchWeightTagCaptureRAF(hasError, con);
+                break;
+
+            default:
+                if (pass.exists(#WorkId))
+                {
+                    if (pass.exists(#LineNum))
+                    {
+                        workLine = WHSWorkLine::find(pass.lookup(#WorkId), pass.parmLineNum());
+                    }
+                    else
+                    {
+                        workLine = workExecute.getFirstOpenLine(pass.lookup(#WorkId), userId);
+                    }
+
+                    if (step != #Restart && workLine && !WHSRFMenuItemLine::validateMenuItemWorkClass(pass.lookupStr(#MenuItem), workLine.WorkClassId))
+                    {
+                        throw error("@WAX1459");
+                    }
+
+                    if (workLine)
+                    {
+                        workTable = workLine.whsWorkTable();
+                        con = conPoke(con, 2, pass.pack());
+                        workBuildId = workTable.WorkBuildId;
+                        [ret, step , recall, tmpPass] = this.processWorkLine(workLine, con, mode, step, userId, newLocationId, _buttonClicked, false);
+                        pass = WHSRFPassthrough::create(tmpPass);
+
+                        if (step == #Restart)
+                        {
+                            // Check for additional work to execute in case of cross docking
+                            workLine = WHSWorkTable::findOpenCrossDockWorkByWorkBuildId(workBuildId, userId);
+    
+                            if (workLine.RecId != 0)
+                            {
+                                if (pass.exists(#WorkComplete))
+                                {
+                                    pass.remove(#WorkComplete);
+                                }
+
+                                this.restartForCrossDockInbound();
+                                con = this.updateModeStepPass(con, mode, step, pass);
+                                [ret, step , recall, tmpPass] = this.processWorkLine(workLine, con, mode, step, userId, newLocationId, _buttonClicked, false);
+                                pass = WHSRFPassthrough::newReset(pass);
+                                pass = WHSRFPassthrough::create(tmpPass);
+                            }
+                            else
+                            {
+                                step = 0;
+                            }
+                        }
+                        else if (step == #StepOne)
+                        {
+                            step = 2;
+                            pass.insert(#DetermineStep, 1);
+                        }
+
+                        if (recall)
+                        {
+                            if (mode == WHSWorkExecuteMode::ReportAsFinishedAndLocate
+                            &&	step == 0)
+                            {
+                                workLine = WHSWorkTable::getFirstWorkLineOnOpenWorkByWorkBuildId(WHSWorkTable::find(pass.lookupStr(#PrevWorkId)).WorkBuildId, userId);
+
+                                if (workLine)
+                                {
+                                    workTable = workLine.whsWorkTable();
+                                    pass.insert(#DetermineStep, 1);
+                                    pass.insert(#InventLocationId, workTable.InventLocationId);
+         
+                                    if (workTable.hasNoOtherOpenWorkForWorkBuildId())
+                                    {
+                                        pass.insert(#WorkId, workLine.WorkId);
+                                        pass.parmLineNum(workLine.LineNum);
+                                        step = 2;
+                                    }
+                                    else
+                                    {
+                                        ret = this.updateModeStepPass(ret, mode, step, pass);
+                                        [con, step, recall, tmpPass] = this.processWorkLine(workLine, ret, mode, step, userId, '', _buttonClicked, false);
+                                        pass = WHSRFPassthrough::create(tmpPass);
+                                    }
+                                }
+                            }
+
+                            con = this.updateModeStepPass(con, mode, step, pass);
+                            con = conPoke(con, 1, [mode, step]);
+                            workExecuteDisplay.setGlobals(mode, step, userId, pass, null);
+                            ret = workExecuteDisplay.displayForm(con, _buttonClicked);
+                            pass = WHSRFPassthrough::create(conPeek(ret, 2));
+                            
+                            if (pass.exists(#WorkId) && pass.exists(#LineNum))
+                            {
+                                workLine = WHSWorkLine::find(pass.lookup(#WorkId), pass.parmLineNum());
+                                workTable = workLine.whsWorkTable();
+                            }
+                        }
+                    }
+                    else
+                    {
+                        throw error("@WAX859");
+                    }
+                }
+                else
+                {
+                    throw error("@WAX859");
+                }
+                break;
+        }
+
+        if (step > 1)
+        {
+            ret = this.addButtons(ret);
+        }
+        else if (addCancel)
+        {
+            ret = this.addCancelButton(ret, 1, true);
+        }
+
+        ret = this.updateModeStepPass(ret, mode, step, pass);
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>mustSetCoByProductInventDim</Name>
+				<Source><![CDATA[
+    private boolean mustSetCoByProductInventDim()
+    {
+        PmfProductType coByProductType = InventTable::find(pass.lookup(#ItemId)).PmfProductType;
+
+        return coByProductType == PmfProductType::Co_Product || coByProductType == PmfProductType::By_Product;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initializeWHSWorkCreateProdPut</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes an instance of the <c>WHSWorkCreateProdPut</c> class for creating the warehouse production put.
+    /// </summary>
+    /// <param name = "_productionDimensions">The dimensions for the production.</param>
+    /// <returns>The new <c>WHSWorkCreateProdPut</c> instance.</returns>
+    protected WHSWorkCreateProdPut initializeWHSWorkCreateProdPut(InventDim _productionDimensions)
+    {
+        WHSWorkCreateProdPut workCreateProdPut = new WHSWorkCreateProdPut(ProdTable::find(pass.lookup(#ProdId)));
+        WHSRFMenuItemTable whsRFMenuItemTableLoc = WHSRFMenuItemTable::find(pass.lookup(#MenuItem));
+        workCreateProdPut.parmCreatedBy(userId);
+        workCreateProdPut.parmItemId(pass.lookup(#ItemId));
+
+        if (pass.hasValue(#BatchId))
+        {
+            // Pass in the batch and all assigned attributes.
+            workCreateProdPut.parmInventBatchId(pass.lookup(#BatchId));
+            workCreateProdPut.parmBatchExpDate(WHSRFControlData::convertDateFormatStr2Date(pass.lookupStr(#ExpDate), pass.lookupStr(#UserId)));
+            workCreateProdPut.parmBatchDispCode(pass.lookupStr(#BatchDisposition));
+            workCreateProdPut.parmBatchPotencyValue(pass.lookupStr(#Potency));
+        }
+              
+        workCreateProdPut.parmWorkTemplateCode(whsRFMenuItemTableLoc.WorkTemplateCode);
+        workCreateProdPut.parmInventHandlingQty(WHSCatchWeightHelper::convertInventQuantity(pass.lookup(#ItemId),
+                                                                                        pass.lookup(#UOM),
+                                                                                        pass.lookupNum(#Qty),
+                                                                                        _productionDimensions.inventDimId));
+
+        workCreateProdPut.parmDispositionCode(whsRFMenuItemTableLoc.AVAWHSDispositionCode);
+
+        // End production order mobile device menu item parameter is enabled and has a value
+        if (pass.hasValue(#RAFEndJob))
+        {
+            NoYes endJob;
+            workCreateProdPut.parmEndJob(str2enum(endJob, pass.lookup(#RAFEndJob)));
+        }
+        else
+        {
+            workCreateProdPut.parmEndJob(NoYes::No);
+        }
+
+        workCreateProdPut.avaParmWorkMenuItemRecId(WHSRFMenuItemTable::find(pass.lookup(#MenuItem)).RecId);
+
+        //SB INT-10
+        workCreateProdPut.avaParmAcceptError(whsRFMenuItemTableLoc.AVAAcceptError);
+
+        return workCreateProdPut;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>formatErrorMessage</Name>
+				<Source><![CDATA[
+    protected str formatErrorMessage(str _errorString)
+    {
+        if (   strScan(_errorString, "@SYS28536", 1, strLen(_errorString)) 
+            && !strScan(_errorString, "@SYS26712", 1, strLen(_errorString)))
+        {
+            _errorString = "@WAX2497";
+        }
+
+        return _errorString;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>defaultOutputLocationIsLPControlled</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Determines if the default output location is LP controlled.
+    /// </summary>
+    /// <param name = "_itemUnderRAF">The item id for which this is to be queried</param>
+    /// <param name = "_effectiveDate">The date when RAF is being done</param>
+    /// <param name = "_wrkCtrId">The resource Id to be used in the search for output locations; optional</param>
+    /// <returns>True if the output location is license plate controlled; false otherwise</returns>
+    public boolean defaultOutputLocationIsLPControlled(InventDimId _inventDimId,
+        ItemId          _itemUnderRAF,
+        TransDate       _effectiveDate,
+        WrkCtrIdBase    _wrkCtrId = '')
+    {
+        InventDim prodInventDim = InventDim::find(_inventDimId);
+        InventLocationId inventLocationId = prodInventDim.inventLocationId;
+        scrapOutputLocation         = this.getTriageAccount(pass.lookup(#ProdId));
+        WMSLocationId wmsLocationId = scrapOutputLocation;
+
+        return WMSLocation::find(wmsLocationId, inventLocationId).whsLocationIsLPControlled();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>productionRAFRequiresLicensePlate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Determines if the production output location is LP controlled.
+    /// </summary>
+    /// <returns>True if the location is LP controlled; false otherwise.</returns>
+    protected boolean productionRAFRequiresLicensePlate()
+    {
+        boolean ret = true;
+
+        if (pass.exists(#ProdId) && pass.exists(#ItemId))
+        {
+            ProdId prodId = pass.lookup(#ProdId);
+            ItemId itemId = pass.lookup(#ItemId);
+            if (prodId != '' && itemId != '')
+            {
+                var currentDate = DateTimeUtil::date(DateTimeUtil::applyTimeZoneOffset(DateTimeUtil::getSystemDateTime(), DateTimeUtil::getUserPreferredTimeZone()));
+                ret = this.defaultOutputLocationIsLPControlled(ProdTable::find(prodId).InventDimId, itemId, currentDate);
+            }
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    [SysObsolete('Use WhsWorkExecuteDisplay::construct() instead.', false, 31\05\2017)]
+    static AVAWHSWorkExecuteDisplayTriageReportAsFinished construct()
+    {
+        AVAWHSWorkExecuteDisplayTriageReportAsFinished   workExecuteDisplayReportAsFinished;
+
+        workExecuteDisplayReportAsFinished = new AVAWHSWorkExecuteDisplayTriageReportAsFinished();
+
+        return workExecuteDisplayReportAsFinished;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processCatchWeightTagCaptureRAF</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Processes the catch weight tag capture display step for report as finished product.
+    /// </summary>
+    /// <param name="_hasError">
+    /// True if mobile device screen has an error message; otherwise False.
+    /// </param>
+    /// <param name="_con">
+    /// The current mobile device container being built.
+    /// </param>
+    /// <returns>
+    /// An updated mobile device container.
+    /// </returns>
+    private container processCatchWeightTagCaptureRAF(boolean _hasError, container _con)
+    {
+        container           ret = _con;
+        WHSRFPassthrough    fieldValues = new WHSRFPassthrough(Types::String, Types::String);
+        
+
+        if (_hasError)
+        {
+            ret = conDel(ret, #RFErrorLoc, 1);
+        }
+
+        container tmpFieldValues;
+        [ret, tmpFieldValues] = WHSRFControlData::processData(ret, pass);
+        fieldValues = WHSRFPassthrough::create(tmpFieldValues);
+        pass = this.combineMaps(pass, fieldValues);
+        boolean hasError = this.hasError(ret);
+
+        if (hasError)
+        {
+            return ret;
+        }
+        
+        if (!fieldValues.empty())
+        {
+            boolean complete;
+            [ret, complete] = this.processFieldValues(ret, fieldValues);
+
+            if (complete)
+            {
+                // Remove current Tag Id and increment Tag Counter
+                    step = 1;
+                    ret = this.updateModeStepPass(conNull(), mode, step, pass);
+                    ret = this.displayForm(ret);
+            }
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>retrieveInventDimFromPass</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates a catch weight tag for the reported as finished product by Item ID and source line.
+    /// </summary>
+    /// <param name = "_itemId">Item ID.</param>
+    /// <param name = "_common">A source line to create the tags from.</param>
+   
+
+    
+
+    private InventDim retrieveInventDimFromPass()
+    {
+        InventDim inventDim;
+
+        if (ProdTable::find(pass.lookup(#ProdId)).ProdType == ProdType::Standard)
+        {
+            inventDim = InventDim::find(ProdTable::find(pass.lookup(#ProdId)).InventDimId);
+        }
+
+        return inventDim;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

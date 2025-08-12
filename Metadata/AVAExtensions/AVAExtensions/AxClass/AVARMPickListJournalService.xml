@@ -1,0 +1,452 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVARMPickListJournalService</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The picking list journal service <c>AVARMPickListJournalService</c>
+/// </summary>
+class AVARMPickListJournalService extends SysOperationServiceBase
+{
+    boolean isBatchActivated;
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>getFileStorage</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get file storage
+    /// </summary>
+    /// <returns>AVAAzureSMBFileStorageHandler</returns>
+    public AVAAzureSMBFileStorageHandler getFileStorage(AVAXMLMenuItem _xmlMenuItem)
+    {
+        AVAAzureSMBFileStorageHandler      azureFileStorageProcessor;
+        AVAXMLServiceErrorHandler          errorHandler  = new AVAXMLServiceErrorHandler(AVAXMLProcessType::PickingList);
+        AVAXMLParameters			       parameters = AVAXMLParameters::find();
+
+
+        #OCCRetryCount
+
+        try
+        {
+            azureFileStorageProcessor   = new AVAAzureSMBFileStorageHandler();
+            azureFileStorageProcessor.parmAccountName(parameters.AzureStorageAccount);
+            azureFileStorageProcessor.parmAccountKey(parameters.AzureAccessKey);
+            azureFileStorageProcessor.parmFileShareName(_xmlMenuItem.InboundFileShareName);
+            azureFileStorageProcessor.parmDestinationFileShareName(_xmlMenuItem.InboundMoveFileShareName);
+            azureFileStorageProcessor.parmErrorFileShareName(_xmlMenuItem.InboundErrorFileShareName);
+            azureFileStorageProcessor.openConnection();
+            azureFileStorageProcessor.resetToRootDirectory();
+            azureFileStorageProcessor.resetToRootDirectoryDest();
+            azureFileStorageProcessor.resetToRootErrorDirectoryDest();
+        }
+        catch (Exception::CLRError)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:ProcessingOfPickingListDataCancelled");
+        }
+        catch (Exception::PassClrObjectAcrossTiers)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            Error("@AVAExtensions:CLRError");
+        }
+        catch (Exception::UpdateConflict)
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+            // try to resolve update conflict
+            if (appl.ttsLevel() == 0)
+            {
+                if (xSession::currentRetryCount() >= #RetryNum)
+                {
+                    throw Exception::UpdateConflictNotRecovered;
+                }
+                else
+                {
+                    retry;
+                }
+            }
+            else
+            {
+                throw Exception::UpdateConflict;
+            }
+        }
+        catch
+        {
+            azureFileStorageProcessor = null;
+            errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+        }
+
+        if (errorHandler.isError())
+        {
+            errorHandler.write();
+        }
+
+        return azureFileStorageProcessor;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runProcess</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Starts the main process of the class
+    /// </summary>
+    public void runProcess(AVAReportAsFinishedContract _contract)
+    {
+        #OCCRetryCount
+
+        this.processFile(_contract);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Constructs the class 
+    /// </summary>
+    /// <returns></returns>
+    static AVARMPickListJournalService construct()
+    {
+        return new AVARMPickListJournalService();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validateValues</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Validate values 
+    /// </summary>
+    /// <param name = "_contract">_contract</param>
+    /// <returns>boolean</returns>
+    public boolean validateValues(AVAReportAsFinishedContract _contract)
+    {
+        ProdId              prodId          = _contract.parmProdId();
+        InventBatchId       inventBatchId   = _contract.parmInventBatchId();
+        WHSLicensePlateId   licensePlateId  = _contract.parmLicensePlateId();
+        ItemId              itemId          = _contract.parmItemId();
+        InventBatch         inventBatch;
+        boolean             ret = true;
+        InventTable         inventTable= InventTable::find(itemId);
+
+        if (!ProdTable::find(prodId))
+        {
+            ret = false;
+            throw error(strFmt("@AVAExtensions:ProdIdDoesNotExist", prodId));
+        }
+
+        if (!inventTable)
+        {
+            ret = false;
+            throw error(strFmt("@AVAExtensions:ItemIdDoesNotExist", itemId));
+        }
+        else if(inventTable)
+        {
+            isBatchActivated = inventTable.isItemBatchActivated();
+
+            if (isBatchActivated)
+            {
+                select firstonly inventBatch
+                    where inventBatch.inventBatchId == inventBatchId;
+
+                if (!inventBatch)
+                {
+                    ret = false;
+                    throw error(strFmt("@AVAExtensions:InventBatchIdNotExists", inventBatchId));
+                }
+            }
+        }
+
+        if (!WHSLicensePlate::find(licensePlateId))
+        {
+            ret = false;
+            throw error(strFmt("@AVAExtensions:LicensePlateIdExists", licensePlateId));
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getInventSum</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get inventory sum 
+    /// </summary>
+    /// <param name = "_licensePlateId">_licensePlateId</param>
+    /// <returns>inventSum</returns>
+    public inventSum getInventSum(WHSLicensePlateId  _licensePlateId, InventBatchId _inventBatchId = "")
+    {
+        InventSum   inventSum;
+        InventDim   inventDim;
+
+        if (_licensePlateId && _inventBatchId && isBatchActivated)
+        {
+            select firstonly InventStatusId,InventDimId from inventSum
+                            where inventSum.LicensePlateId  == _licensePlateId
+                                && inventSum.InventStatusId != ''
+                                && inventSum.ClosedQty		== NoYes::No
+                                && inventSum.PhysicalInvent > 0
+                        exists join inventDim
+                            where inventDim.inventDimId    == inventSum.InventDimId
+                                && inventDim.inventBatchId == _inventBatchId;
+        }
+        else if(_licensePlateId)
+        {
+            select firstonly InventStatusId,InventDimId from inventSum
+                            where inventSum.LicensePlateId  == _licensePlateId
+                                && inventSum.InventStatusId != ''
+                                && inventSum.ClosedQty		== NoYes::No
+                                && inventSum.PhysicalInvent > 0;
+        }
+
+        return inventSum;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getUOM</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Get UOM 
+    /// </summary>
+    /// <param name = "_itemId">_itemId</param>
+    /// <returns>UnitOfMeasureSymbol</returns>
+    public UnitOfMeasureSymbol getUOM(ItemId _itemId)
+    {
+        return WHSUOMSeqGroupTable::getDefaultMaterialConsumpUOM(_itemId);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>postPickingListJournal</Name>
+				<Source><![CDATA[
+    public void postPickingListJournal(ProdJournalId _prodJournalProdId)
+    {
+        ProdJournalCheckPost    journalCheckPost;
+
+        journalCheckPost = ProdJournalCheckPostBOM::newPostJournal(_prodJournalProdId,true);
+
+        journalCheckPost.run();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>createPickingListJournal</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Create picking list journal
+    /// </summary>
+    /// <param name = "_contract">_contract</param>
+    public void createPickingListJournal(AVAReportAsFinishedContract _contract)
+    {
+        ProdId              prodId          = _contract.parmProdId();
+        InventBatchId       inventBatchId   = _contract.parmInventBatchId();
+        WHSLicensePlateId   licensePlateId  = _contract.parmLicensePlateId();
+        ItemId              itemId          = _contract.parmItemId();
+        Qty                 qty             = _contract.parmQty();
+        UnitOfMeasureSymbol UOM             = this.getUOM(itemId);
+        InventSum           inventSum       = this.getInventSum(licensePlateId);
+
+        WHSMaterialConsumptionJournalHelper materialConsumptionHelper = WHSMaterialConsumptionJournalHelper::construct();
+
+        if (inventSum.InventStatusId)
+        {
+            materialConsumptionHelper.avaCreatePickingListJournalLinesHandling(prodId,
+                                                                            itemId,
+                                                                                                                                                                                                            inventSum.InventDimId,
+                                                                            qty,
+                                                                            UOM,
+                                                                            0);
+        }
+
+        this.postPickingListJournal(materialConsumptionHelper.avaParmJournalId());
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>processFile</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Process file 
+    /// </summary>
+    public void processFile(AVAReportAsFinishedContract _contract)
+    {
+        AVAAzureSMBFileStorageHandler       azureFileStorageProcessor;
+        Filename                            fileName;
+        System.IO.Stream                    fileStream;
+        NoYesId                             noYesId;
+        System.Uri                          uri;
+        AVAXMLServiceErrorHandler           errorHandler;
+        System.IO.StreamReader              streamReader;
+        System.String                       responseString;
+        XmlDocument                         xmlDocument;
+        XmlNode                             mainNode;
+        XmlNode                             childNode;
+        AVAXMLMenuItem                      avaXMLMenuItem;
+        boolean                             isXML;
+       
+        #OCCRetryCount
+        #AVAXMLMacro
+
+        isBatchActivated = false;
+        while select avaXMLMenuItem
+            where avaXMLMenuItem.XMLProcess == AVAXMLProcess::PickingList
+        {
+            azureFileStorageProcessor = this.getFileStorage(avaXMLMenuItem);
+
+            if (azureFileStorageProcessor)
+            {
+                List list = azureFileStorageProcessor.getFileList();
+                ListEnumerator listEnumerator;
+
+                listEnumerator = list.getEnumerator();
+
+                while (listEnumerator.moveNext())
+                {
+                    try
+                    {
+                        ttsbegin;
+                        fileName = listEnumerator.current();
+
+                        isXML = AVAAzureSMBFileStorageHandler::fileCheckForXML(fileName);
+
+                        fileStream = azureFileStorageProcessor.downloadStream(fileName);
+
+                        fileStream.Seek(0, System.IO.SeekOrigin::Begin);
+
+                        errorHandler  = new AVAXMLServiceErrorHandler(AVAXMLProcessType::PickingList);
+
+                        uri = azureFileStorageProcessor.parmFilePath();
+
+                        errorHandler.parmFilePath(uri.OriginalString);
+                        errorHandler.parmFileName(fileName);
+
+                        if (!isXML)
+                        {
+                            throw error(strFmt("@AVAExtensions:FilenameNotInXMLFormat", fileName));
+                        }
+
+                        streamReader            = new System.IO.StreamReader(fileStream,System.Text.Encoding::UTF8);
+                        responseString          = streamReader.ReadToEnd();
+
+
+                        XmlDocument doc = new XmlDocument();
+                        doc.LoadXml(responseString);
+
+                        XmlNodeListIterator tableTagIterator = new XmlNodeListIterator(doc.getElementsByTagName(#Root));
+
+                        XmlElement tableXml;
+                        if (tableTagIterator.moreValues())
+                        {
+                            tableXml = tableTagIterator.value();
+                        }
+
+                        if (!tableXml)
+                        {
+                            errorHandler.appendErr(strFmt("@SYS89175", #Root));
+                            throw error(strFmt("@SYS89175", #Root));
+                        }
+                    
+                        XmlNodeListIterator fieldNodesIterator = new XmlNodeListIterator(tableXml.childNodes());
+
+                        while (fieldNodesIterator.moreValues())
+                        {
+                            XmlElement fieldElement = fieldNodesIterator.value();
+
+                            switch (fieldElement.name())
+                            {
+                                case #ItemId:
+                                    _contract.parmItemId(fieldElement.text());
+                                    break;
+                                case #ProdId:
+                                    _contract.parmProdId(fieldElement.text());
+                                    break;
+                                case #InventBatchId:
+                                    _contract.parmInventBatchId(fieldElement.text());
+                                    break;
+                                case #Qty:
+                                    _contract.parmQty(str2Num(fieldElement.text()));
+                                    break;
+                                case #LicensePlateID:
+                                    _contract.parmLicensePlateId(fieldElement.text());
+                                    break;
+                                default:
+                                    break;
+                            }
+
+                            fieldNodesIterator.next();
+                        }
+                    
+                        if (this.validateValues(_contract))
+                        {
+                            this.createPickingListJournal(_contract);
+                        }
+
+                        ttscommit;
+                        azureFileStorageProcessor.moveFile(fileName);
+                    }
+                    catch (Exception::CLRError)
+                    {
+                        errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                        Error("@AVAExtensions:ProcessingOfPickingListDataCancelled");
+                    }
+                    catch (Exception::PassClrObjectAcrossTiers)
+                    {
+                        errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                        Error("@AVAExtensions:CLRError");
+                    }
+                    catch (Exception::UpdateConflict)
+                    {
+                        errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                        // try to resolve update conflict
+                        if (appl.ttsLevel() == 0)
+                        {
+                            if (xSession::currentRetryCount() >= #RetryNum)
+                            {
+                                throw Exception::UpdateConflictNotRecovered;
+                            }
+                            else
+                            {
+                                retry;
+                            }
+                        }
+                        else
+                        {
+                            throw Exception::UpdateConflict;
+                        }
+                    }
+                    catch
+                    {
+                        errorHandler.appendErr("@AVAExtensions:ExceptionCaught");
+                    }
+
+                    if (errorHandler.isError())
+                    {
+                        azureFileStorageProcessor.moveErrorFile(fileName);
+                        errorHandler.write();
+                    }
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

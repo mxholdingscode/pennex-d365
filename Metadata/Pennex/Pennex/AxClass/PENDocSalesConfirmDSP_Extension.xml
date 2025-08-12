@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENDocSalesConfirmDSP_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension class for the <c>DocSalesConfirmDSP</c> class.
+/// </summary>
+/// <remarks>
+/// Developed by Phani Vamsi for Enhancement 51646: Docentric field additions - Sales order confirmation dated 09/09/2024 
+/// </remarks>
+[ExtensionOf(classStr(DocSalesConfirmDSP))]
+final class PENDocSalesConfirmDSP_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>addDataFieldsForHeader</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Add header fields "Soldto, DeliveryTerms, InvoiceAddress, SoldToName and InvoiceName" to use on the docentric sales confirmation report
+    /// </summary>
+    /// <param name = "_addingRecord">addingRecord</param>
+    /// <param name = "_header">header</param>
+    protected void addDataFieldsForHeader(DocXmlRecord _addingRecord, SalesConfirmHeaderTmp _header)
+    {
+        next addDataFieldsForHeader(_addingRecord, _header);
+
+        DirPartyRecId custAccountparty, invoiceAccountparty;
+        LogisticsPostalAddress custPostalAddress, invPostalAddress;
+        HcmWorkerRecId hcmWorkerRecid;
+        HcmWorkerName salesResponsible;
+
+        _addingRecord.addCalculatedField("@PEN:DeliveryTerms", salesTable.DlvTerm);
+        
+        custAccountparty = CustTable::find(salesTable.CustAccount).Party;
+        custPostalAddress = DocSalesConfirmDSP::PENGetPostalAddressByType(custAccountparty, LogisticsLocationRoleType::Business);
+        _addingRecord.addCalculatedField("@PEN:SoldTo", custPostalAddress.Address);
+        _addingRecord.addCalculatedField("@PEN:SoldToName", LogisticsLocation::locationNameFromRecId(custPostalAddress.Location));
+        
+        invoiceAccountparty = CustTable::find(salesTable.InvoiceAccount).Party;
+        invPostalAddress = DocSalesConfirmDSP::PENGetPostalAddressByType(invoiceAccountparty, LogisticsLocationRoleType::Invoice);
+        _addingRecord.addCalculatedField("@PEN:InvoiceAddress", invPostalAddress.Address);
+        _addingRecord.addCalculatedField("@PEN:InvoiceName", LogisticsLocation::locationNameFromRecId(invPostalAddress.Location));
+
+        // NS Developed by Phani Vamsi for change Request 49986: Docentric development dated 09/10/2024
+        hcmWorkerRecid = salesTable.WorkerSalesResponsible;
+        salesResponsible = HcmWorker::find(hcmWorkerRecid).name();
+        _addingRecord.addCalculatedField("@PEN:SalesResponsible", salesResponsible);
+        // NE Developed by Phani Vamsi for change Request 49986: Docentric development dated 09/10/2024
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addDataFieldsForLine_Trans</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adding Lines field "LineNumber" to use on the docentric sales confirmation report
+    /// </summary>
+    /// <param name = "_addingRecord">addingRecord</param>
+    /// <param name = "_currentLine">currentLine</param>
+    protected void addDataFieldsForLine_Trans(DocXmlRecord _addingRecord, SalesConfirmDetailsTmp _currentLine)
+    {
+        #define.DateSequence(213) // N Developed by Deepika for change Request 49986: Docentric development dated 29/10/2024.
+
+        str lineNumberStr;
+        LineNum lineNum;
+        
+        next addDataFieldsForLine_Trans(_addingRecord, _currentLine);
+
+        CustConfirmTrans custConfirmTrans = this.custConfirmTrans(_currentLine.CustConfirmTrans);
+        lineNum = custConfirmTrans.salesLine().LineNum;
+        
+        lineNumberStr = strFmt("@SYS82282", lineNum);
+        lineNumberStr = DocSalesConfirmDSP::PENStringTrimRight(lineNumberStr, '0');
+        lineNumberStr = DocSalesConfirmDSP::PENStringTrimRight(lineNumberStr, '.');
+
+        _addingRecord.addCalculatedField("@PEN:LineNum",lineNumberStr);
+
+        // NS Developed by Deepika for change Request 49986: Docentric development dated 29/10/2024.
+        str receiptDateRequested = date2Str(custConfirmTrans.salesLine().ReceiptDateRequested, #DateSequence, DateDay::Digits2, DateSeparator::Slash, DateMonth::Digits2, DateSeparator::Slash, DateYear::Digits4);
+
+        _addingRecord.addCalculatedField("@PEN:ReceiptDateRequested", receiptDateRequested);
+        // NE Developed by Deepika for change Request 49986: Docentric development dated 29/10/2024.
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENGetPostalAddressByType</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method is to find the address for the party given based on the business/invoice purpose of location.
+    /// </summary>
+    /// <param name = "_party">party</param>
+    /// <param name = "_type">type</param>
+    /// <returns>Address of the given party and type of location</returns>
+    public static LogisticsPostalAddress PENGetPostalAddressByType(DirPartyRecId _party, LogisticsLocationRoleType _type)
+    {
+        DirPartyLocation        partyLocation;
+        DirPartyLocationRole    partyLocationRole;
+        LogisticsLocation       location;
+        LogisticsLocationRole   locationRole;
+        LogisticsPostalAddress  postalAddress;
+
+        select firstonly postalAddress
+            exists join location
+                where location.RecId == postalAddress.Location
+            exists join locationRole
+                where locationRole.Type == _type
+            exists join partyLocation
+                where partyLocation.Location == location.RecId &&
+                      partyLocation.Party == _party
+            exists join partyLocationRole
+                where partyLocationRole.PartyLocation == partyLocation.RecId &&
+                      partyLocationRole.LocationRole == locationRole.RecId;
+
+        return postalAddress;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addCustomLabels</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// to add additional labels to the report/document data source.
+    /// </summary>
+    /// <param name="_labelMap">
+    /// Label map: Map(labelCode, labelName).
+    /// </param>
+    protected void addCustomLabels(Map _labelMap)
+    {
+        next addCustomLabels(_labelMap);
+        _labelMap.insert(literalStr("@SYS9367"), 'Line num');
+        
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>PENStringTrimRight</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// This method is to trim the string from the right, based on the trim char.
+    /// </summary>
+    /// <param name = "_orgString">original string</param>
+    /// <param name = "_trimChar">trim character</param>
+    /// <returns>string with trimmed characters</returns>
+    public static str PENStringTrimRight(str _orgString, str _trimChar)
+    {
+        int len = strLen(_orgString);
+        while (len > 0 && strScan(_trimChar, subStr(_orgString, len, 1), 1, strLen(_trimChar)) > 0)
+        {
+            len--;
+        }
+        return subStr(_orgString, 1, len);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

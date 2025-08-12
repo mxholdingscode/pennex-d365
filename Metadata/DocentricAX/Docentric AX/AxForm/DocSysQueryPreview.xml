@@ -1,0 +1,372 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxForm xmlns:i="http://www.w3.org/2001/XMLSchema-instance" xmlns="Microsoft.Dynamics.AX.Metadata.V6">
+	<Name>DocSysQueryPreview</Name>
+	<SourceCode>
+		<Methods xmlns="">
+			<Method>
+				<Name>classDeclaration</Name>
+				<Source><![CDATA[
+[Form]
+public class DocSysQueryPreview extends FormRun
+{
+    private DocQueryWithMethods docQueryWithMethods;
+
+}
+]]></Source>
+			</Method>
+			<Method>
+				<Name>init</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initializes the form.
+    /// </summary>
+    public void init()
+    {
+        #SysSystemDefinedButtons
+
+        // Check the passed args
+        if (!element.args())
+        {
+            DocGlobalHelper::handleException(funcName(), "@DocentricAX2:FormCalledWithoutArguments");
+        }
+        if (!(element.args().parmObject() is DocQueryWithMethods))
+        {
+            DocGlobalHelper::handleException(funcName(), "@SYS132237");
+        }
+
+        docQueryWithMethods = element.args().parmObject();
+        if (docQueryWithMethods == null || !docQueryWithMethods.parmQuery())
+        {
+            DocGlobalHelper::handleException(funcName(), "@SYS132237");
+        }
+
+        element.buildGridControl(element.form());
+        element.enableCountryRegion(false);
+
+        super();
+
+        // Hide Attach button
+        FormCommandButtonControl button = this.control(this.controlId(#SystemDefinedAttachButton)) as FormCommandButtonControl;
+        if (button)
+        {
+            button.visible(false);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>buildGridControl</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds the grid control in the query preview.
+    /// </summary>
+    /// <param name = "_form">An instance of the Form object</param>
+    private void buildGridControl(Form _form)
+    {
+        FormBuildGridControl gridControl = _form.design().control(formControlStr(DocSysQueryPreview, QueryPreviewGrid));
+
+        Query query = docQueryWithMethods.parmQuery();
+        boolean allowCrossCompany = query.allowCrossCompany();
+        
+        for (int i = 1; i <= query.dataSourceCount(); i++)
+        {
+            QueryBuildDataSource qbds = query.dataSourceNo(i);
+            Object qbdsObject = qbds;
+            if (qbds && qbds.enabled())
+            {
+                FormBuildDataSource fbds = _form.dataSource(i);
+                if (!fbds)
+                {
+                    fbds = _form.addDataSource(qbds.name());
+                }
+
+                fbds.name(qbds.name());
+                fbds.table(qbds.table());
+                fbds.autoQuery(false);
+                fbds.linkType(0);
+                fbds.allowCheck(false);
+                fbds.allowCreate(false);
+                fbds.allowDelete(false);
+                fbds.allowEdit(false);
+                fbds.onlyFetchActive(true);
+                fbds.crossCompanyAutoQuery(allowCrossCompany);
+
+                if (qbds.joined())
+                {
+                    fbds.linkType(joinMode2LinkType(qbds.joinMode()));
+                    fbds.joinSource(qbds.parentDataSource().name());
+                }
+
+                if (i == 1 || ((qbds.joinMode() == JoinMode::InnerJoin || qbds.joinMode() == JoinMode::OuterJoin)))
+                {
+                    // Add fields to the grid control
+                    QueryBuildFieldList qbFieldList = qbds.fields();
+
+                    for (int j = 1; j <= qbFieldList.fieldCount(); j++)
+                    {
+                        FieldId fieldId = qbFieldList.field(j);
+                        SelectionField fieldType = qbFieldList.fieldKind(j);
+                        if (fieldId)
+                        {
+                            if (i == 1 && j == 1)
+                            {
+                                gridControl.dataSource(qbds.name());
+                            }
+                            FormBuildControl formControl = gridControl.addDataField(fbds.id(), fieldId);
+
+                            // Set the label for the newly added control
+                            str label = fieldId2PName(qbds.table(), fieldId);
+                            if (fieldType != SelectionField::Database && fieldType != SelectionField::ComputedColumn)
+                            {
+                                label = strFmt('%1 of %2', enum2Symbol(enumNum(SelectionField), fieldType), label);
+                            }
+                            else if (qbdsObject.isGroupedByField(fieldId))
+                            {
+                                label = strFmt('Group by %1', label);
+                            }
+
+                            Object formControlObject = formControl;
+                            if (objectHasMethod(formControlObject, 'label'))
+                            {
+                                formControlObject.label(label);
+                            }
+                        }
+                    }
+
+                    // Add display methods to the grid control
+                    if (i == 1)
+                    {
+                        gridControl.dataSource(qbds.name());
+                    }
+                    element.addMethodsToGrid(gridControl, qbds, fbds);
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addMethodsToGrid</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds display methods to the grid.
+    /// </summary>
+    /// <param name = "_gridControl">An instance of the FormBuildGridControl object</param>
+    /// <param name = "_qbds">An instance of the QueryBuildDataSource object</param>
+    /// <param name = "_fbds">An instance of the FormBuildDataSource object</param>
+    private void addMethodsToGrid(FormBuildGridControl _gridControl, QueryBuildDataSource _qbds, FormBuildDataSource _fbds)
+    {
+        if (docQueryWithMethods.parmQueryTableMethodsSelectedMap() && docQueryWithMethods.parmQueryTableMethodsSelectedMap().exists(_qbds.name()))
+        {
+            SysDictTable dictTable = SysDictTable::newTableId(_qbds.table());
+
+            // Get list of selected methods for the specified data source
+            Set tableMethodsSelectedSet = docQueryWithMethods.parmQueryTableMethodsSelectedMap().lookup(_qbds.name());
+            if (tableMethodsSelectedSet != null && !tableMethodsSelectedSet.empty() && dictTable)
+            {
+                // Fetch all fields for the specified data source if the selected methods are defined
+                _fbds.onlyFetchActive(false);
+
+                // Get list of the methods defined in the specified table
+                Set methodSet = dictTable.methods();
+                SetEnumerator methodSetEnumerator = methodSet.getEnumerator();
+
+                SetEnumerator tableMethodsSelectedSetEnumerator = tableMethodsSelectedSet.getEnumerator();
+                while (tableMethodsSelectedSetEnumerator.moveNext())
+                {
+                    while (methodSetEnumerator.moveNext())
+                    {
+                        SysDictMethod dictMethod = methodSetEnumerator.current();
+                        if (dictMethod.name() == tableMethodsSelectedSetEnumerator.current())
+                        {
+                            // Get the form control type for the selected method
+                            FormControlType formControlType = this.getFormControlType(dictMethod);
+                            if (formControlType != FormControlType::None)
+                            {
+                                // Add a control of the specified type to the grid
+                                FormBuildControl formControl = _gridControl.addControl(formControlType, strFmt('%1_%2', _qbds.name(), dictMethod.name()));
+
+                                // Set the properties of the newly added control
+                                Object formControlObject = formControl;
+                                formControlObject.dataSource(_fbds.id());
+                                formControlObject.dataMethod(dictMethod.name());
+                                formControlObject.label(dictMethod.name());
+                            }
+                            break;
+                        }
+                    }
+                    methodSetEnumerator.reset();
+                }
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getFormControlType</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the form control type for the specified method.
+    /// </summary>
+    /// <param name = "_dictMethod">An instance of the SysDictMethod class</param>
+    /// <returns>Form control type</returns>
+    private FormControlType getFormControlType(SysDictMethod _dictMethod)
+    {
+        FormControlType formControlType = FormControlType::None;
+
+        if (_dictMethod)
+        {
+            // Get the base return type for the specified method
+            Types methodReturnType = DocGlobalHelper::getMethodReturnType(_dictMethod);
+
+            // Set the form control type depending on the return type of the method
+            switch (methodReturnType)
+            {
+                case Types::RString:
+                case Types::String:
+                case Types::VarString:
+                    formControlType = FormControlType::String;
+                    break;
+                case Types::Date:
+                    formControlType = FormControlType::Date;
+                    break;
+                case Types::Enum:
+                    formControlType = FormControlType::ComboBox;
+                    break;
+                case Types::Int64:
+                    formControlType = FormControlType::Int64;
+                    break;
+                case Types::Integer:
+                    formControlType = FormControlType::Integer;
+                    break;
+                case Types::Real:
+                    formControlType = FormControlType::Real;
+                    break;
+            }
+        }
+        return formControlType;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+		<DataSources xmlns="">
+			<DataSource>
+				<Name>ds</Name>
+				<Methods>
+					<Method>
+						<Name>executeQuery</Name>
+						<Source><![CDATA[
+        /// <summary>
+        /// Executes the query.
+        /// </summary>
+        public void executeQuery()
+        {
+            this.query(new Query(docQueryWithMethods.parmQuery()));
+
+            super();
+        }
+
+]]></Source>
+					</Method>
+				</Methods>
+				<Fields />
+			</DataSource>
+		</DataSources>
+		<DataControls xmlns="" />
+		<Members xmlns="" />
+	</SourceCode>
+	<DataSources>
+		<AxFormDataSource xmlns="">
+			<Name>ds</Name>
+			<Table>Common</Table>
+			<Fields>
+				<AxFormDataSourceField>
+					<DataField>dataAreaId</DataField>
+				</AxFormDataSourceField>
+				<AxFormDataSourceField>
+					<DataField>RecId</DataField>
+				</AxFormDataSourceField>
+				<AxFormDataSourceField>
+					<DataField>TableId</DataField>
+				</AxFormDataSourceField>
+			</Fields>
+			<ReferencedDataSources />
+			<InsertIfEmpty>No</InsertIfEmpty>
+			<DataSourceLinks />
+			<DerivedDataSources />
+		</AxFormDataSource>
+	</DataSources>
+	<Design>
+		<Caption xmlns="">@DocentricAX5:SysQueryBrowser</Caption>
+		<Pattern xmlns="">SimpleList</Pattern>
+		<PatternVersion xmlns="">1.1</PatternVersion>
+		<ShowDeleteButton xmlns="">No</ShowDeleteButton>
+		<ShowNewButton xmlns="">No</ShowNewButton>
+		<Style xmlns="">SimpleList</Style>
+		<ViewEditMode xmlns="">View</ViewEditMode>
+		<Controls xmlns="">
+			<AxFormControl xmlns=""
+				i:type="AxFormActionPaneControl">
+				<Name>QueryPreviewActionPane</Name>
+				<Type>ActionPane</Type>
+				<FormControlExtension
+					i:nil="true" />
+				<Controls />
+			</AxFormControl>
+			<AxFormControl xmlns=""
+				i:type="AxFormGroupControl">
+				<Name>QueryPreviewCustomFilter</Name>
+				<Pattern>CustomAndQuickFilters</Pattern>
+				<PatternVersion>1.1</PatternVersion>
+				<Type>Group</Type>
+				<WidthMode>SizeToAvailable</WidthMode>
+				<FormControlExtension
+					i:nil="true" />
+				<Controls>
+					<AxFormControl>
+						<Name>QuickFilterControl</Name>
+						<FormControlExtension>
+							<Name>QuickFilterControl</Name>
+							<ExtensionComponents />
+							<ExtensionProperties>
+								<AxFormControlExtensionProperty>
+									<Name>targetControlName</Name>
+									<Type>String</Type>
+									<Value>QueryBrowserGrid</Value>
+								</AxFormControlExtensionProperty>
+								<AxFormControlExtensionProperty>
+									<Name>defaultColumnName</Name>
+									<Type>String</Type>
+								</AxFormControlExtensionProperty>
+								<AxFormControlExtensionProperty>
+									<Name>placeholderText</Name>
+									<Type>String</Type>
+								</AxFormControlExtensionProperty>
+							</ExtensionProperties>
+						</FormControlExtension>
+					</AxFormControl>
+				</Controls>
+				<ArrangeMethod>HorizontalLeft</ArrangeMethod>
+				<FrameType>None</FrameType>
+				<Style>CustomFilter</Style>
+				<ViewEditMode>Edit</ViewEditMode>
+			</AxFormControl>
+			<AxFormControl xmlns=""
+				i:type="AxFormGridControl">
+				<Name>QueryPreviewGrid</Name>
+				<AutoDeclaration>Yes</AutoDeclaration>
+				<Type>Grid</Type>
+				<FormControlExtension
+					i:nil="true" />
+				<Controls />
+				<DataSource>ds</DataSource>
+				<Style>Tabular</Style>
+			</AxFormControl>
+		</Controls>
+	</Design>
+	<Parts />
+</AxForm>

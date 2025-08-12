@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocCustCollectionJourReportDSP_DR_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of <c>DocCustCollectionJourReportDSP</c> class.
+/// </summary>
+[ExtensionOf(classStr(DocCustCollectionJourReportDSP))]
+final class DocCustCollectionJourReportDSP_DR_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overriding report run settings in case of running CBD replicas to fill the missing custom-placeholders
+    /// </summary>
+    /// <param name="_reportRunContext">Report run context.</param>
+    /// <param name="_replaceStandardPlaceholders">Should be standard placeholders replaced.</param>
+    /// <returns> DocPlaceholderManager instance to enable replacing of custom placeholders, if the method is overridden.</returns>
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders)
+    {
+        if (_reportRunContext.isCbdDataSourceGenMode())
+        {
+            CustCollectionJourTmp custCollectionJourTmp = this.getReportDataTableContext(tableStr(CustCollectionJourTmp));
+            
+            boolean isHeaderLine = true;
+            // Set all placeholders.
+            while(custCollectionJourTmp)
+            {
+                if (isHeaderLine)
+                {
+                    placeholder_collLetterTitle = custCollectionJourTmp.CollectionLetterTitle;
+                    placeholder_collLetterNum = custCollectionJourTmp.CollectionLetterNum;
+                    placeholder_collLetterDate = custCollectionJourTmp.CollectionLetterDate;
+                    placeholder_custAccount = custCollectionJourTmp.CustCollectionLetterJour_AccountNum;
+                    placeholder_custName = custCollectionJourTmp.CustomerName;
+                    placeholder_dueDate = custCollectionJourTmp.CollectionLetterDueDate;
+                    placeholder_paymentCondition = custCollectionJourTmp.PaymentCondition;
+
+                    placeholder_currency = custCollectionJourTmp.CollectionLetterCurrencyCode;
+                    placeholder_collectionLetterFee = custCollectionJourTmp.CustCollectionLetterJour_Fee;
+
+                    isHeaderLine = false;
+                }
+
+                placeholder_balanceDue += custCollectionJourTmp.CustCollectionTrans_RemainAmount;
+
+                next custCollectionJourTmp;
+            }            
+
+            placeholder_total = placeholder_balanceDue + placeholder_collectionLetterFee;
+        }
+
+        DocPlaceholderManager placeholderManager = next overrideReportRunSettings(_reportRunContext, _replaceStandardPlaceholders);
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

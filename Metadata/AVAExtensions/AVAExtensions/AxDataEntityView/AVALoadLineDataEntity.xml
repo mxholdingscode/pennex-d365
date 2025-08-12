@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxDataEntityView xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AVALoadLineDataEntity</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+public class AVALoadLineDataEntity extends common
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>postLoad</Name>
+				<Source><![CDATA[
+    /// <summary>
+    ///
+    /// </summary>
+    public void postLoad()
+    {
+        WHSLoadLine whsLoadlineLoc;
+        super();
+        whsLoadlineLoc = WHSLoadLine::findbyRecId(this.LoadLineRecId);
+
+        if (whsLoadlineLoc)
+        {
+            this.displayDropOffDateLineGeneral = whsLoadlineLoc.displayDropOffDate();
+            this.displayPickUpDateLineGeneral  = whsLoadlineLoc.displayPickUpDate();
+            this.displayItemVolumeLineGeneral  = whsLoadlineLoc.displayItemVolume();
+            this.displayItemWeightLineGeneral  = whsLoadlineLoc.displayItemWeight();
+            this.HMIMADRPoints                 = whsLoadlineLoc.HMIMADRPointsForLoadLine();
+            this.HMIMLimitedQuantityNetWeight  = whsLoadlineLoc.HMIMLimitedQtyNetWeightForLoadLine();
+            this.ASOHDoNoProcess               = whsLoadlineLoc.orderHold();
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>getDropOffDate</Name>
+				<Source><![CDATA[
+    public static str getDropOffDate()
+    {
+        str dropOddDate = strFmt(@"select
+                                 CASE When w.LOADDIRECTION = 1 then w.ShipmentArrivalUTCDateTime
+                                 else
+                                 CASE When w.LOADDIRECTION = 2 and w.WorkTransType = 2 then
+                                 (select
+                                    CASE when salesLine.ShippingDateConfirmed  != '1900-01-01 00:00:00.000'  then salesLine.ShippingDateConfirmed
+                                        else (select
+                                    CASE when salesTable.ShippingDateConfirmed  != '1900-01-01 00:00:00.000'  then salesTable.ShippingDateConfirmed
+                                        else
+                                    CASE when salesLine.ShippingDateRequested  != '1900-01-01 00:00:00.000' then salesLine.SHIPPINGDATEREQUESTED
+                                        else
+                                    CASE when salesTable.ShippingDateRequested  != '1900-01-01 00:00:00.000' then salesTable.ShippingDateRequested
+                                        END END END AS TransDate from salesTable where SALESTABLE.SALESID = salesLine.SALESID) END AS TransDate from salesLine where INVENTTRANSID = wl.INVENTTRANSID)
+                                 else (select ShipDate from InventTransferLine where INVENTTRANSID = wl.INVENTTRANSID) END END AS TransDate from WHSSHIPMENTTABLE w
+                                 join WHSLOADLINE wl on wl.SHIPMENTID = w.SHIPMENTID where w.SHIPMENTID = %1
+               ",
+            SysComputedColumn::returnField(tableStr(AVALoadLineDataEntity), identifierStr(WHSShipmentTable), fieldStr(WHSShipmentTable, ShipmentId))
+            );
+
+        return dropOddDate;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+	<ConfigurationKey>WHSandTMS</ConfigurationKey>
+	<Label>@AVAExtensions:LoadLinesData</Label>
+	<SubscriberAccessLevel>
+		<Read>Allow</Read>
+	</SubscriberAccessLevel>
+	<DataManagementEnabled>Yes</DataManagementEnabled>
+	<DataManagementStagingTable>AVALoadLineDataStaging</DataManagementStagingTable>
+	<IsPublic>Yes</IsPublic>
+	<PrimaryCompanyContext>DataAreaId</PrimaryCompanyContext>
+	<PrimaryKey>EntityKey</PrimaryKey>
+	<PublicCollectionName>LoadLineDatas</PublicCollectionName>
+	<PublicEntityName>LoadLineDatas</PublicEntityName>
+	<DeleteActions />
+	<FieldGroups>
+		<AxTableFieldGroup>
+			<Name>AutoReport</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoLookup</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoIdentification</Name>
+			<AutoPopulate>Yes</AutoPopulate>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoSummary</Name>
+			<Fields />
+		</AxTableFieldGroup>
+		<AxTableFieldGroup>
+			<Name>AutoBrowse</Name>
+			<Fields />
+		</AxTableFieldGroup>
+	</FieldGroups>
+	<Fields>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>ShipmentId</Name>
+			<DataField>ShipmentId</DataField>
+			<DataSource>WHSShipmentTable</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>Qty</Name>
+			<DataField>Qty</DataField>
+			<DataSource>WHSLoadLine1</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>UOM</Name>
+			<DataField>UOM</DataField>
+			<DataSource>WHSLoadLine1</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>WorkCreatedQty</Name>
+			<DataField>WorkCreatedQty</DataField>
+			<DataSource>WHSLoadLine1</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>PackingQty</Name>
+			<DataField>PackingQty</DataField>
+			<DataSource>WHSLoadLine1</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>CrossDockQuantity</Name>
+			<DataField>CrossDockQuantity</DataField>
+			<DataSource>WHSLoadLine1</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>LoadInProcessUTCDateTime</Name>
+			<DataField>LoadInProcessUTCDateTime</DataField>
+			<DataSource>WHSLoadLine1</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>LoadOpenUTCDateTime</Name>
+			<DataField>LoadOpenUTCDateTime</DataField>
+			<DataSource>WHSLoadLine1</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>LoadReadyToShipUTCDateTime</Name>
+			<DataField>LoadReadyToShipUTCDateTime</DataField>
+			<DataSource>WHSLoadLine1</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>LoadClosedUTCDateTime</Name>
+			<DataField>LoadClosedUTCDateTime</DataField>
+			<DataSource>WHSLoadLine1</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>LoadLineRecId</Name>
+			<DataField>RecId</DataField>
+			<DataSource>WHSLoadLine1</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewUnmappedFieldDate">
+			<Name>displayDropOffDateLineGeneral</Name>
+			<IsComputedField>No</IsComputedField>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewUnmappedFieldDate">
+			<Name>displayPickUpDateLineGeneral</Name>
+			<IsComputedField>No</IsComputedField>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewUnmappedFieldReal">
+			<Name>displayItemVolumeLineGeneral</Name>
+			<IsComputedField>No</IsComputedField>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewUnmappedFieldReal">
+			<Name>displayItemWeightLineGeneral</Name>
+			<IsComputedField>No</IsComputedField>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewUnmappedFieldReal">
+			<Name>HMIMADRPoints</Name>
+			<IsComputedField>No</IsComputedField>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewUnmappedFieldReal">
+			<Name>HMIMLimitedQuantityNetWeight</Name>
+			<IsComputedField>No</IsComputedField>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewUnmappedFieldEnum">
+			<Name>ASOHDoNoProcess</Name>
+			<ExtendedDataType>NoYesId</ExtendedDataType>
+			<IsComputedField>No</IsComputedField>
+			<EnumType>NoYes</EnumType>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>LoadId</Name>
+			<DataField>LoadId</DataField>
+			<DataSource>WHSLoadLine1</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>ItemId</Name>
+			<DataField>ItemId</DataField>
+			<DataSource>WHSLoadLine1</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>OrderNum</Name>
+			<DataField>OrderNum</DataField>
+			<DataSource>WHSLoadLine1</DataSource>
+		</AxDataEntityViewField>
+		<AxDataEntityViewField xmlns=""
+			i:type="AxDataEntityViewMappedField">
+			<Name>SalesLineNum</Name>
+			<DataField>LineNum</DataField>
+			<DataSource>SalesLine</DataSource>
+		</AxDataEntityViewField>
+	</Fields>
+	<Keys>
+		<AxDataEntityViewKey>
+			<Name>EntityKey</Name>
+			<Fields>
+				<AxDataEntityViewKeyField>
+					<DataField>ShipmentId</DataField>
+				</AxDataEntityViewKeyField>
+				<AxDataEntityViewKeyField>
+					<DataField>LoadLineRecId</DataField>
+				</AxDataEntityViewKeyField>
+			</Fields>
+		</AxDataEntityViewKey>
+	</Keys>
+	<Mappings />
+	<Ranges />
+	<Relations />
+	<StateMachines />
+	<ViewMetadata>
+		<Name>Metadata</Name>
+		<SourceCode>
+			<Methods>
+				<Method>
+					<Name>classDeclaration</Name>
+					<Source><![CDATA[
+[Query]
+public class Metadata extends QueryRun
+{
+}
+]]></Source>
+				</Method>
+			</Methods>
+		</SourceCode>
+		<DataSources>
+			<AxQuerySimpleRootDataSource>
+				<Name>WHSShipmentTable</Name>
+				<DynamicFields>Yes</DynamicFields>
+				<Table>WHSShipmentTable</Table>
+				<DataSources>
+					<AxQuerySimpleEmbeddedDataSource>
+						<Name>WHSLoadLine1</Name>
+						<DynamicFields>Yes</DynamicFields>
+						<Table>WHSLoadLine</Table>
+						<DataSources>
+							<AxQuerySimpleEmbeddedDataSource>
+								<Name>SalesLine</Name>
+								<DynamicFields>Yes</DynamicFields>
+								<Table>SalesLine</Table>
+								<DataSources />
+								<DerivedDataSources />
+								<Fields />
+								<Ranges />
+								<JoinMode>OuterJoin</JoinMode>
+								<Relations>
+									<AxQuerySimpleDataSourceRelation>
+										<Name>QueryDataSourceRelation1</Name>
+										<Field>InventTransId</Field>
+										<JoinDataSource>WHSLoadLine1</JoinDataSource>
+										<RelatedField>InventTransId</RelatedField>
+									</AxQuerySimpleDataSourceRelation>
+								</Relations>
+							</AxQuerySimpleEmbeddedDataSource>
+						</DataSources>
+						<DerivedDataSources />
+						<Fields />
+						<Ranges />
+						<Relations>
+							<AxQuerySimpleDataSourceRelation>
+								<Name>QueryDataSourceRelation1</Name>
+								<Field>ShipmentId</Field>
+								<JoinDataSource>WHSShipmentTable</JoinDataSource>
+								<RelatedField>ShipmentId</RelatedField>
+							</AxQuerySimpleDataSourceRelation>
+						</Relations>
+					</AxQuerySimpleEmbeddedDataSource>
+				</DataSources>
+				<DerivedDataSources />
+				<Fields />
+				<Ranges />
+				<GroupBy />
+				<Having />
+				<OrderBy />
+			</AxQuerySimpleRootDataSource>
+		</DataSources>
+	</ViewMetadata>
+</AxDataEntityView>

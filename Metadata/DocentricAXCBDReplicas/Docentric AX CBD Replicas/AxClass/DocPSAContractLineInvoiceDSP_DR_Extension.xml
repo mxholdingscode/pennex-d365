@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>DocPSAContractLineInvoiceDSP_DR_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Extension of <c>DocPSAContractLineInvoiceDSP</c> class.
+/// </summary>
+[ExtensionOf(classStr(DocPSAContractLineInvoiceDSP))]
+final class DocPSAContractLineInvoiceDSP_DR_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>overrideReportRunSettings</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Overriding report run settings in case of running CBD replicas to fill the missing custom-placeholders
+    /// </summary>
+    /// <param name="_reportRunContext">Report run context.</param>
+    /// <param name="_replaceStandardPlaceholders">Should be standard placeholders replaced.</param>
+    /// <returns> DocPlaceholderManager instance to enable replacing of custom placeholders, if the method is overridden.</returns>
+    public DocPlaceholderManager overrideReportRunSettings(DocReportRunContext _reportRunContext, boolean _replaceStandardPlaceholders)
+    {
+        if (_reportRunContext.isCbdDataSourceGenMode())
+        {
+            PSAContractLineInvoiceTmp psaContractLineInvoiceTmp = this.getReportDataTableContext(tableStr(PSAContractLineInvoiceTmp));
+
+            // While processing the first line, store some header-related information.
+            if (placeholder_invoiceNum == '')
+            {
+                // Store custom placeholders' values.
+                placeholder_invoiceNum = psaContractLineInvoiceTmp.InvoiceNum;
+                placeholder_invoiceDate = psaContractLineInvoiceTmp.InvoiceDate;
+                placeholder_invoiceDueDate = psaContractLineInvoiceTmp.DueDate;
+                placeholder_projContract = psaContractLineInvoiceTmp.ContractId;
+                placeholder_custAccount = psaContractLineInvoiceTmp.CustAccountExt;
+                placeholder_custName = psaContractLineInvoiceTmp.CustCompanyName;
+                placeholder_paymTerms = psaContractLineInvoiceTmp.PaymTermId;
+                
+                // Fetch invoice journal and proposal.
+                projInvoiceJour = this.projInvoiceJour();
+                projProposalJour = this.projProposalJour();
+            }
+        }
+        
+        DocPlaceholderManager placeholderManager = next overrideReportRunSettings(_reportRunContext, _replaceStandardPlaceholders);
+        return placeholderManager;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

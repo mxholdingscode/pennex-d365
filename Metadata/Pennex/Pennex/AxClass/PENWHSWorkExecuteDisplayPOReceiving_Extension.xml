@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>PENWHSWorkExecuteDisplayPOReceiving_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// COC of <c>WHSWorkExecuteDisplayPOReceiving</c> class
+/// Enhancement 45400 - Mobile device item enhancement for receiving logs
+/// </summary>
+[ExtensionOf(classStr(WHSWorkExecuteDisplayPOReceiving))]
+final class PENWHSWorkExecuteDisplayPOReceiving_Extension
+{
+    #WHSRF
+
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>displayForm</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds form controls to be displayed based on the passed state of the previous form.
+    /// </summary>
+    /// <param name = "_con">Container to display controls</param>
+    /// <param name = "_buttonClicked">Clicked button in the previous form, empty string by default.</param>
+    /// <returns>Container containing the state of the form to be displayed.</returns>
+    public container displayForm(container _con, str _buttonClicked)
+    {
+        container ret = next displayForm(_con, _buttonClicked);
+
+        //Enhancement 45400 - Mobile device item enhancement for receiving logs will run based on <c>WHSParamter</c> table toggle 
+       
+        if (WHSParameters::find().PENMobileDeviceReceiveLog)
+        {
+            const str totalLengthLP = "@PEN:TotalLenLP";
+            const str noOfPieces = "@PEN:NumOfPieces";
+            const str lengthOfLog = "@PEN:LenOfLog";
+
+            int workCompleteControl = this.penGetControlLocation(_con, #WorkComplete);
+
+            // Checks if the work is completed or not. If work i completed then do not build the controls
+            if (!pass.exists(#RunningQty) && workCompleteControl == 0)
+            {
+                int qtyControl = this.getControlLocation(ret, #Qty);
+                int unitControl = this.getControlLocation(ret, #UOM);
+
+                if (qtyControl > 0)
+                {
+                    container control = conPeek(ret, qtyControl);//Fetches the Child container containing Qty control details
+                    control = conPoke(control, 10, false);//Disbales the Qty control in mobile warehouse device screen
+                    ret = conPoke(ret, qtyControl, control);
+                }
+                if (unitControl > 0)
+                {
+                    container control = conPeek(ret, unitControl);//Fetches the Child container containing Qty control details
+                    control = conPoke(control, 10, false);//Disbales the Unit control in mobile warehouse device screen
+                    ret = conPoke(ret, unitControl, control);
+                }
+
+                if (pass.lookupStr(noOfPieces) != '')
+                {
+                    if (!Global::isInteger(pass.lookupStr(noOfPieces)) || str2Num(pass.lookup(noOfPieces)) < 0)
+                    {
+                        pass.remove(noOfPieces);
+                        throw error ("@PEN:NoOfPiecesPOReceiveInValid");
+                    }
+                }
+                if (pass.lookupStr(lengthOfLog) != '')
+                {
+                    boolean ok = (strlen(pass.lookup(lengthOfLog)) == strlen(strkeep(pass.lookup(lengthOfLog),'1234567890.')));
+
+                    if (str2Num(pass.lookup(lengthOfLog)) < 0)
+                    {
+                        pass.remove(lengthOfLog);
+                        throw error ("@PEN:LengthOfLogPOReceiveNegInvalid");
+                    }
+                    else if (!ok)
+                    {
+                        pass.remove(lengthOfLog);
+                        throw error ("@PEN:LengthOfLogPOReceiveInvalidLetter");
+                    }
+                    else if (strLen(any2Str(frac(str2Num(pass.lookup(lengthOfLog))))) > 5)
+                    {
+                        pass.remove(lengthOfLog);
+                        throw error ("@PEN:LengthOfLogPOReceiveFracInvalid");
+                    }
+
+                }
+                int controlLocation = this.getControlLocation(ret, #RFOK);
+
+                container noOfPcs = this.buildControl(#RFText, noOfPieces, "@PEN:NoOfPieces", 1, pass.lookupStr(noOfPieces), extendedTypeNum(Integer), '', 0);
+                ret = conIns(ret, controlLocation, noOfPcs);
+
+                container lenOfLog = this.buildControl(#RFText, lengthOfLog, "@PEN:LengthOfLog", 1, pass.lookupStr(lengthOfLog), extendedTypeNum(str60), '', 0);
+                ret = conIns(ret, controlLocation + 1, lenOfLog);
+
+                container totalLengthOfLP = this.buildControl(#RFText, totalLengthLP, "@PEN:TotalLengthOfTheLP", 1, pass.lookupStr(totalLengthLP), extendedTypeNum(Qty), '', 0, false);
+                ret = conIns(ret, controlLocation + 2, totalLengthOfLP);
+
+                if (!pass.exists(noOfPieces))
+                {
+                    pass.insert(noOfPieces, pass.lookupStr(noOfPieces));
+
+                }
+
+                if (!pass.exists(lengthOfLog))
+                {
+                    pass.insert(lengthOfLog, pass.lookupStr(lengthOfLog));
+                }
+
+                if (Pass.exists(noOfPieces) && pass.exists(lengthOfLog))
+                    {
+                        real totalLPLen = str2Num(pass.lookup(noOfPieces)) * str2Num(pass.lookup(lengthOfLog));
+
+                        pass.insert(totalLengthLP, any2Str(totalLPLen));
+                        if (qtyControl > 0)
+                        {
+                            container qty = conPeek(ret, qtyControl);//Fetches the Child container containing Qty control details
+                            int totalLPControl = this.getControlLocation(ret, totalLengthLP);
+                            container totalLP = conPeek(ret, totalLPControl);
+                            if (totalLPLen > 0)
+                            {
+                                qty = conPoke(qty, 5, totalLPLen);
+                                ret = conPoke(ret, qtyControl, qty);
+                                pass.insert(#Qty, any2Str(totalLPLen));
+
+                                totalLP = conPoke(totalLP, 5, totalLPLen);
+                                ret = conPoke(ret, totalLPControl, totalLP);
+                                pass.insert(totalLengthLP, any2Str(totalLPLen));
+                            }
+                        }
+
+                    }
+                }
+            }
+
+        return ret;
+
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>penGetControlLocation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds the location of the control from the start of the container
+    /// </summary>
+    /// <param name = "_con">Container from which to find the control</param>
+    /// <param name = "_controlName">Control name to find</param>
+    /// <returns>Return the location of control if found; otherwise 0</returns>
+    private int penGetControlLocation(container _con, str _controlName)
+    {
+        container   ret = _con;
+        int         conLength;
+        int         i;
+        container   controlCon;
+        int         controlLoc;
+        str         controlName;
+
+        conLength = conLen(ret);
+
+        for (i = 1 ; i <= conLength; i++)
+        {
+            controlCon  = conPeek(ret, i);
+
+            if (conFind(controlCon, _controlName) > 0)
+            {
+                controlName = conPeek(controlCon, conFind(controlCon, _controlName));
+
+                if (controlName == _controlName)
+                {
+                    controlLoc = i;
+                    break;
+                }
+            }
+        }
+
+        return controlLoc;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>
